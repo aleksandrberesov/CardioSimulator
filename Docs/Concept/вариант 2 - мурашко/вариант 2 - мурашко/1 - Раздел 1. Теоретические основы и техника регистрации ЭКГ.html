@@ -1,0 +1,1326 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Раздел 1. Теоретические основы и техника регистрации ЭКГ</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f0f6fd;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1200px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 2.8rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .header-left h1 {
+            font-size: 2.2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-right {
+            text-align: right;
+            font-size: 0.85rem;
+            color: #3d5f7a;
+            background: #eaf2fa;
+            padding: 0.4rem 1.2rem;
+            border-radius: 40px;
+        }
+
+        .header-right strong {
+            color: #0b2b4a;
+        }
+
+        .toc {
+            display: flex;
+            flex-direction: column;
+            gap: 1.2rem;
+        }
+
+        .chapter {
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 0.8rem;
+        }
+        .chapter:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .chapter-header {
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+            padding: 0.3rem 0.8rem;
+            border-radius: 8px;
+            transition: background 0.15s;
+            cursor: default;
+            background: #f0f7fc;
+            margin-bottom: 0.3rem;
+        }
+        .chapter-header:hover {
+            background: #e3eff9;
+        }
+
+        .chapter-number {
+            font-weight: 700;
+            color: #1a5276;
+            font-size: 1rem;
+            min-width: 2.8rem;
+        }
+
+        .chapter-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+        }
+
+        .chapter-badge {
+            background: #c5dff0;
+            color: #1a5276;
+            font-size: 0.6rem;
+            padding: 0.05rem 0.8rem;
+            border-radius: 30px;
+            font-weight: 500;
+            margin-left: 0.3rem;
+            white-space: nowrap;
+        }
+
+        .sections {
+            list-style: none;
+            padding-left: 3.8rem;
+            margin-top: 0.2rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.1rem;
+        }
+
+        .sections > li {
+            position: relative;
+            padding: 0.1rem 0 0.1rem 1.5rem;
+            font-size: 0.95rem;
+            color: #1f405e;
+            line-height: 1.5;
+            display: flex;
+            align-items: baseline;
+            gap: 0.3rem;
+        }
+
+        .sections > li::before {
+            content: "▹";
+            position: absolute;
+            left: 0;
+            color: #2980b9;
+            font-size: 0.9rem;
+            opacity: 0.6;
+        }
+
+        .sections > li .sec-number {
+            color: #3d6f8f;
+            font-weight: 600;
+            font-size: 0.85rem;
+            min-width: 2.2rem;
+        }
+
+        .sections > li .sec-title {
+            flex: 1;
+            font-weight: 500;
+        }
+
+        .sections > li .sec-badge {
+            background: #d5e6ff;
+            color: #0055b3;
+            font-size: 0.6rem;
+            padding: 0.05rem 0.5rem;
+            border-radius: 30px;
+            font-weight: 500;
+            white-space: nowrap;
+        }
+
+        .sub-sections {
+            list-style: none;
+            padding-left: 2.2rem;
+            margin-top: 0.05rem;
+        }
+
+        .sub-sections li {
+            position: relative;
+            padding: 0.05rem 0 0.05rem 1.3rem;
+            font-size: 0.88rem;
+            color: #2a4d66;
+            line-height: 1.4;
+            display: flex;
+            align-items: baseline;
+            gap: 0.3rem;
+        }
+
+        .sub-sections li::before {
+            content: "•";
+            position: absolute;
+            left: 0;
+            color: #6f9fc7;
+            font-size: 0.9rem;
+        }
+
+        .content-detail {
+            padding-left: 3.8rem;
+            margin-top: 0.1rem;
+            margin-bottom: 0.3rem;
+        }
+
+        .content-detail p {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.6;
+            padding: 0.3rem 1.5rem;
+            background: #f8faff;
+            border-radius: 8px;
+            border-left: 3px solid #b3d4f0;
+        }
+
+        .content-detail ul {
+            list-style: none;
+            padding-left: 2rem;
+        }
+
+        .content-detail ul li {
+            position: relative;
+            padding: 0.08rem 0 0.08rem 1.5rem;
+            font-size: 0.9rem;
+            color: #1f405e;
+            line-height: 1.5;
+        }
+
+        .content-detail ul li::before {
+            content: "–";
+            position: absolute;
+            left: 0;
+            color: #4f8db5;
+        }
+
+        .content-detail ul li strong {
+            color: #0c2f4a;
+        }
+
+        .content-detail .highlight-box {
+            background: #f0f7fc;
+            padding: 0.5rem 1.2rem;
+            border-radius: 8px;
+            border-left: 4px solid #2980b9;
+            margin: 0.2rem 1.5rem 0.2rem 1.5rem;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .content-detail .highlight-box strong {
+            color: #0c2f4a;
+        }
+
+        .content-detail .highlight-box .hl-red {
+            color: #c0392b;
+            font-weight: 600;
+        }
+
+        .figure-box {
+            background: #fafcff;
+            border-radius: 12px;
+            border: 1px solid #e8edf4;
+            padding: 0.8rem;
+            margin: 0.3rem 1.5rem 0.5rem 1.5rem;
+            text-align: center;
+        }
+
+        .figure-box svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .figure-box .fig-caption {
+            font-size: 0.8rem;
+            color: #4f6f8a;
+            margin-top: 0.3rem;
+            font-weight: 500;
+        }
+
+        .footer {
+            margin-top: 2rem;
+            padding-top: 1rem;
+            border-top: 2px solid #e7edf4;
+            display: flex;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+            font-size: 0.85rem;
+            color: #4b6f8b;
+        }
+
+        .footer .total {
+            background: #f2f8ff;
+            padding: 0.3rem 1.2rem;
+            border-radius: 40px;
+            border: 1px solid #d2e2f5;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1rem;
+            }
+            .sections {
+                padding-left: 0.5rem;
+            }
+            .sections > li {
+                flex-wrap: wrap;
+                padding-left: 1.2rem;
+            }
+            .sub-sections {
+                padding-left: 1rem;
+            }
+            .content-detail {
+                padding-left: 0.5rem;
+            }
+            .content-detail p,
+            .content-detail .highlight-box {
+                padding: 0.2rem 0.8rem;
+                margin: 0.2rem 0.3rem;
+            }
+            .figure-box {
+                margin: 0.3rem;
+                padding: 0.4rem;
+            }
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .header-right {
+                text-align: left;
+                width: 100%;
+            }
+            .chapter-header {
+                padding: 0.3rem 0.2rem;
+            }
+            .chapter-number {
+                min-width: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <h1>📖 Раздел 1</h1>
+            <div class="subtitle">Теоретические основы и техника регистрации ЭКГ</div>
+        </div>
+        <div class="header-right">
+            <strong>Биоэлектрика · Отведения · Техника · Артефакты</strong>
+        </div>
+    </div>
+
+    <div class="toc">
+
+        <!-- ==================== 1.1 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.1</span>
+                <span class="chapter-title">Мембранная теория возникновения биопотенциалов</span>
+                <span class="chapter-badge">электрофизиология</span>
+            </div>
+            <div class="content-detail">
+                <p>В основе возникновения электрических явлений в сердце лежит проникновение ионов K⁺, Na⁺, Ca²⁺, Cl⁻ через мембрану мышечной клетки. Клеточная мембрана обладает разной проницаемостью для различных ионов, что создаёт разность потенциалов между внутриклеточной и внеклеточной средой.</p>
+
+                <!-- Схема: Трансмембранный потенциал действия -->
+                <div class="figure-box">
+                    <svg viewBox="0 0 640 260" xmlns="http://www.w3.org/2000/svg" style="max-width:640px;">
+                        <defs>
+                            <marker id="arrowhead" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                                <polygon points="0 0, 8 3, 0 6" fill="#1a5276"/>
+                            </marker>
+                        </defs>
+
+                        <!-- Оси -->
+                        <line x1="50" y1="200" x2="620" y2="200" stroke="#333" stroke-width="1.5"/>
+                        <line x1="50" y1="15" x2="50" y2="215" stroke="#333" stroke-width="1.5"/>
+
+                        <!-- Подписи осей -->
+                        <text x="610" y="220" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">время (мс)</text>
+                        <text x="15" y="15" font-size="12" fill="#333" font-family="Segoe UI, sans-serif" transform="rotate(-90, 20, 15)">мВ</text>
+
+                        <!-- Кривая ТМПД -->
+                        <path d="M 50 200 
+                                 L 100 200 
+                                 L 100 25 
+                                 L 150 25 
+                                 L 200 45 
+                                 L 260 45 
+                                 L 340 45 
+                                 L 400 45 
+                                 L 440 150 
+                                 L 490 190 
+                                 L 530 200 
+                                 L 580 200 
+                                 L 620 200" 
+                              stroke="#c0392b" stroke-width="3" fill="none"/>
+
+                        <!-- Уровень 0 мВ -->
+                        <line x1="50" y1="110" x2="620" y2="110" stroke="#999" stroke-width="0.8" stroke-dasharray="6,4"/>
+
+                        <!-- Подписи фаз -->
+                        <text x="115" y="15" font-size="14" fill="#c0392b" font-weight="bold" font-family="Segoe UI, sans-serif">Фаза 0</text>
+                        <text x="175" y="60" font-size="14" fill="#c0392b" font-weight="bold" font-family="Segoe UI, sans-serif">Фаза 1</text>
+                        <text x="260" y="60" font-size="14" fill="#c0392b" font-weight="bold" font-family="Segoe UI, sans-serif">Фаза 2</text>
+                        <text x="390" y="60" font-size="14" fill="#c0392b" font-weight="bold" font-family="Segoe UI, sans-serif">Фаза 3</text>
+                        <text x="520" y="20" font-size="14" fill="#c0392b" font-weight="bold" font-family="Segoe UI, sans-serif">Фаза 4</text>
+
+                        <!-- Отметки на оси Y -->
+                        <text x="38" y="115" font-size="11" fill="#555" text-anchor="end" font-family="Segoe UI, sans-serif">0</text>
+                        <text x="38" y="30" font-size="11" fill="#555" text-anchor="end" font-family="Segoe UI, sans-serif">+20</text>
+                        <text x="38" y="205" font-size="11" fill="#555" text-anchor="end" font-family="Segoe UI, sans-serif">−90</text>
+
+                        <!-- Стрелки на кривой -->
+                        <line x1="100" y1="200" x2="100" y2="25" stroke="#2980b9" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <text x="70" y="110" font-size="10" fill="#2980b9" transform="rotate(-90, 70, 110)" font-family="Segoe UI, sans-serif">деполяризация</text>
+
+                        <line x1="440" y1="150" x2="440" y2="200" stroke="#2980b9" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <text x="450" y="180" font-size="10" fill="#2980b9" font-family="Segoe UI, sans-serif">реполяризация</text>
+
+                        <!-- Метки на оси времени -->
+                        <text x="100" y="220" font-size="9" fill="#888" font-family="Segoe UI, sans-serif">0</text>
+                        <text x="150" y="220" font-size="9" fill="#888" font-family="Segoe UI, sans-serif">10</text>
+                        <text x="260" y="220" font-size="9" fill="#888" font-family="Segoe UI, sans-serif">100</text>
+                        <text x="400" y="220" font-size="9" fill="#888" font-family="Segoe UI, sans-serif">200</text>
+                        <text x="530" y="220" font-size="9" fill="#888" font-family="Segoe UI, sans-serif">300</text>
+
+                        <!-- Пояснения к фазам под графиком -->
+                        <text x="90" y="248" font-size="9" fill="#555" font-family="Segoe UI, sans-serif">Na⁺ вход</text>
+                        <text x="190" y="248" font-size="9" fill="#555" font-family="Segoe UI, sans-serif">Cl⁻ вход</text>
+                        <text x="270" y="248" font-size="9" fill="#555" font-family="Segoe UI, sans-serif">Ca²⁺ вход</text>
+                        <text x="400" y="248" font-size="9" fill="#555" font-family="Segoe UI, sans-serif">K⁺ выход</text>
+                        <text x="530" y="248" font-size="9" fill="#555" font-family="Segoe UI, sans-serif">диастола</text>
+                    </svg>
+                    <div class="fig-caption">Рис. 1. Трансмембранный потенциал действия (ТМПД) кардиомиоцита. Фазы 0–4 с указанием ионных токов.</div>
+                </div>
+
+                <div class="highlight-box">
+                    <strong>Фазы ТМПД кардиомиоцита:</strong><br>
+                    <span class="hl-red">Фаза 0</span> — быстрая деполяризация (Na⁺-каналы) — перезарядка мембраны до +20 мВ;<br>
+                    <span class="hl-red">Фаза 1</span> — ранняя реполяризация (вход Cl⁻);<br>
+                    <span class="hl-red">Фаза 2</span> — плато (Ca²⁺-ток, K⁺-ток) — длительность ~200 мс;<br>
+                    <span class="hl-red">Фаза 3</span> — конечная быстрая реполяризация (выход K⁺) — восстановление ТМПП до −90 мВ;<br>
+                    <span class="hl-red">Фаза 4</span> — диастола (работа Na⁺-K⁺-насоса), восстановление исходного ионного состава.
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 1.2 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.2</span>
+                <span class="chapter-title">Основные функции сердца</span>
+                <span class="chapter-badge">автоматизм · проводимость · возбудимость · сократимость</span>
+            </div>
+
+            <!-- Схема проводящей системы -->
+            <div class="figure-box">
+                <svg viewBox="0 0 550 400" xmlns="http://www.w3.org/2000/svg" style="max-width:550px;">
+                    <defs>
+                        <marker id="arrow-blue" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                            <polygon points="0 0, 8 3, 0 6" fill="#2980b9"/>
+                        </marker>
+                    </defs>
+
+                    <!-- Контур сердца -->
+                    <ellipse cx="275" cy="200" rx="180" ry="155" fill="#fdf2f2" stroke="#c0392b" stroke-width="2"/>
+
+                    <!-- Предсердия -->
+                    <ellipse cx="200" cy="110" rx="80" ry="45" fill="#fce8e8" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4,3"/>
+                    <ellipse cx="350" cy="110" rx="80" ry="45" fill="#fce8e8" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+                    <!-- Желудочки -->
+                    <ellipse cx="240" cy="270" rx="80" ry="65" fill="#fce8e8" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4,3"/>
+                    <ellipse cx="330" cy="270" rx="80" ry="65" fill="#fce8e8" stroke="#c0392b" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+                    <!-- СА-узел -->
+                    <circle cx="155" cy="75" r="16" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="110" y="50" font-size="13" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">СА-узел</text>
+                    <text x="145" y="105" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">(60–90/мин)</text>
+
+                    <!-- Межузловые пути -->
+                    <line x1="160" y1="90" x2="190" y2="125" stroke="#2980b9" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+                    <line x1="165" y1="95" x2="300" y2="130" stroke="#2980b9" stroke-width="2.5" marker-end="url(#arrow-blue)"/>
+                    <text x="210" y="108" font-size="9" fill="#2980b9" font-family="Segoe UI, sans-serif">межузловые пути</text>
+
+                    <!-- АВ-узел -->
+                    <circle cx="275" cy="140" r="18" fill="#f39c12" stroke="#e67e22" stroke-width="2.5"/>
+                    <text x="240" y="140" font-size="13" font-weight="bold" fill="#e67e22" font-family="Segoe UI, sans-serif">АВ-узел</text>
+                    <text x="255" y="172" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">(40–60/мин)</text>
+
+                    <!-- Пучок Гиса -->
+                    <rect x="270" y="160" width="14" height="45" fill="#8e44ad" rx="4"/>
+                    <text x="288" y="190" font-size="12" font-weight="bold" fill="#8e44ad" font-family="Segoe UI, sans-serif">Пучок Гиса</text>
+
+                    <!-- Левая ножка -->
+                    <line x1="277" y1="202" x2="240" y2="270" stroke="#8e44ad" stroke-width="3.5"/>
+                    <text x="180" y="285" font-size="11" fill="#8e44ad" font-family="Segoe UI, sans-serif">Левая ножка</text>
+
+                    <!-- Правая ножка -->
+                    <line x1="277" y1="202" x2="330" y2="280" stroke="#8e44ad" stroke-width="3.5"/>
+                    <text x="340" y="295" font-size="11" fill="#8e44ad" font-family="Segoe UI, sans-serif">Правая ножка</text>
+
+                    <!-- Волокна Пуркинье -->
+                    <path d="M 220 290 Q 200 325 185 340" stroke="#8e44ad" stroke-width="2" fill="none"/>
+                    <path d="M 235 295 Q 245 330 255 350" stroke="#8e44ad" stroke-width="2" fill="none"/>
+                    <path d="M 310 295 Q 320 330 330 350" stroke="#8e44ad" stroke-width="2" fill="none"/>
+                    <path d="M 325 290 Q 345 325 360 340" stroke="#8e44ad" stroke-width="2" fill="none"/>
+
+                    <text x="200" y="368" font-size="10" fill="#8e44ad" font-family="Segoe UI, sans-serif">Волокна Пуркинье (25–45/мин)</text>
+
+                    <!-- Подписи камер -->
+                    <text x="130" y="85" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">Правое</text>
+                    <text x="125" y="100" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">предсердие</text>
+
+                    <text x="340" y="85" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">Левое</text>
+                    <text x="335" y="100" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">предсердие</text>
+
+                    <text x="195" y="250" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">Правый</text>
+                    <text x="190" y="265" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">желудочек</text>
+
+                    <text x="305" y="250" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">Левый</text>
+                    <text x="300" y="265" font-size="11" fill="#555" font-family="Segoe UI, sans-serif">желудочек</text>
+                </svg>
+                <div class="fig-caption">Рис. 2. Проводящая система сердца. СА-узел → межузловые пути → АВ-узел → пучок Гиса → ножки → волокна Пуркинье.</div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.2.1</span>
+                    <span class="sec-title">Функция автоматизма</span>
+                    <span class="sec-badge">пейсмейкеры</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <p>Автоматизм — способность сердца вырабатывать электрические импульсы при отсутствии внешних раздражений. Клетки-пейсмейкеры обладают спонтанной диастолической деполяризацией (фаза 4).</p>
+                <ul>
+                    <li><strong>СА-узел</strong> — водитель ритма I порядка (60–90 имп/мин). В норме является единственным водителем ритма.</li>
+                    <li><strong>АВ-соединение</strong> — водитель II порядка (40–60 имп/мин).</li>
+                    <li><strong>Пучок Гиса и волокна Пуркинье</strong> — водители III порядка (25–45 имп/мин).</li>
+                    <li>В норме СА-узел подавляет автоматизм нижележащих центров (феномен «овладения ритмом»).</li>
+                    <li>Симпатическая стимуляция <strong>↑</strong> автоматизм, парасимпатическая <strong>↓</strong>.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.2.2</span>
+                    <span class="sec-title">Функция проводимости</span>
+                    <span class="sec-badge">проводящая система</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <p>Проводимость — способность к проведению возбуждения, возникшего в каком-либо участке сердца, к другим отделам сердечной мышцы.</p>
+                <ul>
+                    <li>Возбуждение от СА-узла распространяется по <strong>межузловым трактам</strong> (Бахмана, Венкебаха, Тореля) к АВ-узлу со скоростью ~30–80 см/с.</li>
+                    <li>По межпредсердному пучку Бахмана — на <strong>левое предсердие</strong>.</li>
+                    <li>В <strong>АВ-соединении</strong> происходит физиологическая задержка (0,08–0,12 с) — скорость 2–5 см/с.</li>
+                    <li>По пучку Гиса и его ветвям — скорость 100–150 см/с.</li>
+                    <li>По волокнам Пуркинье — скорость 300–400 см/с.</li>
+                    <li>Общая продолжительность деполяризации желудочков — 0,08–0,10 с.</li>
+                </ul>
+                <div class="highlight-box">
+                    <strong>Последовательность возбуждения желудочков:</strong><br>
+                    1. <strong>0,02 с</strong> — левая часть межжелудочковой перегородки (вектор направлен вправо и вперёд);<br>
+                    2. <strong>0,04–0,05 с</strong> — верхушки, передняя, задняя и боковая стенки (вектор направлен влево и вниз);<br>
+                    3. <strong>0,06–0,08 с</strong> — базальные отделы левого и правого желудочков.
+                </div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.2.3</span>
+                    <span class="sec-title">Функция возбудимости и рефрактерность волокон миокарда</span>
+                    <span class="sec-badge">рефрактерность</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Абсолютный рефрактерный период (АРП)</strong> — фазы 0, 1, 2 и начало 3. Невозможность ответа на любой раздражитель. Защищает сердце от ранних экстрасистол.</li>
+                    <li><strong>Относительный рефрактерный период (ОРП)</strong> — конец фазы 3. Возможен ответ на сильный раздражитель.</li>
+                    <li>Длительность рефрактерного периода обеспечивает диастолическое наполнение и нормальную гемодинамику.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.2.4</span>
+                    <span class="sec-title">Функция сократимости</span>
+                    <span class="sec-badge">механика</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Сократимость — способность миокарда отвечать на возбуждение механическим сокращением.</li>
+                    <li>Зависит от величины внутриклеточного Ca²⁺, длины саркомеров (закон Франка–Старлинга) и состояния миокарда.</li>
+                    <li>Нарушения сократимости лежат в основе сердечной недостаточности.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ==================== 1.3 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.3</span>
+                <span class="chapter-title">Формирование нормальной электрокардиограммы</span>
+                <span class="chapter-badge">векторный анализ</span>
+            </div>
+
+            <!-- Схема: Формирование зубцов ЭКГ (ИСПРАВЛЕННАЯ) -->
+            <div class="figure-box">
+                <svg viewBox="0 0 650 300" xmlns="http://www.w3.org/2000/svg" style="max-width:650px;">
+                    <!-- Изолиния -->
+                    <line x1="40" y1="150" x2="620" y2="150" stroke="#999" stroke-width="1" stroke-dasharray="4,4"/>
+
+                    <!-- Комплексы ЭКГ -->
+                    <!-- Зубец P -->
+                    <path d="M 80 150 Q 100 100 120 130 Q 140 160 160 150" stroke="#2980b9" stroke-width="3" fill="none"/>
+                    <text x="110" y="90" font-size="14" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">P</text>
+
+                    <!-- Интервал PQ -->
+                    <line x1="160" y1="150" x2="200" y2="150" stroke="#999" stroke-width="1.5"/>
+                    <text x="170" y="140" font-size="11" fill="#888" font-family="Segoe UI, sans-serif">PQ</text>
+
+                    <!-- Комплекс QRS (исправлен: небольшой q, высокий R, маленький s) -->
+                    <path d="M 200 150 L 212 135 L 218 132 L 224 88 L 236 88 L 242 132 L 248 135 L 260 145 L 274 148 L 290 145 L 306 150" stroke="#c0392b" stroke-width="3" fill="none"/>
+                    <text x="210" y="75" font-size="13" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">q</text>
+                    <text x="240" y="75" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">R</text>
+                    <text x="280" y="165" font-size="13" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">s</text>
+
+                    <!-- Сегмент ST -->
+                    <line x1="306" y1="150" x2="370" y2="150" stroke="#999" stroke-width="1.5"/>
+                    <text x="325" y="140" font-size="11" fill="#888" font-family="Segoe UI, sans-serif">ST</text>
+
+                    <!-- Зубец T -->
+                    <path d="M 370 150 Q 400 100 430 120 Q 460 140 490 150" stroke="#27ae60" stroke-width="3" fill="none"/>
+                    <text x="420" y="90" font-size="14" font-weight="bold" fill="#27ae60" font-family="Segoe UI, sans-serif">T</text>
+
+                    <!-- Зубец U -->
+                    <path d="M 490 150 Q 520 120 540 135 Q 560 148 580 150" stroke="#8e44ad" stroke-width="2.5" stroke-dasharray="5,3" fill="none"/>
+                    <text x="530" y="115" font-size="13" font-weight="bold" fill="#8e44ad" font-family="Segoe UI, sans-serif">U</text>
+
+                    <!-- Интервал QT -->
+                    <line x1="200" y1="170" x2="490" y2="170" stroke="#e67e22" stroke-width="1.5" stroke-dasharray="6,3"/>
+                    <text x="330" y="190" font-size="11" font-weight="bold" fill="#e67e22" font-family="Segoe UI, sans-serif">QT</text>
+
+                    <!-- Подписи -->
+                    <text x="80" y="230" font-size="11" fill="#333" font-family="Segoe UI, sans-serif">
+                        <tspan fill="#2980b9" font-weight="bold">P</tspan> — деполяризация предсердий
+                    </text>
+                    <text x="80" y="250" font-size="11" fill="#333" font-family="Segoe UI, sans-serif">
+                        <tspan fill="#c0392b" font-weight="bold">QRS</tspan> — деполяризация желудочков (q — перегородка, R — верхушка, s — базальные отделы)
+                    </text>
+                    <text x="80" y="270" font-size="11" fill="#333" font-family="Segoe UI, sans-serif">
+                        <tspan fill="#27ae60" font-weight="bold">T</tspan> — реполяризация желудочков
+                    </text>
+                    <text x="80" y="290" font-size="11" fill="#333" font-family="Segoe UI, sans-serif">
+                        <tspan fill="#8e44ad" font-weight="bold">U</tspan> — поздняя реполяризация (папиллярные мышцы)
+                    </text>
+                </svg>
+                <div class="fig-caption">Рис. 3. Нормальная ЭКГ: зубцы P, QRS, T, U и основные интервалы. QRS — небольшой q, высокий R, маленький s.</div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.3.1</span>
+                    <span class="sec-title">Формирование электрограммы одиночного мышечного волокна</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Распространение волны деполяризации по одиночному волокну создаёт <strong>диполь</strong> — две противоположно заряженные области.</li>
+                    <li>В момент прохождения волны возбуждения регистрируется бифазный сигнал (вначале положительный, затем отрицательный).</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.3.2</span>
+                    <span class="sec-title">Дипольные свойства волн де- и реполяризации. Понятие о векторе</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Вектор</strong> — направленная величина, характеризующая электрическую активность сердца (длина = амплитуда, направление = ориентация).</li>
+                    <li>Вектор деполяризации направлен от (−) к (+).</li>
+                    <li>Вектор реполяризации направлен от (+) к (−) (противоположен деполяризации).</li>
+                    <li>Результирующий вектор — сумма всех мгновенных векторов в данный момент времени.</li>
+                </ul>
+                <div class="highlight-box">
+                    <strong>Правило проекции:</strong><br>
+                    Величина ЭКГ-зубца в любом отведении равна проекции результирующего вектора на ось этого отведения.<br>
+                    <em>«Вектор направлен к положительному электроду → положительный зубец, от отрицательного → отрицательный».</em>
+                </div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.3.3</span>
+                    <span class="sec-title">Электрическое поле источника тока. Суммация и разложение векторов</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Правило параллелограмма</strong> — для суммы двух векторов.</li>
+                    <li><strong>Разложение вектора</strong> — проекция вектора на оси отведений (по Эйнтховену).</li>
+                    <li>Мгновенный результирующий вектор сердца в каждый момент времени определяет форму и амплитуду зубцов.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.3.4</span>
+                    <span class="sec-title">Формирование ЭКГ при распространении волны возбуждения по сердцу</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Зубец P</strong> — деполяризация предсердий (вектор направлен сверху вниз и влево). Длительность ≤ 0,10 с.</li>
+                    <li><strong>Интервал P–Q(R)</strong> — время от начала деполяризации предсердий до начала деполяризации желудочков (проведение через АВ-узел). В норме 0,12–0,20 с.</li>
+                    <li><strong>Комплекс QRS</strong> — деполяризация желудочков:
+                        <ul>
+                            <li><strong>Зубец q</strong> — деполяризация межжелудочковой перегородки (слева направо)</li>
+                            <li><strong>Зубец R</strong> — деполяризация верхушки и стенок желудочков</li>
+                            <li><strong>Зубец s</strong> — деполяризация базальных отделов</li>
+                        </ul>
+                    </li>
+                    <li><strong>Сегмент ST</strong> — период между деполяризацией и реполяризацией желудочков. В норме изоэлектричен.</li>
+                    <li><strong>Зубец T</strong> — реполяризация желудочков. Асимметричный, полярность обычно совпадает с QRS.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ==================== 1.4 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.4</span>
+                <span class="chapter-title">Электрокардиографическая аппаратура</span>
+                <span class="chapter-badge">приборы</span>
+            </div>
+            <div class="content-detail">
+                <p>Современный электрокардиограф — это прибор для регистрации разности потенциалов между электродами, наложенными на поверхность тела.</p>
+                <ul>
+                    <li><strong>Основные блоки:</strong> система электродов, усилитель биопотенциалов, гальванометр, система калибровки, регистрирующее устройство (термопринтер или лазерный принтер).</li>
+                    <li><strong>Цифровая обработка:</strong> современные аппараты имеют фильтры (сетевой 50/60 Гц, мышечный, высокочастотный), автоматический анализ, возможность передачи данных.</li>
+                    <li><strong>Требования:</strong> высокая чувствительность, стабильность, низкий уровень шумов, защита от помех.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ==================== 1.5 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.5</span>
+                <span class="chapter-title">Электрокардиографические отведения</span>
+                <span class="chapter-badge">система отведений</span>
+            </div>
+
+            <!-- Треугольник Эйнтховена -->
+            <div class="figure-box">
+                <svg viewBox="0 0 550 380" xmlns="http://www.w3.org/2000/svg" style="max-width:550px;">
+                    <defs>
+                        <marker id="arrow-blue2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                            <polygon points="0 0, 8 3, 0 6" fill="#2980b9"/>
+                        </marker>
+                    </defs>
+
+                    <!-- Треугольник Эйнтховена -->
+                    <polygon points="275,50 120,320 430,320" fill="#f0f7fc" stroke="#1a5276" stroke-width="2.5"/>
+
+                    <!-- Вершины -->
+                    <circle cx="275" cy="50" r="10" fill="#e74c3c"/>
+                    <text x="260" y="30" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">ПР</text>
+                    <text x="250" y="70" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">(правая рука)</text>
+
+                    <circle cx="120" cy="320" r="10" fill="#e74c3c"/>
+                    <text x="95" y="345" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">ЛР</text>
+                    <text x="85" y="360" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">(левая рука)</text>
+
+                    <circle cx="430" cy="320" r="10" fill="#e74c3c"/>
+                    <text x="430" y="345" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">ЛН</text>
+                    <text x="420" y="360" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">(левая нога)</text>
+
+                    <!-- Оси отведений -->
+                    <line x1="275" y1="50" x2="120" y2="320" stroke="#2980b9" stroke-width="2.5"/>
+                    <text x="170" y="195" font-size="16" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">I</text>
+
+                    <line x1="275" y1="50" x2="430" y2="320" stroke="#2980b9" stroke-width="2.5"/>
+                    <text x="370" y="185" font-size="16" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">II</text>
+
+                    <line x1="120" y1="320" x2="430" y2="320" stroke="#2980b9" stroke-width="2.5"/>
+                    <text x="260" y="310" font-size="16" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">III</text>
+
+                    <!-- Центр -->
+                    <circle cx="275" cy="190" r="5" fill="#e67e22"/>
+
+                    <!-- Подписи осей -->
+                    <text x="195" y="140" font-size="12" fill="#e67e22" font-family="Segoe UI, sans-serif">0°</text>
+                    <text x="390" y="140" font-size="12" fill="#e67e22" font-family="Segoe UI, sans-serif">+60°</text>
+                    <text x="240" y="280" font-size="12" fill="#e67e22" font-family="Segoe UI, sans-serif">+120°</text>
+
+                    <!-- Закон Эйнтховена -->
+                    <text x="150" y="20" font-size="11" fill="#1a5276" font-weight="bold" font-family="Segoe UI, sans-serif">Закон Эйнтховена: II = I + III</text>
+                </svg>
+                <div class="fig-caption">Рис. 4. Треугольник Эйнтховена. Стандартные биполярные отведения I, II, III.</div>
+            </div>
+
+            <!-- Шестиосевая система -->
+            <div class="figure-box">
+                <svg viewBox="0 0 550 420" xmlns="http://www.w3.org/2000/svg" style="max-width:550px;">
+                    <defs>
+                        <marker id="arrow-blue3" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                            <polygon points="0 0, 8 3, 0 6" fill="#2980b9"/>
+                        </marker>
+                        <marker id="arrow-green2" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+                            <polygon points="0 0, 8 3, 0 6" fill="#27ae60"/>
+                        </marker>
+                    </defs>
+
+                    <!-- Центр -->
+                    <circle cx="275" cy="210" r="5" fill="#e67e22"/>
+
+                    <!-- Оси отведений -->
+                    <!-- I (0°) -->
+                    <line x1="275" y1="210" x2="440" y2="210" stroke="#2980b9" stroke-width="3" marker-end="url(#arrow-blue3)"/>
+                    <text x="445" y="205" font-size="14" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">I</text>
+                    <text x="320" y="198" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">0°</text>
+
+                    <!-- II (+60°) -->
+                    <line x1="275" y1="210" x2="425" y2="50" stroke="#2980b9" stroke-width="3" marker-end="url(#arrow-blue3)"/>
+                    <text x="430" y="40" font-size="14" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">II</text>
+                    <text x="350" y="120" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">+60°</text>
+
+                    <!-- III (+120°) -->
+                    <line x1="275" y1="210" x2="160" y2="50" stroke="#2980b9" stroke-width="3" marker-end="url(#arrow-blue3)"/>
+                    <text x="125" y="40" font-size="14" font-weight="bold" fill="#2980b9" font-family="Segoe UI, sans-serif">III</text>
+                    <text x="195" y="120" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">+120°</text>
+
+                    <!-- aVL (-30°) -->
+                    <line x1="275" y1="210" x2="60" y2="50" stroke="#27ae60" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arrow-green2)"/>
+                    <text x="20" y="40" font-size="13" font-weight="bold" fill="#27ae60" font-family="Segoe UI, sans-serif">aVL</text>
+                    <text x="135" y="90" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">−30°</text>
+
+                    <!-- aVF (+90°) -->
+                    <line x1="275" y1="210" x2="275" y2="370" stroke="#27ae60" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arrow-green2)"/>
+                    <text x="280" y="390" font-size="13" font-weight="bold" fill="#27ae60" font-family="Segoe UI, sans-serif">aVF</text>
+                    <text x="285" y="300" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">+90°</text>
+
+                    <!-- aVR (-150°) -->
+                    <line x1="275" y1="210" x2="60" y2="370" stroke="#27ae60" stroke-width="2.5" stroke-dasharray="6,4" marker-end="url(#arrow-green2)"/>
+                    <text x="15" y="385" font-size="13" font-weight="bold" fill="#27ae60" font-family="Segoe UI, sans-serif">aVR</text>
+                    <text x="135" y="320" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">−150°</text>
+
+                    <!-- Дополнительные подписи -->
+                    <text x="370" y="295" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">−30°</text>
+                    <text x="160" y="185" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">+150°</text>
+                    <text x="370" y="185" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">+30°</text>
+
+                    <!-- Легенда -->
+                    <rect x="20" y="10" width="18" height="14" fill="#2980b9" rx="3"/>
+                    <text x="45" y="22" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">стандартные</text>
+                    <rect x="150" y="10" width="18" height="14" fill="#27ae60" rx="3"/>
+                    <text x="175" y="22" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">усиленные</text>
+
+                    <!-- Заголовок -->
+                    <text x="275" y="15" font-size="13" font-weight="bold" fill="#1a5276" text-anchor="middle" font-family="Segoe UI, sans-serif">Шестиосевая система координат Бейли</text>
+                </svg>
+                <div class="fig-caption">Рис. 5. Шестиосевая система координат Бейли. Стандартные (I, II, III) и усиленные (aVR, aVL, aVF) отведения.</div>
+            </div>
+
+            <!-- Грудные отведения -->
+            <div class="figure-box">
+                <svg viewBox="0 0 550 380" xmlns="http://www.w3.org/2000/svg" style="max-width:550px;">
+                    <!-- Контур грудной клетки (вид спереди) -->
+                    <ellipse cx="275" cy="200" rx="195" ry="165" fill="#f8faff" stroke="#c0392b" stroke-width="2"/>
+
+                    <!-- Ключицы -->
+                    <line x1="90" y1="85" x2="460" y2="85" stroke="#999" stroke-width="1.5"/>
+
+                    <!-- Грудина -->
+                    <line x1="275" y1="75" x2="275" y2="200" stroke="#999" stroke-width="1.5" stroke-dasharray="4,3"/>
+
+                    <!-- V1 (4-е м/р, правый край грудины) -->
+                    <circle cx="215" cy="135" r="14" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="205" y="165" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">V1</text>
+
+                    <!-- V2 (4-е м/р, левый край грудины) -->
+                    <circle cx="335" cy="135" r="14" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="325" y="165" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">V2</text>
+
+                    <!-- V4 (5-е м/р, средне-ключичная) -->
+                    <circle cx="410" cy="190" r="14" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="400" y="218" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">V4</text>
+
+                    <!-- V3 (между V2 и V4) -->
+                    <circle cx="370" cy="162" r="14" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="360" y="190" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">V3</text>
+
+                    <!-- V5 (передняя подмышечная) -->
+                    <circle cx="450" cy="205" r="14" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="440" y="233" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">V5</text>
+
+                    <!-- V6 (средняя подмышечная) -->
+                    <circle cx="470" cy="222" r="14" fill="#e74c3c" stroke="#c0392b" stroke-width="2"/>
+                    <text x="460" y="250" font-size="14" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">V6</text>
+
+                    <!-- Линии: 4-е м/р -->
+                    <line x1="130" y1="135" x2="420" y2="135" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+                    <text x="95" y="130" font-size="10" fill="#888" font-family="Segoe UI, sans-serif">4-е м/р</text>
+
+                    <!-- Линия: 5-е м/р -->
+                    <line x1="130" y1="190" x2="480" y2="190" stroke="#999" stroke-width="1" stroke-dasharray="3,3"/>
+                    <text x="95" y="185" font-size="10" fill="#888" font-family="Segoe UI, sans-serif">5-е м/р</text>
+
+                    <!-- Пояснения -->
+                    <text x="80" y="315" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">V1 – правый край грудины (4-е м/р)</text>
+                    <text x="80" y="332" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">V2 – левый край грудины (4-е м/р)</text>
+                    <text x="80" y="349" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">V4 – средне-ключичная линия (5-е м/р)</text>
+                    <text x="300" y="349" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">V5 – передняя подмышечная линия</text>
+                    <text x="300" y="366" font-size="10" fill="#555" font-family="Segoe UI, sans-serif">V6 – средняя подмышечная линия</text>
+                </svg>
+                <div class="fig-caption">Рис. 6. Топография грудных отведений V1–V6 (вид спереди).</div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.5.1</span>
+                    <span class="sec-title">Стандартные отведения</span>
+                    <span class="sec-badge">I, II, III</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>I отведение</strong> — правая рука (−) / левая рука (+). Ось 0°.</li>
+                    <li><strong>II отведение</strong> — правая рука (−) / левая нога (+). Ось +60°.</li>
+                    <li><strong>III отведение</strong> — левая рука (−) / левая нога (+). Ось +120°.</li>
+                    <li><strong>Закон Эйнтховена:</strong> II = I + III (алгебраическая сумма зубцов).</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.5.2</span>
+                    <span class="sec-title">Усиленные отведения от конечностей</span>
+                    <span class="sec-badge">aVR, aVL, aVF</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>aVR</strong> — активный электрод на правой руке (ось −150°).</li>
+                    <li><strong>aVL</strong> — активный электрод на левой руке (ось −30°).</li>
+                    <li><strong>aVF</strong> — активный электрод на левой ноге (ось +90°).</li>
+                    <li>Индифферентный электрод — усреднённый потенциал с двух других конечностей.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.5.3</span>
+                    <span class="sec-title">Шестиосевая система координат (по Бейли)</span>
+                    <span class="sec-badge">фронтальная плоскость</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Объединение осей трёх стандартных (0°, +60°, +120°) и трёх усиленных (−150°, −30°, +90°) отведений.</li>
+                    <li>Углы между осями — 30°.</li>
+                    <li>Используется для определения <strong>электрической оси сердца</strong> (ЭОС) во фронтальной плоскости.</li>
+                    <li>Нормальная ЭОС: от −30° до +90°.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.5.4</span>
+                    <span class="sec-title">Грудные отведения</span>
+                    <span class="sec-badge">V1–V6</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Отображают электрическую активность в <strong>горизонтальной плоскости</strong>.</li>
+                    <li><strong>V1</strong> — 4-е межреберье по правому краю грудины.</li>
+                    <li><strong>V2</strong> — 4-е межреберье по левому краю грудины.</li>
+                    <li><strong>V3</strong> — между V2 и V4.</li>
+                    <li><strong>V4</strong> — 5-е межреберье по средне-ключичной линии.</li>
+                    <li><strong>V5</strong> — передняя подмышечная линия (уровень V4).</li>
+                    <li><strong>V6</strong> — средняя подмышечная линия (уровень V4).</li>
+                    <li>Переходная зона (равенство R и S) — обычно V3–V4.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.5.5</span>
+                    <span class="sec-title">Дополнительные отведения</span>
+                    <span class="sec-badge">Неб · правые · задние</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>По Небу</strong> — 3 отведения (D, A, I) для оценки фронтальной плоскости.</li>
+                    <li><strong>Правожелудочковые V3R–V6R</strong> — зеркальное отображение грудных отведений справа. Используются при подозрении на правожелудочковый инфаркт.</li>
+                    <li><strong>Задние V7–V9</strong> — V7 (задняя подмышечная линия), V8 (лопаточная линия), V9 (паравертебральная линия). Используются при задних инфарктах миокарда.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ==================== 1.6 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.6</span>
+                <span class="chapter-title">Техника регистрации электрокардиограммы</span>
+                <span class="chapter-badge">практические навыки</span>
+            </div>
+
+            <!-- Схема наложения электродов (ИСПРАВЛЕННАЯ - ПРАВИЛЬНАЯ) -->
+            <div class="figure-box">
+                <svg viewBox="0 0 550 340" xmlns="http://www.w3.org/2000/svg" style="max-width:550px;">
+                    <!-- Контур человека (вид спереди) -->
+                    <!-- Голова -->
+                    <circle cx="275" cy="55" r="35" stroke="#555" stroke-width="1.5" fill="none"/>
+                    <!-- Шея и туловище -->
+                    <line x1="275" y1="90" x2="275" y2="170" stroke="#555" stroke-width="2"/>
+                    <!-- Левая рука -->
+                    <line x1="160" y1="125" x2="275" y2="90" stroke="#555" stroke-width="2"/>
+                    <!-- Правая рука -->
+                    <line x1="390" y1="125" x2="275" y2="90" stroke="#555" stroke-width="2"/>
+                    <!-- Левая нога -->
+                    <line x1="215" y1="170" x2="130" y2="270" stroke="#555" stroke-width="2"/>
+                    <!-- Правая нога -->
+                    <line x1="335" y1="170" x2="420" y2="270" stroke="#555" stroke-width="2"/>
+
+                    <!-- ЛЕВАЯ РУКА (ЛР) — ЖЁЛТЫЙ (сверху слева) -->
+                    <circle cx="160" cy="125" r="18" fill="#f1c40f" stroke="#d4ac0d" stroke-width="2.5"/>
+                    <text x="120" y="100" font-size="12" font-weight="bold" fill="#b7950b" font-family="Segoe UI, sans-serif">ЛР (жёлтый)</text>
+
+                    <!-- ПРАВАЯ РУКА (ПР) — КРАСНЫЙ (сверху справа) -->
+                    <circle cx="390" cy="125" r="18" fill="#e74c3c" stroke="#c0392b" stroke-width="2.5"/>
+                    <text x="390" y="100" font-size="12" font-weight="bold" fill="#c0392b" font-family="Segoe UI, sans-serif">ПР (красный)</text>
+
+                    <!-- ЛЕВАЯ НОГА (ЛН) — ЗЕЛЁНЫЙ (снизу слева) -->
+                    <circle cx="130" cy="270" r="18" fill="#2ecc71" stroke="#27ae60" stroke-width="2.5"/>
+                    <text x="85" y="310" font-size="12" font-weight="bold" fill="#27ae60" font-family="Segoe UI, sans-serif">ЛН (зелёный)</text>
+
+                    <!-- ПРАВАЯ НОГА (ПН) — ЧЁРНЫЙ (снизу справа, индифферентный) -->
+                    <circle cx="420" cy="270" r="18" fill="#555" stroke="#333" stroke-width="2.5"/>
+                    <text x="420" y="310" font-size="12" font-weight="bold" fill="#333" font-family="Segoe UI, sans-serif">ПН (чёрный)</text>
+
+                    <!-- Пояснение цветов -->
+                    <rect x="30" y="20" width="18" height="14" fill="#f1c40f" rx="3"/>
+                    <text x="55" y="32" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">ЛР (жёлтый)</text>
+                    <rect x="150" y="20" width="18" height="14" fill="#e74c3c" rx="3"/>
+                    <text x="175" y="32" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">ПР (красный)</text>
+                    <rect x="280" y="20" width="18" height="14" fill="#2ecc71" rx="3"/>
+                    <text x="305" y="32" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">ЛН (зелёный)</text>
+                    <rect x="400" y="20" width="18" height="14" fill="#555" rx="3"/>
+                    <text x="425" y="32" font-size="12" fill="#333" font-family="Segoe UI, sans-serif">ПН (чёрный) — индифферентный</text>
+
+                    <!-- Дополнительное пояснение -->
+                    <text x="275" y="335" font-size="11" fill="#555" text-anchor="middle" font-family="Segoe UI, sans-serif">Вид спереди. Электроды на конечностях: ЛР (жёлтый), ПР (красный), ЛН (зелёный), ПН (чёрный)</text>
+                </svg>
+                <div class="fig-caption">Рис. 7. Схема наложения электродов на конечности (вид спереди): ЛР (жёлтый) — слева вверху, ПР (красный) — справа вверху, ЛН (зелёный) — слева внизу, ПН (чёрный, индифферентный) — справа внизу.</div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.6.1</span>
+                    <span class="sec-title">Условия проведения ЭКГ-исследования</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Тихая комната с комфортной температурой (18–22 °C).</li>
+                    <li>Пациент в положении лёжа на спине, руки свободно лежат вдоль туловища, ноги расслаблены и слегка разведены.</li>
+                    <li>Отсутствие электромагнитных помех (экранирование, заземление).</li>
+                    <li>Перед исследованием — 5–10 минут отдыха.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.6.2</span>
+                    <span class="sec-title">Наложение электродов</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Конечности:</strong> жёлтый — левая рука (ЛР), красный — правая рука (ПР), зелёный — левая нога (ЛН), чёрный — правая нога (ПН, индифферентный).</li>
+                    <li><strong>Грудные:</strong> V1–V6 по стандартной топографии.</li>
+                    <li>Электроды плотно прилегают к коже, исключая воздушные промежутки.</li>
+                </ul>
+                <div class="highlight-box">
+                    <strong>Цветовая кодировка электродов (стандарт IEC):</strong><br>
+                    <span style="background:#f1c40f;padding:0 6px;border-radius:4px;">Жёлтый</span> — левая рука (ЛР)<br>
+                    <span style="background:#e74c3c;color:white;padding:0 6px;border-radius:4px;">Красный</span> — правая рука (ПР)<br>
+                    <span style="background:#2ecc71;padding:0 6px;border-radius:4px;">Зелёный</span> — левая нога (ЛН)<br>
+                    <span style="background:#555;color:white;padding:0 6px;border-radius:4px;">Чёрный</span> — правая нога (ПН, индифферентный/заземление)
+                </div>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.6.3</span>
+                    <span class="sec-title">Подготовка кожи</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Обезжиривание (70% спирт или мыльный раствор).</li>
+                    <li>Удаление омертвевших клеток (абразивная паста или специальный скребок) — снижает сопротивление кожи.</li>
+                    <li>Нанесение электродного геля или использование адгезивных электродов с гелевой прокладкой.</li>
+                    <li>Сопротивление кожи должно быть менее 5–10 кОм.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.6.4</span>
+                    <span class="sec-title">Выбор усиления электрокардиографа</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Стандартная калибровка: <strong>1 мВ = 10 мм</strong> (высота калибровочного сигнала 10 мм).</li>
+                    <li>При больших амплитудах (высокий вольтаж) используется усиление 5 мм/мВ.</li>
+                    <li>При малых амплитудах (низкий вольтаж) — усиление 20 мм/мВ.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.6.5</span>
+                    <span class="sec-title">Запись электрокардиограммы</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Скорость движения ленты: <strong>25 мм/с</strong> (стандарт) — 1 мм = 0,04 с.</li>
+                    <li>Для детального анализа (например, нарушений ритма) — скорость <strong>50 мм/с</strong>.</li>
+                    <li>Запись производится в 12 отведениях (I, II, III, aVR, aVL, aVF, V1–V6).</li>
+                    <li>Минимальная продолжительность записи — 6–10 секунд (для оценки ритма).</li>
+                    <li>При нарушениях ритма — запись не менее 30–60 секунд в одном отведении (чаще II или V1).</li>
+                </ul>
+                <div class="highlight-box">
+                    <strong>Обязательный контроль:</strong> перед записью проверяется калибровочный сигнал (1 мВ = 10 мм) и отсутствие помех.
+                </div>
+            </div>
+        </div>
+
+        <!-- ==================== 1.7 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.7</span>
+                <span class="chapter-title">Функциональные пробы</span>
+                <span class="chapter-badge">нагрузочные · фармакологические</span>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.1</span>
+                    <span class="sec-title">Пробы с физической нагрузкой</span>
+                    <span class="sec-badge">велоэргометрия · тредмил</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Велоэргометрия</strong> — дозированная нагрузка до субмаксимального уровня ЧСС (220 – возраст).</li>
+                    <li><strong>Тредмил</strong> — ходьба по беговой дорожке с изменяющимся углом наклона.</li>
+                    <li>Оценка: появление депрессии ST ≥ 1 мм, боли, аритмий.</li>
+                    <li>Показана при диагностике ИБС, оценке эффективности лечения.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.2</span>
+                    <span class="sec-title">Проба с нитроглицерином</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Нитроглицерин 0,5 мг сублингвально.</li>
+                    <li>Оценка: купирование ишемических изменений ST–T — подтверждает коронарогенный генез изменений.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.3</span>
+                    <span class="sec-title">Проба с пропранололом</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Пропранолол 5–10 мг в/в или 40–60 мг внутрь.</li>
+                    <li>Уменьшает симпатические влияния на сердце.</li>
+                    <li>Применяется для дифференцировки органических и функциональных изменений ST–T.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.4</span>
+                    <span class="sec-title">Проба с хлоридом калия</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Внутрь 5–10 г KCl в растворе.</li>
+                    <li>Используется для дифференциальной диагностики изменений зубца T: нормализация отрицательного T при функциональных нарушениях.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.5</span>
+                    <span class="sec-title">Проба с дипиридамолом</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Дипиридамол 0,14 мг/кг/мин в/в.</li>
+                    <li>Вызывает расширение коронарных артерий, усиливает кровоток в интактных сосудах.</li>
+                    <li>Используется для выявления стенотических участков (появление ишемических изменений).</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.6</span>
+                    <span class="sec-title">Проба с атропином</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Атропин 0,5–1 мг в/в.</li>
+                    <li>Блокирует парасимпатические влияния, увеличивает ЧСС.</li>
+                    <li>Используется для оценки функции СА-узла и дифференцировки синусовой брадикардии.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.7.7</span>
+                    <span class="sec-title">Вагусные пробы</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li><strong>Проба Вальсальвы</strong> — натуживание с задержкой дыхания.</li>
+                    <li><strong>Массаж каротидного синуса</strong> — односторонний, не более 5–10 с.</li>
+                    <li>Усиление парасимпатических влияний, используется для дифференцировки тахиаритмий.</li>
+                </ul>
+            </div>
+        </div>
+
+        <!-- ==================== 1.8 ==================== -->
+        <div class="chapter">
+            <div class="chapter-header">
+                <span class="chapter-number">1.8</span>
+                <span class="chapter-title">Дополнительные методы исследования</span>
+                <span class="chapter-badge">Холтер · ЧПЭС · ЭФИ</span>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.8.1</span>
+                    <span class="sec-title">Длительное мониторирование ЭКГ по Холтеру</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Непрерывная запись ЭКГ в течение 24–72 часов в условиях повседневной активности.</li>
+                    <li>Позволяет выявить: транзиторные ишемические изменения, пароксизмальные аритмии, синкопальные состояния.</li>
+                    <li>Пациент ведёт дневник активности и симптомов.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.8.2</span>
+                    <span class="sec-title">Чреспищеводная электрическая стимуляция сердца (ЧПЭС)</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Электрод вводится в пищевод на уровне левого предсердия.</li>
+                    <li>Используется для: индукции тахиаритмий, оценки функции СА-узла и АВ-проводимости.</li>
+                    <li>Неинвазивная альтернатива внутрисердечному ЭФИ.</li>
+                </ul>
+            </div>
+
+            <ul class="sections">
+                <li>
+                    <span class="sec-number">1.8.3</span>
+                    <span class="sec-title">Электрофизиологическое исследование (ЭФИ)</span>
+                </li>
+            </ul>
+            <div class="content-detail">
+                <ul>
+                    <li>Инвазивный метод с катетеризацией сердца и регистрацией внутрисердечных потенциалов.</li>
+                    <li>Позволяет: картировать аритмогенные зоны, провести программированную стимуляцию, выполнить аблацию.</li>
+                    <li>«Золотой стандарт» в диагностике сложных аритмий.</li>
+                </ul>
+            </div>
+        </div>
+
+    </div> <!-- end toc -->
+
+    <div class="footer">
+        <div>
+            <span style="font-weight:500;">📚 Раздел 1</span> · Теоретические основы и техника регистрации ЭКГ
+        </div>
+        <div class="total">
+            <strong>8 подразделов</strong> · с наглядными схемами и иллюстрациями
+        </div>
+    </div>
+</div> <!-- end card -->
+</body>
+</html>

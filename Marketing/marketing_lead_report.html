@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Стратегический бриф и план запуска: Маркетинговый SPA-лендинг</title>
+  <style>
+    :root {
+      --primary: #1e40af;
+      --primary-light: #eff6ff;
+      --text-dark: #111827;
+      --text-muted: #4b5563;
+      --border: #e5e7eb;
+      --bg-card: #f9fafb;
+      --accent: #2563eb;
+      --success-bg: #ecfdf5;
+      --success-border: #a7f3d0;
+      --success-text: #065f46;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      color: var(--text-dark);
+      background-color: #ffffff;
+      line-height: 1.6;
+      padding: 2.5rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    /* Print Controls (Hidden on Print) */
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      background: #1e293b;
+      color: #fff;
+      padding: 1rem 1.5rem;
+      border-radius: 8px;
+      margin-bottom: 2rem;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    }
+    .action-bar span { font-size: 0.95rem; }
+    .btn-print {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 0.6rem 1.25rem;
+      border-radius: 6px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.95rem;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      transition: background 0.2s;
+    }
+    .btn-print:hover { background: #1d4ed8; }
+
+    /* Header Meta */
+    header {
+      border-bottom: 2px solid var(--primary);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+    h1 {
+      font-size: 1.85rem;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.3;
+      margin-bottom: 1rem;
+    }
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 0.75rem;
+      font-size: 0.9rem;
+      background: var(--bg-card);
+      padding: 1rem 1.25rem;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+    .meta-item strong { color: var(--text-muted); }
+
+    /* Section Styling */
+    h2 {
+      font-size: 1.35rem;
+      font-weight: 700;
+      color: #1e3a8a;
+      margin-top: 2rem;
+      margin-bottom: 0.75rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 0.4rem;
+    }
+    h3 {
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: #334155;
+      margin-top: 1.25rem;
+      margin-bottom: 0.5rem;
+    }
+    p { margin-bottom: 0.85rem; font-size: 0.95rem; }
+    ul, ol { margin-left: 1.5rem; margin-bottom: 1rem; font-size: 0.95rem; }
+    li { margin-bottom: 0.35rem; }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.25rem 0;
+      font-size: 0.88rem;
+    }
+    th, td {
+      padding: 0.75rem 0.85rem;
+      text-align: left;
+      border: 1px solid var(--border);
+    }
+    th {
+      background-color: #f1f5f9;
+      font-weight: 600;
+      color: #1e293b;
+    }
+    tr:nth-child(even) { background-color: #f8fafc; }
+
+    /* Badges & Callouts */
+    .callout {
+      background: var(--primary-light);
+      border-left: 4px solid var(--primary);
+      padding: 1rem 1.25rem;
+      border-radius: 0 6px 6px 0;
+      margin: 1.25rem 0;
+      font-size: 0.92rem;
+    }
+    .callout strong { color: var(--primary); }
+
+    .badge {
+      display: inline-block;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      font-weight: 600;
+    }
+    .badge-success {
+      background: var(--success-bg);
+      color: var(--success-text);
+      border: 1px solid var(--success-border);
+    }
+
+    /* Process Flow Diagram */
+    .flow-diagram {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem;
+      margin: 1.5rem 0;
+      gap: 0.5rem;
+    }
+    .flow-box {
+      flex: 1;
+      text-align: center;
+      background: #ffffff;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 0.75rem 0.5rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .flow-box.highlight {
+      background: #dbeafe;
+      border-color: #93c5fd;
+      color: #1e40af;
+    }
+    .flow-arrow {
+      color: #64748b;
+      font-weight: bold;
+      font-size: 1.2rem;
+    }
+
+    /* Print Styles */
+    @media print {
+      @page {
+        size: A4;
+        margin: 15mm 12mm;
+      }
+      body {
+        padding: 0;
+        font-size: 10.5pt;
+        color: #000;
+        background: #fff;
+      }
+      .no-print { display: none !important; }
+      h1 { font-size: 18pt; }
+      h2 { font-size: 13pt; page-break-after: avoid; }
+      h3 { font-size: 11pt; page-break-after: avoid; }
+      table { page-break-inside: avoid; font-size: 8.5pt; }
+      tr { page-break-inside: avoid; }
+      .callout, .flow-diagram { page-break-inside: avoid; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Print Button Bar (hidden in PDF output) -->
+  <div class="action-bar no-print">
+    <span>Готово к сохранению в PDF. Нажмите кнопку справа или <code>Ctrl + P</code>:</span>
+    <button class="btn-print" onclick="window.print()">
+      🖨️ Сохранить в PDF / Распечатать
+    </button>
+  </div>
+
+  <header>
+    <h1>Стратегический бриф и план запуска: Маркетинговый SPA-лендинг и AI-продвижение</h1>
+    <div class="meta-grid">
+      <div class="meta-item"><strong>Для кого:</strong> Лидер маркетинга / Партнер по маркетингу (Marketing Lead)</div>
+      <div class="meta-item"><strong>Статус:</strong> <span class="badge badge-success">Готово к согласованию</span></div>
+      <div class="meta-item"><strong>От кого:</strong> Продуктовая и техническая разработка</div>
+      <div class="meta-item"><strong>Дата:</strong> 15 сентября 2026 г.</div>
+    </div>
+  </header>
+
+  <main>
+    <h2>1. Резюме для руководства (Executive Summary)</h2>
+    <p>
+      Для масштабирования маркетинга и привлечения пользователей запускается выделенный <strong>одностраничный веб-сайт (SPA-лендинг)</strong> под приложение. Вместо создания долгого и тяжелого многостраничного корпоративного сайта мы берем утвержденные материалы из готовой брошюры и превращаем их в высокоскоростной инструмент с прямой конверсией в установки.
+    </p>
+    <p><strong>Две ключевые цели проекта:</strong></p>
+    <ul>
+      <li><strong>Максимизация конверсии (CRO):</strong> Превращение холодного трафика в установки за счет мгновенной загрузки (&lt; 1 секунды), понятного УТП и пути к скачиванию в 1 клик.</li>
+      <li><strong>Автоматизация рутины (AI Marketing Agents):</strong> Подключение готовых AI-инструментов, закрывающих задачи регистрации в каталогах, дистрибуции контента в соцсети и генерации рекламных объявлений.</li>
+    </ul>
+
+    <!-- Visual Architecture Diagram -->
+    <div class="flow-diagram">
+      <div class="flow-box">Материалы брошюры<br><small style="color:#64748b;">(Текст, скриншоты, УТП)</small></div>
+      <div class="flow-arrow">➔</div>
+      <div class="flow-box highlight">Маркетинговый SPA<br><small style="color:#1e40af;">(Загрузка &lt; 1 сек, без фреймворков)</small></div>
+      <div class="flow-arrow">➔</div>
+      <div class="flow-box">Воронка лидогенерации<br><small style="color:#64748b;">(GA4 / Метрика / Пиксели)</small></div>
+      <div class="flow-arrow">➔</div>
+      <div class="flow-box" style="background:#ecfdf5; border-color:#a7f3d0; color:#065f46;">Установки и лиды<br><small>(Win / Mac / Android / Web)</small></div>
+    </div>
+
+    <h2>2. Архитектура лендинга и воронка конверсии (CRO)</h2>
+    <p>
+      Лендинг строится по правилу первых 10 секунд: пользователь должен мгновенно получить ответы на вопросы: <em>Что это? Зачем это мне? Почему я могу доверять? Как мне это получить?</em>
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th style="width: 28%;">Секция лендинга</th>
+          <th style="width: 32%;">Психологическая задача</th>
+          <th>Контент и механика из брошюры</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Фиксированная шапка (Sticky Nav)</strong></td>
+          <td>Доступность действия в любой точке скролла</td>
+          <td>Логотип, якорные ссылки (<em>Преимущества</em>, <em>Интерфейс</em>, <em>FAQ</em>) и контрастная кнопка <strong>[Скачать]</strong>.</td>
+        </tr>
+        <tr>
+          <td><strong>Первый экран (Hero Section)</strong></td>
+          <td>Захват внимания (80% решений принимаются здесь)</td>
+          <td>Главный H1-оффер, подзаголовок с ценностью, две кнопки действия (<em>Скачать</em> / <em>Смотреть демо</em>) и мокап на экранах.</td>
+        </tr>
+        <tr>
+          <td><strong>Плашка доверия (Social Proof)</strong></td>
+          <td>Быстрое снятие первичного недоверия</td>
+          <td>Иконки платформ (Windows, macOS, Android, Web), метрики стабильности/скорости или оценки.</td>
+        </tr>
+        <tr>
+          <td><strong>3–6 карточек преимуществ</strong></td>
+          <td>Перевод характеристик в выгоду клиента</td>
+          <td>Карточки с иконками на базе брошюры (акцент на решение болей пользователя, а не на технический жаргон).</td>
+        </tr>
+        <tr>
+          <td><strong>Интерактивный показ интерфейса</strong></td>
+          <td>Демонстрация удобства и визуального качества</td>
+          <td>Вкладки или слайдер со скриншотами ключевых сценариев работы приложения.</td>
+        </tr>
+        <tr>
+          <td><strong>FAQ-аккордеон</strong></td>
+          <td>Снятие возражений перед уходом со страницы</td>
+          <td>Совместимость с версиями ОС, безопасность данных, работа без интернета, лицензия.</td>
+        </tr>
+        <tr>
+          <td><strong>Финальный призыв (Closing CTA)</strong></td>
+          <td>Захват тех, кто дочитал страницу до конца</td>
+          <td>Прямые кнопки загрузки для всех ОС + форма подписки на обновления для сомневающихся.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div class="callout">
+      <strong>Технический стандарт:</strong> Чистый HTML5 + CSS + Modern JS без тяжелых сторонних фреймворков. Это гарантирует показатель <strong>95+ в Google PageSpeed</strong> и мгновенную загрузку даже на слабом мобильном интернете.
+    </div>
+
+    <h2>3. Стек готовых AI-агентов и автоматизации продвижения</h2>
+    <p>
+      Поскольку на одностраничном сайте невозможно развернуть объемный SEO-блог, продвижение базируется на внешних каналах и автоматических агентах:
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Сервис / Агент</th>
+          <th>Какую задачу решает</th>
+          <th>Применение к нашему проекту</th>
+          <th>Стоимость / Сложность</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>ListingBot / SubmitJuice</strong></td>
+          <td>Массовая регистрация в каталогах софта</td>
+          <td>Автоматическая публикация приложения в 50–100+ каталогах (Product Hunt, AlternativeTo, SaaSHub, BetaList). Формирует стартовый поисковый вес и реферальный трафик.</td>
+          <td>Разово (~$50–$90) / Без настройки</td>
+        </tr>
+        <tr>
+          <td><strong>Copy.ai (GTM Workflows)</strong></td>
+          <td>Маркетинговый копирайтинг и позиционирование</td>
+          <td>Загружаем брошюру: агент генерирует цепочки писем, питчи для блогеров и вирусные треды для запуска в X/LinkedIn/VC.ru.</td>
+          <td>SaaS-подписка / Мгновенно</td>
+        </tr>
+        <tr>
+          <td><strong>AdCreative.ai</strong></td>
+          <td>Генерация рекламных креативов</td>
+          <td>Сканирует готовый лендинг, забирает цвета, логотип и УТП, генерируя десятки вариантов баннеров с высоким CTR для таргета и контекста.</td>
+          <td>Подписка / Очень просто</td>
+        </tr>
+        <tr>
+          <td><strong>Predis.ai / Ocoya</strong></td>
+          <td>Автопостинг и ведение соцсетей</td>
+          <td>Автоматически упаковывает тезисы из брошюры в регулярные посты, карусели и видео-тизеры по расписанию.</td>
+          <td>Подписка / Автономно</td>
+        </tr>
+        <tr>
+          <td><strong>n8n + AI Agent Pipeline</strong></td>
+          <td>Кастомный фоновый сценарий (Open-Source)</td>
+          <td>Бесплатная внутренняя автоматизация: мониторит обновления приложения и публикует обзоры новых фич в Telegram и соцсети.</td>
+          <td>Бесплатно (Self-hosted) / Средне</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Аналитика, трекинг и сбор контактов (Lead Capture)</h2>
+    <p>Перед направлением любого трафика лендинг оснащается прозрачной сквозной аналитикой:</p>
+    <ol>
+      <li><strong>Счетчики:</strong> Google Analytics 4 (GA4) и Яндекс.Метрика (с Вебвизором для видеозаписи сессий пользователей и анализа кликабельности).</li>
+      <li><strong>Ключевые события:</strong>
+        <ul>
+          <li><code>click_download_[platform]</code> — клик по кнопке скачивания с разделением по Windows / macOS / Android / Web.</li>
+          <li><code>scroll_depth_75</code> — фиксация вовлеченных читателей.</li>
+          <li><code>faq_open</code> — выявление тем, вызывающих наибольшее число сомнений.</li>
+        </ul>
+      </li>
+      <li><strong>Пиксели:</strong> Подготовка контейнера Google Tag Manager / пикселей ретаргетинга для дожима посетителей, ушедших без скачивания.</li>
+      <li><strong>Сбор email:</strong> Опциональная лаконичная форма («Узнать о выходе мажорного релиза / получить ранний доступ») с отправкой лидов в Telegram или почтовый сервис.</li>
+    </ol>
+
+    <h2>5. Дорожная карта вывода на рынок (GTM: 3-фазный план)</h2>
+    <ul>
+      <li><strong>Фаза 1: Фундамент (Дни 1–5):</strong> Извлечение графики и текста из брошюры, адаптивная верстка SPA, интеграция аналитики и целей.</li>
+      <li><strong>Фаза 2: Релиз и дистрибуция (Дни 6–10):</strong> Размещение на быстром CDN (Vercel / Netlify / Cloudflare), запуск авто-сабмита в 50+ каталогов софта, анонсы на Product Hunt, Reddit и профильных порталах (VC.ru, Habr).</li>
+      <li><strong>Фаза 3: Автономный контент и оптимизация (Дни 11+):</strong> Включение автопостинга в соцсети, анализ отвалов по воронке, точечный тест рекламы с баннерами от AdCreative.ai.</li>
+    </ul>
+
+    <h2>6. Решения, требующие согласования с Marketing Lead</h2>
+    <div class="callout" style="background:#fffbeb; border-color:#f59e0b;">
+      <strong style="color:#b45309;">Чек-лист для утверждения:</strong>
+      <ol style="margin-top:0.5rem; margin-bottom:0;">
+        <li><strong>Приоритетное целевое действие:</strong> Прямая ссылка на инсталлятор, переход в сторы или сбор email в лист ожидания?</li>
+        <li><strong>Авто-каталоги:</strong> Утверждаем ли запуск автоматической регистрации в каталогах софта (ListingBot / SubmitJuice) в первый день релиза?</li>
+        <li><strong>Стек аналитики:</strong> Согласовываем связку Яндекс.Метрика (с Вебвизором) + GA4?</li>
+        <li><strong>УТП первого экрана:</strong> Финализация 3–5 ключевых тезисов из брошюры, которые пойдут в шапку и карточки преимуществ.</li>
+      </ol>
+    </div>
+  </main>
+</body>
+</html>

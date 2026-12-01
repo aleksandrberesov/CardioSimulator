@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.6. Анализ предсердного зубца P</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.6. Анализ предсердного зубца P</span></div>
+            <h1>📖 2.6. Анализ предсердного зубца P</h1>
+            <div class="subtitle">Детальная оценка амплитуды, длительности, формы и полярности зубца P</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Анализ предсердного зубца P</strong> — это комплексная оценка всех параметров зубца P, включающая:
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>Амплитуду</strong> — высота зубца P (норма ≤ 2,5 мм)</li>
+            <li><strong>Длительность</strong> — ширина зубца P (норма ≤ 0,10 с)</li>
+            <li><strong>Форму</strong> — гладкий, округлый, заострённый, двугорбый</li>
+            <li><strong>Полярность</strong> — положительный, отрицательный, двухфазный</li>
+            <li><strong>Соотношение</strong> фаз в отведении V1</li>
+        </ul>
+        <div class="desc-text">
+            <strong>Клиническое значение анализа зубца P:</strong>
+            <br>• Выявление <strong>гипертрофии предсердий</strong> (P‑mitrale, P‑pulmonale)
+            <br>• Диагностика <strong>внутрипредсердных блокад</strong>
+            <br>• Оценка <strong>электрической активности предсердий</strong> при аритмиях
+            <br>• Подтверждение <strong>синусового ритма</strong> (положительный P в I, II, aVF)
+        </div>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Анализ зубца P должен проводиться <strong>во всех 12 отведениях</strong>, но особое внимание уделяется отведениям <strong>II</strong> (максимальная амплитуда) и <strong>V1</strong> (двухфазная форма).
+        </div>
+    </div>
+
+    <!-- ====== 2. АМПЛИТУДА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.6.1 Оценка амплитуды зубца P</span>
+            <span class="badge">Высота зубца</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Нормальная амплитуда -->
+                        <path d="M60,100 L70,70 L80,55 L90,55 L100,70 L110,100" fill="none" stroke="#27ae60" stroke-width="3"/>
+                        <text x="85" y="45" text-anchor="middle" font-size="10" fill="#27ae60" font-weight="600">P</text>
+
+                        <line x1="70" y1="100" x2="70" y2="55" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <text x="55" y="78" text-anchor="end" font-size="8" fill="#e74c3c">≤ 2,5 мм</text>
+                    </svg>
+                    <div class="caption">Нормальная амплитуда</div>
+                    <div class="sub-caption">≤ 2,5 мм (во II отведении)</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Увеличенная амплитуда -->
+                        <path d="M60,100 L70,55 L80,30 L90,30 L100,55 L110,100" fill="none" stroke="#e67e22" stroke-width="3"/>
+                        <text x="85" y="20" text-anchor="middle" font-size="10" fill="#e67e22" font-weight="600">P</text>
+
+                        <line x1="70" y1="100" x2="70" y2="30" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <text x="55" y="65" text-anchor="end" font-size="8" fill="#e74c3c">≥ 2,5 мм</text>
+                        <text x="110" y="115" text-anchor="middle" font-size="8" fill="#e67e22">заострённый</text>
+                    </svg>
+                    <div class="caption">P‑pulmonale</div>
+                    <div class="sub-caption">Амплитуда ≥ 2,5 мм, заострённая форма</div>
+                    <span class="path-mark">Гипертрофия правого предсердия</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка амплитуды:</strong>
+            <br>• <strong>Норма:</strong> ≤ <span class="highlight">2,5 мм</span> (в отведении II, где амплитуда максимальна)
+            <br>• <strong>Измерение:</strong> от изолинии до вершины зубца P (или до дна при отрицательном P)
+            <br>• <strong>Увеличение амплитуды</strong> (> 2,5 мм) — <span style="color:#e67e22;font-weight:600;">P‑pulmonale</span>
+            <br>• <strong>Уменьшение амплитуды</strong> (< 0,5 мм) — низкий вольтаж (может быть нормой)
+            <br>• <strong>Зависимость от отведения:</strong> наибольшая амплитуда в <span class="highlight">II</span> и <span class="highlight">V1–V2</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 P‑pulmonale (гипертрофия правого предсердия):</strong>
+            <br>• <strong>Амплитуда:</strong> ≥ <span class="path">2,5 мм</span> в II, III, aVF
+            <br>• <strong>Форма:</strong> <span class="path">заострённая</span> («пикообразный» P)
+            <br>• <strong>В V1:</strong> положительная фаза > 1,5 мм
+            <br>• <strong>Причины:</strong> лёгочная гипертензия, стеноз лёгочной артерии, врождённые пороки, ХОБЛ
+            <br>• <strong>Механизм:</strong> увеличение массы правого предсердия → усиление электрического потенциала
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Для оценки амплитуды зубца P всегда используйте <strong>отведение II</strong>, так как в нём зубец P имеет наибольшую высоту.
+        </div>
+    </div>
+
+    <!-- ====== 3. ДЛИТЕЛЬНОСТЬ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.6.2 Оценка длительности зубца P</span>
+            <span class="badge">Ширина зубца</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Нормальная длительность -->
+                        <path d="M60,100 L70,70 L80,55 L90,55 L100,70 L110,100" fill="none" stroke="#27ae60" stroke-width="3"/>
+                        <text x="85" y="45" text-anchor="middle" font-size="10" fill="#27ae60" font-weight="600">P</text>
+
+                        <line x1="60" y1="105" x2="110" y2="105" stroke="#2980b9" stroke-width="1.5"/>
+                        <text x="85" y="118" text-anchor="middle" font-size="8" fill="#2980b9">≤ 0,10 с</text>
+                    </svg>
+                    <div class="caption">Нормальная длительность</div>
+                    <div class="sub-caption">≤ 0,10 с (2,5 клетки при 25 мм/с)</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Увеличенная длительность -->
+                        <path d="M50,100 L60,70 L70,55 L80,55 L90,70 L100,100" fill="none" stroke="#2980b9" stroke-width="3"/>
+                        <text x="75" y="45" text-anchor="middle" font-size="10" fill="#2980b9" font-weight="600">P</text>
+                        <text x="120" y="70" text-anchor="middle" font-size="8" fill="#2980b9">двугорбый</text>
+
+                        <line x1="50" y1="105" x2="110" y2="105" stroke="#2980b9" stroke-width="1.5"/>
+                        <text x="80" y="118" text-anchor="middle" font-size="8" fill="#2980b9">≥ 0,12 с</text>
+                    </svg>
+                    <div class="caption">P‑mitrale</div>
+                    <div class="sub-caption">Длительность ≥ 0,12 с, двугорбая форма</div>
+                    <span class="path-mark">Гипертрофия левого предсердия</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка длительности:</strong>
+            <br>• <strong>Норма:</strong> <span class="highlight">0,08–0,10 с</span> (2–2,5 клетки при 25 мм/с)
+            <br>• <strong>Измерение:</strong> от начала зубца P (переход изолинии в восходящую часть) до его конца
+            <br>• <strong>Увеличение длительности</strong> (> 0,10 с) — <span style="color:#2980b9;font-weight:600;">P‑mitrale</span>
+            <br>• <strong>Измерение в отведении</strong> с наиболее широким P (обычно II или V1)
+            <br>• <strong>Зависимость от ЧСС:</strong> длительность P уменьшается при тахикардии
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 P‑mitrale (гипертрофия левого предсердия):</strong>
+            <br>• <strong>Длительность:</strong> ≥ <span class="path">0,12 с</span> (3 клетки)
+            <br>• <strong>Форма:</strong> <span class="path">двугорбая</span> с межвершинным интервалом > 0,04 с
+            <br>• <strong>В I, II, aVL:</strong> уширенный двугорбый P
+            <br>• <strong>В V1:</strong> отрицательная фаза > 1 мм и длительностью > 0,04 с
+            <br>• <strong>Причины:</strong> митральный стеноз, митральная недостаточность, гипертрофия ЛЖ, аортальные пороки
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>P‑mitrale</strong> часто сочетается с мерцательной аритмией (фибрилляцией предсердий)
+            <br>• <strong>При митральном стенозе</strong> — один из ранних ЭКГ-признаков
+            <br>• Требует эхокардиографического подтверждения гипертрофии предсердий
+        </div>
+    </div>
+
+    <!-- ====== 4. ФОРМА ЗУБЦА P ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.6.3–2.6.4 Определение формы зубца P</span>
+            <span class="badge">Морфология</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                    <!-- Нормальный P -->
+                    <text x="90" y="20" text-anchor="middle" font-size="10" fill="#27ae60" font-weight="600">Норма</text>
+                    <path d="M50,80 L60,55 L70,40 L80,40 L90,55 L100,80" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                    <text x="75" y="35" text-anchor="middle" font-size="8" fill="#27ae60">P</text>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#27ae60">гладкий, округлый</text>
+                </svg>
+                <div class="caption">Нормальная форма</div>
+                <div class="sub-caption">Гладкий, округлый, асимметричный</div>
+                <span class="norm-mark">Норма</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                    <!-- P‑mitrale -->
+                    <text x="90" y="20" text-anchor="middle" font-size="10" fill="#2980b9" font-weight="600">P‑mitrale</text>
+                    <path d="M45,80 L55,55 L65,40 L75,35 L85,40 L95,55 L105,80" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                    <text x="75" y="30" text-anchor="middle" font-size="8" fill="#2980b9">P</text>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#2980b9">двугорбая форма</text>
+                </svg>
+                <div class="caption">P‑mitrale</div>
+                <div class="sub-caption">Двугорбая, уширенная</div>
+                <span class="path-mark">Гипертрофия ЛП</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                    <!-- P‑pulmonale -->
+                    <text x="90" y="20" text-anchor="middle" font-size="10" fill="#e67e22" font-weight="600">P‑pulmonale</text>
+                    <path d="M50,80 L60,50 L70,25 L75,25 L85,50 L95,80" fill="none" stroke="#e67e22" stroke-width="2.5"/>
+                    <text x="75" y="18" text-anchor="middle" font-size="8" fill="#e67e22">P</text>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#e67e22">заострённая форма</text>
+                </svg>
+                <div class="caption">P‑pulmonale</div>
+                <div class="sub-caption">Заострённая, высокая</div>
+                <span class="path-mark">Гипертрофия ПП</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка формы зубца P:</strong>
+            <br>• <strong>Норма:</strong> <span class="highlight">гладкий, округлый</span>, слегка асимметричный, одногорбый
+            <br>• <strong>P‑mitrale:</strong> <span style="color:#2980b9;font-weight:600;">двугорбая</span> форма (M-образный P)
+            <br>• <strong>P‑pulmonale:</strong> <span style="color:#e67e22;font-weight:600;">заострённая</span> форма («пикообразный» P)
+            <br>• <strong>Двухпредсердная гипертрофия:</strong> сочетание признаков (широкий и высокий P)
+            <br>• <strong>Форма в V1:</strong>
+            <br>&nbsp;&nbsp;— Норма: двухфазный (+/−) с небольшой отрицательной фазой
+            <br>&nbsp;&nbsp;— P‑mitrale: увеличение отрицательной фазы (> 1 мм, > 0,04 с)
+            <br>&nbsp;&nbsp;— P‑pulmonale: увеличение положительной фазы (> 1,5 мм)
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Критерии P‑mitrale и P‑pulmonale:</strong>
+            <br><br>
+            <strong>P‑mitrale (гипертрофия левого предсердия):</strong>
+            <br>• <span class="check">✓</span> Длительность P ≥ 0,12 с (в I, II, aVL)
+            <br>• <span class="check">✓</span> Двугорбая форма с межвершинным интервалом > 0,04 с
+            <br>• <span class="check">✓</span> В V1: отрицательная фаза > 1 мм × 0,04 с
+            <br><br>
+            <strong>P‑pulmonale (гипертрофия правого предсердия):</strong>
+            <br>• <span class="check">✓</span> Амплитуда P ≥ 2,5 мм в II, III, aVF
+            <br>• <span class="check">✓</span> Заострённая форма («пикообразный» P)
+            <br>• <span class="check">✓</span> В V1: положительная фаза > 1,5 мм
+            <br><br>
+            <strong>Двухпредсердная гипертрофия:</strong>
+            <br>• <span class="check">✓</span> Сочетание признаков P‑mitrale и P‑pulmonale
+            <br>• <span class="check">✓</span> Широкий и высокий P (двугорбый с усиленной амплитудой)
+        </div>
+    </div>
+
+    <!-- ====== 5. АНАЛИЗ P В V1 ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.6.5 Оценка отрицательной фазы P в V1</span>
+            <span class="badge">Ключевое отведение</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="240" viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Оценка зубца P в отведении V1</text>
+
+                <!-- Норма -->
+                <rect x="30" y="40" width="190" height="170" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="125" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Норма</text>
+                <line x1="50" y1="130" x2="200" y2="130" stroke="#b0c4de" stroke-width="1"/>
+                <text x="125" y="195" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                <!-- Двухфазный P -->
+                <path d="M70,130 L80,110 L90,95 L100,95 L110,110 L120,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <path d="M120,130 L130,145 L140,155 L150,155 L160,145 L170,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="115" y="85" text-anchor="middle" font-size="9" fill="#27ae60">+</text>
+                <text x="145" y="168" text-anchor="middle" font-size="9" fill="#27ae60">−</text>
+
+                <text x="125" y="120" text-anchor="middle" font-size="7" fill="#2c3e50">отр. фаза</text>
+                <text x="125" y="180" text-anchor="middle" font-size="7" fill="#2c3e50">≤ 1 мм × 0,04 с</text>
+                <line x1="130" y1="130" x2="130" y2="148" stroke="#e74c3c" stroke-width="1" stroke-dasharray="3,3"/>
+                <text x="140" y="145" text-anchor="start" font-size="7" fill="#e74c3c">≤ 1 мм</text>
+
+                <!-- P‑mitrale -->
+                <rect x="245" y="40" width="190" height="170" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="340" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">P‑mitrale</text>
+                <line x1="265" y1="130" x2="415" y2="130" stroke="#b0c4de" stroke-width="1"/>
+                <text x="340" y="195" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                <!-- Увеличенная отрицательная фаза -->
+                <path d="M285,130 L295,110 L305,95 L315,95 L325,110 L335,130" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                <path d="M335,130 L345,100 L355,80 L365,80 L375,100 L385,130" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                <text x="330" y="85" text-anchor="middle" font-size="9" fill="#e74c3c">+</text>
+                <text x="355" y="75" text-anchor="middle" font-size="9" fill="#e74c3c">−</text>
+
+                <text x="340" y="175" text-anchor="middle" font-size="7" fill="#e74c3c">&gt; 1 мм × 0,04 с</text>
+                <line x1="355" y1="130" x2="355" y2="80" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="3,3"/>
+                <text x="365" y="110" text-anchor="start" font-size="7" fill="#e74c3c">&gt; 1 мм</text>
+
+                <!-- P‑pulmonale -->
+                <rect x="460" y="40" width="210" height="170" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="565" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">P‑pulmonale</text>
+                <line x1="480" y1="130" x2="650" y2="130" stroke="#b0c4de" stroke-width="1"/>
+                <text x="565" y="195" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                <!-- Увеличенная положительная фаза -->
+                <path d="M500,130 L510,100 L520,70 L525,70 L535,100 L545,130" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+                <path d="M545,130 L555,145 L565,155 L575,155 L585,145 L595,130" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+                <text x="520" y="60" text-anchor="middle" font-size="9" fill="#f39c12">+</text>
+                <text x="565" y="168" text-anchor="middle" font-size="9" fill="#f39c12">−</text>
+
+                <text x="565" y="180" text-anchor="middle" font-size="7" fill="#f39c12">&gt; 1,5 мм</text>
+                <line x1="520" y1="130" x2="520" y2="70" stroke="#f39c12" stroke-width="1.5" stroke-dasharray="3,3"/>
+                <text x="525" y="85" text-anchor="start" font-size="7" fill="#f39c12">&gt; 1,5 мм</text>
+            </svg>
+            <div class="caption">📊 Оценка зубца P в отведении V1: норма, P‑mitrale, P‑pulmonale</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Отведение V1 — ключевое для оценки предсердной гипертрофии:</strong>
+            <br>• <strong>Норма:</strong> двухфазный (+/−) с небольшой отрицательной фазой
+            <br>&nbsp;&nbsp;— <span class="highlight">Отрицательная фаза:</span> ≤ 1 мм глубиной и ≤ 0,04 с длительностью
+            <br>&nbsp;&nbsp;— <span class="highlight">Положительная фаза:</span> ≤ 1,5 мм
+            <br>• <strong>P‑mitrale:</strong> <span style="color:#2980b9;font-weight:600;">увеличение отрицательной фазы</span> (> 1 мм × 0,04 с)
+            <br>• <strong>P‑pulmonale:</strong> <span style="color:#e67e22;font-weight:600;">увеличение положительной фазы</span> (> 1,5 мм)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Алгоритм оценки P в V1:</strong>
+            <br>1. Определите <strong>полярность</strong> зубца P в V1 (положительный, отрицательный, двухфазный)
+            <br>2. При двухфазной форме оцените <strong>соотношение</strong> положительной и отрицательной фаз
+            <br>3. Измерьте <strong>амплитуду</strong> отрицательной фазы (норма ≤ 1 мм)
+            <br>4. Измерьте <strong>длительность</strong> отрицательной фазы (норма ≤ 0,04 с)
+            <br>5. <strong>Увеличение отрицательной фазы</strong> > 1 мм × 0,04 с = <span class="path">P‑mitrale</span>
+            <br>6. <strong>Увеличение положительной фазы</strong> > 1,5 мм = <span class="path">P‑pulmonale</span>
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Для выявления P‑mitrale всегда оценивайте <strong>отрицательную фазу зубца P в V1</strong>. Это самый чувствительный критерий гипертрофии левого предсердия.
+        </div>
+    </div>
+
+    <!-- ====== 6. ПАТОЛОГИЧЕСКИЕ ИЗМЕНЕНИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Патологические изменения зубца P</span>
+            <span class="badge-red">Дифференциальная диагностика</span>
+        </div>
+
+        <div class="four-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="160" height="100" viewBox="0 0 160 100">
+                    <line x1="20" y1="70" x2="140" y2="70" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="80" y="95" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+                    <text x="80" y="15" text-anchor="middle" font-size="8" fill="#2980b9" font-weight="600">P‑mitrale</text>
+                    <path d="M30,70 L40,50 L50,35 L60,30 L70,35 L80,50 L90,70" fill="none" stroke="#2980b9" stroke-width="2"/>
+                    <text x="80" y="55" text-anchor="middle" font-size="6" fill="#2980b9">двугорбый</text>
+                </svg>
+                <div class="caption">P‑mitrale</div>
+                <div class="sub-caption">Двугорбый, ≥ 0,12 с</div>
+                <span class="path-mark">ГЛП</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="160" height="100" viewBox="0 0 160 100">
+                    <line x1="20" y1="70" x2="140" y2="70" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="80" y="95" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+                    <text x="80" y="15" text-anchor="middle" font-size="8" fill="#e67e22" font-weight="600">P‑pulmonale</text>
+                    <path d="M35,70 L45,45 L55,25 L60,25 L70,45 L80,70" fill="none" stroke="#e67e22" stroke-width="2"/>
+                    <text x="80" y="55" text-anchor="middle" font-size="6" fill="#e67e22">заострённый</text>
+                </svg>
+                <div class="caption">P‑pulmonale</div>
+                <div class="sub-caption">Заострённый, ≥ 2,5 мм</div>
+                <span class="path-mark">ГПП</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="160" height="100" viewBox="0 0 160 100">
+                    <line x1="20" y1="70" x2="140" y2="70" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="80" y="95" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+                    <text x="80" y="15" text-anchor="middle" font-size="8" fill="#8e44ad" font-weight="600">Двухпредсердная</text>
+                    <path d="M30,70 L40,50 L50,35 L60,30 L70,35 L80,50 L90,70" fill="none" stroke="#8e44ad" stroke-width="2"/>
+                    <path d="M35,70 L45,45 L55,25 L60,25 L70,45 L80,70" fill="none" stroke="#8e44ad" stroke-width="1.5" opacity="0.5"/>
+                    <text x="80" y="55" text-anchor="middle" font-size="6" fill="#8e44ad">сочетание</text>
+                </svg>
+                <div class="caption">Двухпредсердная</div>
+                <div class="sub-caption">Сочетание признаков</div>
+                <span class="path-mark">ГЛП + ГПП</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="160" height="100" viewBox="0 0 160 100">
+                    <line x1="20" y1="70" x2="140" y2="70" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="80" y="95" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+                    <text x="80" y="15" text-anchor="middle" font-size="8" fill="#e74c3c" font-weight="600">Отсутствие P</text>
+                    <text x="80" y="45" text-anchor="middle" font-size="8" fill="#e74c3c">мерцание</text>
+                    <text x="80" y="55" text-anchor="middle" font-size="8" fill="#e74c3c">или трепетание</text>
+                </svg>
+                <div class="caption">Отсутствие P</div>
+                <div class="sub-caption">Мерцательная аритмия, трепетание</div>
+                <span class="path-mark">Аритмия</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Основные патологические изменения зубца P:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Отсутствие зубца P:</strong>
+            <br>• <strong>Мерцательная аритмия</strong> — нерегулярные волны f, отсутствие P
+            <br>• <strong>Трепетание предсердий</strong> — регулярные волны F («пилообразный» вид)
+            <br>• <strong>АВ-диссоциация</strong> — отсутствие связи P и QRS
+            <br>• <strong>АВ-узловой ритм</strong> — P отсутствует или ретроградный
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Изменение полярности P:</strong>
+            <br>• <strong>Предсердный ритм</strong> — P отрицательный в II, III, aVF
+            <br>• <strong>АВ-узловой ритм</strong> — ретроградный P (отрицательный в II, III, aVF)
+            <br>• <strong>Миграция водителя ритма</strong> — изменение полярности и формы P
+            <br>• <strong>Инверсия P</strong> — может быть при синдроме WPW
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Изменение формы P:</strong>
+            <br>• <strong>P‑mitrale</strong> — двугорбый, уширенный (ГЛП)
+            <br>• <strong>P‑pulmonale</strong> — заострённый, высокий (ГПП)
+            <br>• <strong>Двухпредсердная гипертрофия</strong> — сочетание признаков
+            <br>• <strong>Внутрипредсердная блокада</strong> — уширенный P без двугорбости
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>Отсутствие зубца P</strong> при мерцательной аритмии — риск тромбоэмболий
+            <br>• <strong>P‑mitrale + P‑pulmonale</strong> — тяжёлая сочетанная патология
+            <br>• <strong>Изменения P</strong> требуют эхокардиографического подтверждения
+        </div>
+    </div>
+
+    <!-- ====== 7. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица анализа зубца P</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Анализ предсердного зубца P — резюме:</strong>
+            <br><br>
+            <strong>Нормальные параметры:</strong>
+            <br>• <strong>Амплитуда:</strong> ≤ 2,5 мм (во II отведении)
+            <br>• <strong>Длительность:</strong> 0,08–0,10 с (≤ 0,10 с)
+            <br>• <strong>Форма:</strong> гладкий, округлый, одногорбый
+            <br>• <strong>Полярность:</strong> + в I, II, aVF; − в aVR
+            <br>• <strong>V1:</strong> двухфазный (+/−), отр. фаза ≤ 1 мм × 0,04 с
+            <br><br>
+            <strong>Патологические изменения:</strong>
+            <br>• <strong>P‑mitrale:</strong> длительность ≥ 0,12 с, двугорбый, отр. фаза в V1 > 1 мм × 0,04 с → <span class="path">ГЛП</span>
+            <br>• <strong>P‑pulmonale:</strong> амплитуда ≥ 2,5 мм, заострённый, полож. фаза в V1 > 1,5 мм → <span class="path">ГПП</span>
+            <br>• <strong>Двухпредсердная:</strong> сочетание признаков → <span class="path">ГЛП + ГПП</span>
+            <br>• <strong>Отсутствие P:</strong> мерцательная аритмия, трепетание, АВ-диссоциация
+            <br>• <strong>Изменение полярности:</strong> предсердный или АВ-узловой ритм
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

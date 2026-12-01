@@ -1,0 +1,1726 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Конструктор тестов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f0f5fc;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 32px;
+            padding: 32px 36px 28px;
+            box-shadow: 0 8px 40px rgba(26, 67, 113, 0.08), 0 2px 8px rgba(26, 67, 113, 0.04);
+            border: 1px solid rgba(52, 102, 170, 0.06);
+        }
+
+        /* ===== АНИМАЦИИ ===== */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        @keyframes glowPulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(41, 98, 174, 0.12); }
+            50% { box-shadow: 0 0 40px rgba(41, 98, 174, 0.20); }
+        }
+
+        .fade-enter {
+            animation: fadeSlideUp 0.4s ease forwards;
+        }
+
+        /* ===== ЗАГОЛОВОК СТРАНИЦЫ ===== */
+        .page-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .page-header h2 {
+            font-size: 24px;
+            color: #1a3a6a;
+            font-weight: 700;
+        }
+
+        .page-header h2 span {
+            color: #2a6a9a;
+        }
+
+        .page-header .subtitle {
+            color: #4a7a9a;
+            font-size: 14px;
+            font-weight: 400;
+        }
+
+        .header-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border: none;
+            border-radius: 12px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .btn-primary {
+            background: #2a6a9a;
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: #1a5a8a;
+            transform: scale(1.02);
+            box-shadow: 0 4px 20px rgba(42, 106, 154, 0.3);
+        }
+
+        .btn-secondary {
+            background: #e8f0f8;
+            color: #1a3a6a;
+        }
+
+        .btn-secondary:hover {
+            background: #d0e0f0;
+            transform: scale(1.02);
+        }
+
+        .btn-success {
+            background: #2a6a9a;
+            color: #fff;
+        }
+
+        .btn-success:hover {
+            background: #1a5a8a;
+            transform: scale(1.02);
+            box-shadow: 0 4px 20px rgba(42, 106, 154, 0.3);
+        }
+
+        .btn-danger {
+            background: #c05a5a;
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            background: #a04a4a;
+            transform: scale(1.02);
+        }
+
+        .btn-sm {
+            padding: 4px 12px;
+            font-size: 12px;
+            border-radius: 8px;
+        }
+
+        .btn-outline {
+            background: transparent;
+            border: 2px solid #2a6a9a;
+            color: #2a6a9a;
+        }
+
+        .btn-outline:hover {
+            background: #e8f0f8;
+            transform: scale(1.02);
+        }
+
+        /* ===== ОСНОВНАЯ СЕТКА ===== */
+        .grid-main {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 24px;
+            margin-bottom: 24px;
+        }
+
+        /* ===== КАРТОЧКИ ===== */
+        .card {
+            background: #f8fafc;
+            border-radius: 20px;
+            padding: 20px 22px;
+            border: 1px solid #dce8f0;
+            transition: border-color 0.3s;
+        }
+
+        .card:hover {
+            border-color: #b8d0e0;
+        }
+
+        .card-title {
+            font-weight: 600;
+            color: #1a3a6a;
+            font-size: 15px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .card-title .badge-count {
+            background: #2a6a9a;
+            color: #fff;
+            font-size: 11px;
+            padding: 1px 10px;
+            border-radius: 30px;
+            font-weight: 500;
+        }
+
+        /* ===== ГОТОВЫЕ ТЕСТЫ ===== */
+        .test-list {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .test-item {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 10px 14px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid #2a6a9a;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .test-item:hover {
+            background: #f0f5fc;
+            transform: translateX(4px);
+            box-shadow: 0 4px 16px rgba(26, 67, 113, 0.06);
+        }
+
+        .test-item .test-info {
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .test-item .test-name {
+            font-weight: 500;
+            color: #1a3a6a;
+            font-size: 14px;
+        }
+
+        .test-item .test-meta {
+            font-size: 12px;
+            color: #4a7a9a;
+        }
+
+        .test-item .test-actions {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .test-item .test-status {
+            font-size: 11px;
+            padding: 2px 12px;
+            border-radius: 30px;
+            font-weight: 500;
+        }
+
+        .test-status.draft {
+            background: #fdf4e0;
+            color: #8a7a2a;
+        }
+
+        .test-status.published {
+            background: #d8ece8;
+            color: #1a6a5a;
+        }
+
+        .test-status.archived {
+            background: #e8f0f8;
+            color: #4a7a9a;
+        }
+
+        /* ===== КОНСТРУКТОР ===== */
+        .constructor-steps {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            flex-wrap: wrap;
+        }
+
+        .step-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .step-dot {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 700;
+            font-size: 14px;
+            background: #dce8f0;
+            color: #4a7a9a;
+            transition: all 0.3s;
+        }
+
+        .step-dot.active {
+            background: #2a6a9a;
+            color: #fff;
+            box-shadow: 0 4px 16px rgba(42, 106, 154, 0.3);
+        }
+
+        .step-dot.completed {
+            background: #2a6a9a;
+            color: #fff;
+        }
+
+        .step-line {
+            width: 30px;
+            height: 2px;
+            background: #dce8f0;
+        }
+
+        .step-line.active {
+            background: #2a6a9a;
+        }
+
+        .step-label {
+            font-size: 13px;
+            color: #1a3a6a;
+            font-weight: 500;
+        }
+
+        /* ===== ВЫБОР ТИПА ТЕСТА ===== */
+        .test-types {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 8px;
+            margin-bottom: 16px;
+        }
+
+        .test-type-btn {
+            background: #ffffff;
+            border: 2px solid #dce8f0;
+            border-radius: 14px;
+            padding: 10px 6px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 12px;
+            color: #1a3a6a;
+            font-weight: 500;
+            user-select: none;
+            position: relative;
+        }
+
+        .test-type-btn:hover {
+            border-color: #8ab0d0;
+            background: #f0f5fc;
+            transform: translateY(-2px);
+        }
+
+        .test-type-btn.active {
+            border-color: #2a6a9a;
+            background: #e8f0f8;
+            box-shadow: 0 0 20px rgba(42, 106, 154, 0.08);
+        }
+
+        .test-type-btn .icon {
+            font-size: 22px;
+            display: block;
+            margin-bottom: 2px;
+        }
+
+        .test-type-btn .desc {
+            font-size: 10px;
+            color: #4a7a9a;
+            font-weight: 400;
+            display: block;
+            margin-top: 2px;
+        }
+
+        .test-type-btn .check {
+            display: none;
+            position: absolute;
+            top: -6px;
+            right: -6px;
+            background: #2a6a9a;
+            color: #fff;
+            border-radius: 50%;
+            width: 18px;
+            height: 18px;
+            font-size: 10px;
+            line-height: 18px;
+            text-align: center;
+        }
+
+        .test-type-btn.active .check {
+            display: block;
+        }
+
+        /* ===== ВЫБОР ТЕМЫ/РИТМА ===== */
+        .selection-row {
+            display: grid;
+            grid-template-columns: 1fr auto 1fr;
+            gap: 12px;
+            align-items: start;
+            margin-bottom: 16px;
+        }
+
+        .selection-row .toggle-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 4px;
+            padding-top: 20px;
+        }
+
+        .toggle-btn {
+            background: #ffffff;
+            border: 2px solid #dce8f0;
+            border-radius: 30px;
+            padding: 4px 12px;
+            font-size: 14px;
+            font-weight: 600;
+            color: #4a7a9a;
+            cursor: pointer;
+            transition: all 0.3s;
+            min-width: 44px;
+            text-align: center;
+        }
+
+        .toggle-btn:hover {
+            border-color: #8ab0d0;
+        }
+
+        .toggle-btn.active-or {
+            border-color: #c07a5a;
+            background: #fcece8;
+            color: #8a5a3a;
+        }
+
+        .toggle-btn.active-plus {
+            border-color: #2a6a9a;
+            background: #e8f0f8;
+            color: #1a4a7a;
+        }
+
+        .toggle-label {
+            font-size: 10px;
+            color: #4a7a9a;
+        }
+
+        .selection-group label {
+            font-size: 12px;
+            color: #4a7a9a;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .selection-group .hint {
+            font-size: 10px;
+            color: #6a8aaa;
+            font-weight: 400;
+            display: block;
+            margin-top: 2px;
+        }
+
+        .selection-group select {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 2px solid #dce8f0;
+            background: #ffffff;
+            font-size: 13px;
+            color: #1a3a6a;
+            transition: border-color 0.3s;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%234a7a9a' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 12px center;
+            max-height: 150px;
+            overflow-y: auto;
+        }
+
+        .selection-group select[multiple] {
+            height: 120px;
+            background-image: none;
+            overflow-y: auto;
+        }
+
+        .selection-group select[multiple] option {
+            padding: 6px 8px;
+            font-size: 13px;
+        }
+
+        .selection-group select[multiple] option:checked {
+            background: #2a6a9a;
+            color: #fff;
+        }
+
+        .selection-group select[multiple] optgroup {
+            font-weight: 600;
+            color: #1a3a6a;
+            background: #f0f5fc;
+            padding: 4px 0;
+        }
+
+        .selection-group select[multiple] optgroup option {
+            padding-left: 20px;
+        }
+
+        /* Стиль для опций разделов (жирный, с отступом) */
+        .selection-group select option.section-option {
+            font-weight: 700;
+            color: #1a3a6a;
+            background: #e8f0f8;
+            padding: 6px 8px;
+            border-bottom: 1px solid #dce8f0;
+        }
+
+        .selection-group select option.section-option:hover {
+            background: #d0e0f0;
+        }
+
+        .selection-group .selected-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-top: 6px;
+            min-height: 28px;
+        }
+
+        .selection-group .tag {
+            background: #e8f0f8;
+            color: #1a4a7a;
+            font-size: 11px;
+            padding: 2px 10px;
+            border-radius: 30px;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            animation: fadeSlideUp 0.3s ease;
+        }
+
+        .selection-group .tag .remove {
+            cursor: pointer;
+            opacity: 0.6;
+            font-weight: 700;
+        }
+
+        .selection-group .tag .remove:hover {
+            opacity: 1;
+        }
+
+        .selection-group .tag-rhythm {
+            background: #dce8f5;
+            color: #1a4a7a;
+        }
+
+        .selection-group .tag-section {
+            background: #d0e0f0;
+            color: #0a2a4a;
+            font-weight: 600;
+            border: 1px solid #8ab0d0;
+        }
+
+        /* ===== КОЛИЧЕСТВО ВОПРОСОВ ПО ТЕМЕ/РАЗДЕЛУ ===== */
+        .topic-stats {
+            display: none;
+            font-size: 12px;
+            color: #2a6a9a;
+            background: #e8f0f8;
+            padding: 4px 12px;
+            border-radius: 30px;
+            margin-top: 6px;
+            font-weight: 500;
+            align-items: center;
+            gap: 6px;
+            animation: fadeSlideUp 0.3s ease;
+        }
+
+        .topic-stats.visible {
+            display: inline-flex;
+        }
+
+        .topic-stats .count {
+            font-weight: 700;
+            color: #1a4a7a;
+        }
+
+        /* ===== ДОБАВЛЕНИЕ РИТМОВ ===== */
+        .rhythms-container {
+            margin-top: 8px;
+        }
+
+        .rhythm-select-wrapper {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            margin-bottom: 6px;
+            animation: fadeSlideUp 0.3s ease;
+        }
+
+        .rhythm-select-wrapper select {
+            flex: 1;
+            padding: 6px 12px;
+            border-radius: 10px;
+            border: 2px solid #dce8f0;
+            background: #ffffff;
+            font-size: 12px;
+            color: #1a3a6a;
+            transition: border-color 0.3s;
+            cursor: pointer;
+            appearance: none;
+            background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='10' viewBox='0 0 12 12'%3E%3Cpath fill='%234a7a9a' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 10px center;
+        }
+
+        .rhythm-select-wrapper select:focus {
+            border-color: #2a6a9a;
+            outline: none;
+        }
+
+        .rhythm-select-wrapper .btn-remove-rhythm {
+            background: none;
+            border: none;
+            color: #c05a5a;
+            cursor: pointer;
+            font-size: 18px;
+            line-height: 1;
+            padding: 4px 8px;
+            transition: transform 0.2s;
+        }
+
+        .rhythm-select-wrapper .btn-remove-rhythm:hover {
+            transform: scale(1.2);
+        }
+
+        .btn-add-rhythm {
+            background: transparent;
+            border: 2px dashed #8ab0d0;
+            border-radius: 10px;
+            padding: 6px 16px;
+            font-size: 13px;
+            color: #4a7a9a;
+            cursor: pointer;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            width: 100%;
+            justify-content: center;
+        }
+
+        .btn-add-rhythm:hover {
+            border-color: #2a6a9a;
+            color: #1a4a7a;
+            background: #f0f5fc;
+        }
+
+        .btn-add-rhythm:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+        /* ===== ПАРАМЕТРЫ ТЕСТА ===== */
+        .test-params {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .param-group label {
+            font-size: 12px;
+            color: #4a7a9a;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .param-group input {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 12px;
+            border: 2px solid #dce8f0;
+            background: #ffffff;
+            font-size: 13px;
+            color: #1a3a6a;
+            transition: border-color 0.3s;
+        }
+
+        .param-group input:focus {
+            border-color: #2a6a9a;
+            outline: none;
+        }
+
+        .param-group .input-with-suffix {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .param-group .input-with-suffix input {
+            flex: 1;
+        }
+
+        .param-group .suffix {
+            color: #4a7a9a;
+            font-size: 13px;
+        }
+
+        /* ===== КНОПКИ ДЕЙСТВИЙ ===== */
+        .action-row {
+            display: flex;
+            gap: 12px;
+            margin-top: 8px;
+            flex-wrap: wrap;
+        }
+
+        .action-row .btn {
+            flex: 1;
+            justify-content: center;
+            min-width: 120px;
+        }
+
+        /* ===== БАНК ВОПРОСОВ ===== */
+        .bank-stats {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+
+        .bank-stat {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 10px 16px;
+            flex: 1;
+            min-width: 80px;
+            text-align: center;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+            border: 1px solid #e8f0f8;
+        }
+
+        .bank-stat .number {
+            font-size: 22px;
+            font-weight: 700;
+            color: #1a3a6a;
+        }
+
+        .bank-stat .label {
+            font-size: 11px;
+            color: #4a7a9a;
+        }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #ffffff;
+            color: #1a3a6a;
+            padding: 14px 24px;
+            border-radius: 20px;
+            border-left: 5px solid #2a6a9a;
+            box-shadow: 0 10px 40px rgba(26, 67, 113, 0.12);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2000;
+            max-width: 380px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast .title {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .toast .desc {
+            font-size: 12px;
+            color: #4a7a9a;
+            margin-top: 3px;
+        }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 1024px) {
+            .test-types {
+                grid-template-columns: repeat(3, 1fr);
+            }
+        }
+
+        @media (max-width: 950px) {
+            .grid-main {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .container {
+                padding: 18px;
+            }
+            .selection-row {
+                grid-template-columns: 1fr;
+                gap: 8px;
+            }
+            .selection-row .toggle-group {
+                flex-direction: row;
+                padding-top: 4px;
+                justify-content: center;
+            }
+            .test-params {
+                grid-template-columns: 1fr;
+            }
+            .page-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .header-actions {
+                width: 100%;
+            }
+            .header-actions .btn {
+                flex: 1;
+                justify-content: center;
+            }
+            .test-types {
+                grid-template-columns: repeat(2, 1fr);
+            }
+        }
+
+        @media (max-width: 500px) {
+            .test-types {
+                grid-template-columns: 1fr 1fr;
+            }
+            .test-item {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 6px;
+            }
+            .test-item .test-actions {
+                width: 100%;
+                flex-wrap: wrap;
+            }
+            .action-row {
+                flex-direction: column;
+            }
+            .action-row .btn {
+                width: 100%;
+            }
+            .bank-stats {
+                flex-direction: column;
+            }
+            .selection-group select[multiple] {
+                height: 80px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- ======= ЗАГОЛОВОК ======= -->
+        <div class="page-header">
+            <div>
+                <h2>📝 Конструктор <span>тестов</span></h2>
+                <div class="subtitle">Создайте свой тест за 2 шага</div>
+            </div>
+            <div class="header-actions">
+                <button class="btn btn-secondary" onclick="showToast('📋', 'Банк вопросов', 'Открыт банк из 20 000 кейсов')">
+                    📚 Банк вопросов
+                </button>
+                <button class="btn btn-primary" onclick="resetConstructor()">
+                    ➕ Создать новый
+                </button>
+            </div>
+        </div>
+
+        <!-- ======= ОСНОВНАЯ СЕТКА ======= -->
+        <div class="grid-main">
+
+            <!-- ЛЕВАЯ КОЛОНКА: ГОТОВЫЕ ТЕСТЫ -->
+            <div class="card">
+                <div class="card-title">
+                    📋 Готовые тесты
+                    <span class="badge-count">12</span>
+                </div>
+                <div class="test-list">
+                    <div class="test-item">
+                        <div class="test-info">
+                            <span class="test-name">ЭКГ · Базовый ритм</span>
+                            <span class="test-meta">15 вопросов · 20 мин · Вопросы</span>
+                        </div>
+                        <div class="test-actions">
+                            <span class="test-status published">✅ Опубликован</span>
+                            <button class="btn btn-sm btn-secondary" onclick="showToast('▶️', 'Запуск', 'Тест запущен')">▶️</button>
+                        </div>
+                    </div>
+                    <div class="test-item">
+                        <div class="test-info">
+                            <span class="test-name">Нарушения ритма · Продвинутый</span>
+                            <span class="test-meta">25 вопросов · 30 мин · Картинка</span>
+                        </div>
+                        <div class="test-actions">
+                            <span class="test-status draft">📝 Черновик</span>
+                            <button class="btn btn-sm btn-secondary" onclick="showToast('✏️', 'Редактирование', 'Открыт редактор теста')">✏️</button>
+                        </div>
+                    </div>
+                    <div class="test-item">
+                        <div class="test-info">
+                            <span class="test-name">ИБС · Клинические кейсы</span>
+                            <span class="test-meta">12 кейсов · 25 мин · Клинический кейс</span>
+                        </div>
+                        <div class="test-actions">
+                            <span class="test-status published">✅ Опубликован</span>
+                            <button class="btn btn-sm btn-secondary" onclick="showToast('▶️', 'Запуск', 'Тест запущен')">▶️</button>
+                        </div>
+                    </div>
+                    <div class="test-item">
+                        <div class="test-info">
+                            <span class="test-name">Блокады · Диф. диагностика</span>
+                            <span class="test-meta">20 вопросов · 25 мин · Определи ЭКГ</span>
+                        </div>
+                        <div class="test-actions">
+                            <span class="test-status archived">📦 Архив</span>
+                            <button class="btn btn-sm btn-secondary" onclick="showToast('📂', 'Восстановление', 'Тест восстановлен из архива')">📂</button>
+                        </div>
+                    </div>
+                    <div class="test-item">
+                        <div class="test-info">
+                            <span class="test-name">ЭКГ · Экзаменационный</span>
+                            <span class="test-meta">50 вопросов · 60 мин · Нарисуй ЭКГ</span>
+                        </div>
+                        <div class="test-actions">
+                            <span class="test-status draft">📝 Черновик</span>
+                            <button class="btn btn-sm btn-secondary" onclick="showToast('✏️', 'Редактирование', 'Открыт редактор теста')">✏️</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ПРАВАЯ КОЛОНКА: КОНСТРУКТОР -->
+            <div class="card">
+                <div class="card-title">
+                    🛠️ Конструктор теста
+                    <span style="font-weight:400; font-size:12px; color:#4a7a9a;">за 2 шага</span>
+                </div>
+
+                <!-- Шаги -->
+                <div class="constructor-steps">
+                    <div class="step-indicator">
+                        <div class="step-dot active">1</div>
+                        <span class="step-label">Выбор типа</span>
+                    </div>
+                    <div class="step-line active"></div>
+                    <div class="step-indicator">
+                        <div class="step-dot">2</div>
+                        <span class="step-label">Настройка</span>
+                    </div>
+                </div>
+
+                <!-- ШАГ 1: Выбор типа теста (мультивыбор) -->
+                <div style="margin-bottom: 16px;">
+                    <div style="font-size:13px; color:#4a7a9a; margin-bottom:8px; font-weight:500;">
+                        Выберите тип теста (можно несколько)
+                    </div>
+                    <div class="test-types">
+                        <div class="test-type-btn active" onclick="toggleType(this)">
+                            <span class="icon">📝</span>
+                            Вопросы
+                            <span class="desc">Теория + ЭКГ</span>
+                            <span class="check">✓</span>
+                        </div>
+                        <div class="test-type-btn" onclick="toggleType(this)">
+                            <span class="icon">🖼️</span>
+                            Вопросы по картинке
+                            <span class="desc">Выбор по картинке</span>
+                            <span class="check">✓</span>
+                        </div>
+                        <div class="test-type-btn" onclick="toggleType(this)">
+                            <span class="icon">🔍</span>
+                            Определи ЭКГ
+                            <span class="desc">Анализ ритма</span>
+                            <span class="check">✓</span>
+                        </div>
+                        <div class="test-type-btn" onclick="toggleType(this)">
+                            <span class="icon">✏️</span>
+                            Нарисуй ЭКГ
+                            <span class="desc">Интерактивное рисование</span>
+                            <span class="check">✓</span>
+                        </div>
+                        <div class="test-type-btn" onclick="toggleType(this)">
+                            <span class="icon">🏥</span>
+                            Клинический кейс
+                            <span class="desc">Ситуационные задачи</span>
+                            <span class="check">✓</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- ШАГ 2: Выбор темы / ритма -->
+                <div style="margin-bottom: 16px;">
+                    <div style="font-size:13px; color:#4a7a9a; margin-bottom:8px; font-weight:500;">
+                        Выберите тему/ритм
+                    </div>
+                    <div class="selection-row">
+                        <div class="selection-group">
+                            <label>📖 Тема / Раздел</label>
+                            <span class="hint">(Для выбора нескольких разделов: Ctrl+клик или Shift+клик)</span>
+                            <select id="topicSelect" multiple onchange="updateTags()">
+                                <option value="">Выберите тему или раздел...</option>
+
+                                <!-- РАЗДЕЛ 1 (весь раздел) -->
+                                <option class="section-option" value="section_1" data-count="1830">
+                                    📚 РАЗДЕЛ 1 — Теоретические основы (все темы)
+                                </option>
+                                <option value="1.1" data-count="284">1.1 Мембранная теория биопотенциалов</option>
+                                <option value="1.2" data-count="156">1.2 Основные функции сердца</option>
+                                <option value="1.3" data-count="423">1.3 Формирование нормальной ЭКГ</option>
+                                <option value="1.4" data-count="98">1.4 ЭКГ-аппаратура</option>
+                                <option value="1.5" data-count="312">1.5 ЭКГ-отведения</option>
+                                <option value="1.6" data-count="245">1.6 Техника регистрации ЭКГ</option>
+                                <option value="1.7" data-count="178">1.7 Функциональные пробы</option>
+                                <option value="1.8" data-count="134">1.8 Дополнительные методы</option>
+
+                                <!-- РАЗДЕЛ 2 (весь раздел) -->
+                                <option class="section-option" value="section_2" data-count="3972">
+                                    📚 РАЗДЕЛ 2 — Анализ нормальной ЭКГ (все темы)
+                                </option>
+                                <option value="2.1" data-count="567">2.1 Зубец P</option>
+                                <option value="2.2" data-count="432">2.2 Интервал P–Q(R)</option>
+                                <option value="2.3" data-count="876">2.3 Желудочковый комплекс QRST</option>
+                                <option value="2.4" data-count="654">2.4 Анализ ритма и проводимости</option>
+                                <option value="2.5" data-count="345">2.5 Повороты сердца вокруг осей</option>
+                                <option value="2.6" data-count="234">2.6 Анализ предсердного зубца P</option>
+                                <option value="2.7" data-count="543">2.7 Анализ желудочкового комплекса</option>
+                                <option value="2.8" data-count="321">2.8 ЭКГ-заключение</option>
+
+                                <!-- РАЗДЕЛ 3 (весь раздел) -->
+                                <option class="section-option" value="section_3" data-count="2998">
+                                    📚 РАЗДЕЛ 3 — Нарушения ритма (все темы)
+                                </option>
+                                <option value="3.1" data-count="876">3.1 Нарушения автоматизма СА-узла</option>
+                                <option value="3.2" data-count="654">3.2 Эктопические (гетеротопные) ритмы</option>
+                                <option value="3.3" data-count="1234">3.3 Патологический автоматизм, re-entry</option>
+                                <option value="3.4" data-count="234">3.4 Холтеровское мониторирование</option>
+
+                                <!-- РАЗДЕЛ 4 (весь раздел) -->
+                                <option class="section-option" value="section_4" data-count="3125">
+                                    📚 РАЗДЕЛ 4 — Нарушения проводимости (все темы)
+                                </option>
+                                <option value="4.1" data-count="456">4.1 Синдром слабости СА-узла</option>
+                                <option value="4.2" data-count="345">4.2 Синоатриальная блокада</option>
+                                <option value="4.3" data-count="234">4.3 Остановка СА-узла</option>
+                                <option value="4.4" data-count="178">4.4 Синдром брадикардии-тахикардии</option>
+                                <option value="4.5" data-count="123">4.5 Межпредсердная блокада</option>
+                                <option value="4.6" data-count="876">4.6 АВ-блокады</option>
+                                <option value="4.7" data-count="89">4.7 Синдром Морганьи–Адамса–Стокса</option>
+                                <option value="4.8" data-count="67">4.8 Синдром Фредерика</option>
+                                <option value="4.9" data-count="45">4.9 Электрограмма пучка Гиса</option>
+                                <option value="4.10" data-count="678">4.10 Блокады ножек пучка Гиса</option>
+                                <option value="4.11" data-count="234">4.11 Синдромы преждевременного возбуждения</option>
+
+                                <!-- РАЗДЕЛ 5 (весь раздел) -->
+                                <option class="section-option" value="section_5" data-count="2672">
+                                    📚 РАЗДЕЛ 5 — Гипертрофия (все темы)
+                                </option>
+                                <option value="5.1" data-count="456">5.1 Гипертрофия левого предсердия</option>
+                                <option value="5.2" data-count="345">5.2 Гипертрофия правого предсердия</option>
+                                <option value="5.3" data-count="234">5.3 Перегрузка предсердий</option>
+                                <option value="5.4" data-count="789">5.4 Гипертрофия левого желудочка</option>
+                                <option value="5.5" data-count="456">5.5 Гипертрофия правого желудочка</option>
+                                <option value="5.6" data-count="178">5.6 Комбинированная гипертрофия</option>
+                                <option value="5.7" data-count="234">5.7 Перегрузка желудочков</option>
+
+                                <!-- РАЗДЕЛ 6 (весь раздел) -->
+                                <option class="section-option" value="section_6" data-count="4156">
+                                    📚 РАЗДЕЛ 6 — ОКС. Инфаркт миокарда (все темы)
+                                </option>
+                                <option value="6.1" data-count="567">6.1 ОКС с подъёмом ST</option>
+                                <option value="6.2" data-count="432">6.2 ОКС без подъёма ST</option>
+                                <option value="6.3" data-count="876">6.3 Топическая диагностика ИМ</option>
+                                <option value="6.4" data-count="345">6.4 Осложнения ИМ на ЭКГ</option>
+                                <option value="6.5" data-count="123">6.5 Постинфарктная аневризма</option>
+                                <option value="6.6" data-count="567">6.6 ИМ без подъёма ST</option>
+                                <option value="6.7" data-count="234">6.7 Нестабильная стенокардия</option>
+                                <option value="6.8" data-count="456">6.8 Стабильная стенокардия</option>
+                                <option value="6.9" data-count="345">6.9 Хроническая ИБС</option>
+                                <option value="6.10" data-count="178">6.10 Велоэргометрия</option>
+                                <option value="6.11" data-count="89">6.11 Дипиридамоловая проба</option>
+                                <option value="6.12" data-count="234">6.12 Холтер при ИБС</option>
+                                <option value="6.13" data-count="67">6.13 Чреспищеводная стимуляция</option>
+
+                                <!-- РАЗДЕЛ 7 (весь раздел) -->
+                                <option class="section-option" value="section_7" data-count="1935">
+                                    📚 РАЗДЕЛ 7 — Электролиты и токсикология (все темы)
+                                </option>
+                                <option value="7.1" data-count="678">7.1 Нарушения калиевого обмена</option>
+                                <option value="7.2" data-count="456">7.2 Нарушения кальциевого обмена</option>
+                                <option value="7.3" data-count="234">7.3 Гипомагниемия</option>
+                                <option value="7.4" data-count="567">7.4 Лекарственные эффекты</option>
+
+                                <!-- РАЗДЕЛ 8 (весь раздел) -->
+                                <option class="section-option" value="section_8" data-count="2607">
+                                    📚 РАЗДЕЛ 8 — Синдромы и каналопатии (все темы)
+                                </option>
+                                <option value="8.1" data-count="345">8.1 Синдром WPW</option>
+                                <option value="8.2" data-count="456">8.2 Синдромы удлинённого/укороченного QT</option>
+                                <option value="8.3" data-count="234">8.3 Синдром Бругада</option>
+                                <option value="8.4" data-count="567">8.4 Синдром ранней реполяризации</option>
+                                <option value="8.5" data-count="234">8.5 ТЭЛА и острое лёгочное сердце</option>
+                                <option value="8.6" data-count="345">8.6 Перикардит</option>
+                                <option value="8.7" data-count="456">8.7 Миокардиты и кардиомиопатии</option>
+
+                                <!-- РАЗДЕЛ 9 (весь раздел) -->
+                                <option class="section-option" value="section_9" data-count="1035">
+                                    📚 РАЗДЕЛ 9 — Особые группы (все темы)
+                                </option>
+                                <option value="9.1" data-count="234">9.1 Педиатрическая ЭКГ</option>
+                                <option value="9.2" data-count="345">9.2 ЭКГ у спортсменов</option>
+                                <option value="9.3" data-count="456">9.3 Дифференциальная диагностика</option>
+
+                                <!-- РАЗДЕЛ 10 (весь раздел) -->
+                                <option class="section-option" value="section_10" data-count="757">
+                                    📚 РАЗДЕЛ 10 — Электрокардиостимуляция (все темы)
+                                </option>
+                                <option value="10.1" data-count="234">10.1 Виды стимуляции</option>
+                                <option value="10.2" data-count="345">10.2 Анализ ЭКГ с ЭКС</option>
+                                <option value="10.3" data-count="178">10.3 Дисфункции ЭКС</option>
+                            </select>
+
+                            <!-- Отображение количества вопросов по теме/разделу -->
+                            <div class="topic-stats" id="topicStats">
+                                📊 Всего вопросов в БД: <span class="count" id="topicCount">0</span>
+                            </div>
+
+                            <div class="selected-tags" id="topicTags"></div>
+                        </div>
+
+                        <div class="toggle-group">
+                            <button class="toggle-btn active-or" id="toggleBtn" onclick="toggleMode()">или</button>
+                            <span class="toggle-label">режим</span>
+                        </div>
+
+                        <div class="selection-group">
+                            <label>💓 Ритм / Паттерн</label>
+                            <select id="rhythmSelect" onchange="addRhythm()">
+                                <option value="">Выберите ритм...</option>
+                                <optgroup label="— Синусовые ритмы —">
+                                    <option value="SB">SB — Синусовая брадикардия</option>
+                                    <option value="SR">SR — Синусовый ритм</option>
+                                    <option value="ST">ST — Синусовая тахикардия</option>
+                                    <option value="SA">SA — Синусовая аритмия</option>
+                                    <option value="SARR">SARR — Остановка синусового узла</option>
+                                </optgroup>
+                                <optgroup label="— Нарушения ритма —">
+                                    <option value="AF">AF — Трепетание предсердий</option>
+                                    <option value="AFIB">AFIB — Фибрилляция предсердий</option>
+                                    <option value="APB">APB — Предсердная экстрасистолия</option>
+                                    <option value="PVC">PVC — Желудочковая экстрасистолия</option>
+                                    <option value="SVT">SVT — Суправентрикулярная тахикардия</option>
+                                    <option value="AT">AT — Предсердная тахикардия</option>
+                                    <option value="PVT">PVT — Пароксизмальная ЖТ</option>
+                                    <option value="VFIB">VFIB — Фибрилляция желудочков</option>
+                                    <option value="VFL">VFL — Трепетание желудочков</option>
+                                    <option value="AIVR">AIVR — Ускоренный идиовентрикулярный ритм</option>
+                                    <option value="JEB">JEB — Узловой выскальзывающий ритм</option>
+                                    <option value="JT">JT — Узловая тахикардия</option>
+                                    <option value="AVNRT">AVNRT — АВ-узловая реципрокная тахикардия</option>
+                                    <option value="AVRT">AVRT — АВ-реципрокная тахикардия</option>
+                                    <option value="EAT">EAT — Эктопическая предсердная тахикардия</option>
+                                    <option value="ERHY">ERHY — Эктопический ритм</option>
+                                    <option value="ARHY">ARHY — Предсердный ритм</option>
+                                    <option value="VER">VER — Желудочковый выскальзывающий ритм</option>
+                                    <option value="AJR">AJR — Ускоренный узловой ритм</option>
+                                    <option value="SVPB">SVPB — Наджелудочковая экстрасистолия</option>
+                                    <option value="BPAC">BPAC — Блокированная предсердная экстрасистола</option>
+                                    <option value="VET">VET — Желудочковая выскальзывающая тригеминия</option>
+                                    <option value="AARR">AARR — Предсердная аритмия</option>
+                                    <option value="BRAD">BRAD — Брадикардия</option>
+                                    <option value="ABI">ABI — Предсердная бигеминия</option>
+                                    <option value="VB">VB — Желудочковая бигеминия</option>
+                                    <option value="JPT">JPT — Узловая экстрасистола</option>
+                                    <option value="WAVN">WAVN — Миграция ритма по АВ-узлу</option>
+                                </optgroup>
+                                <optgroup label="— Нарушения проводимости —">
+                                    <option value="1AVB">1AVB — АВ-блокада 1 степени</option>
+                                    <option value="2AVB1">2AVB1 — АВ-блокада 2 ст. (Мобитц I)</option>
+                                    <option value="2AVB2">2AVB2 — АВ-блокада 2 ст. (Мобитц II)</option>
+                                    <option value="3AVB">3AVB — АВ-блокада 3 степени</option>
+                                    <option value="CRBBB">CRBBB — Полная блокада ПНПГ</option>
+                                    <option value="RBBB">RBBB — Блокада правой ножки пучка Гиса</option>
+                                    <option value="LBBB">LBBB — Блокада левой ножки пучка Гиса</option>
+                                    <option value="CLBBB">CLBBB — Полная блокада ЛНПГ</option>
+                                    <option value="IRBBB">IRBBB — Неполная блокада ПНПГ</option>
+                                    <option value="ILBBB">ILBBB — Неполная блокада ЛНПГ</option>
+                                    <option value="LAFB">LAFB — Блокада передней ветви ЛНПГ</option>
+                                    <option value="LPFB">LPFB — Блокада задней ветви ЛНПГ</option>
+                                    <option value="IDC">IDC — Нарушение внутрижелудочковой проводимости</option>
+                                    <option value="BBB">BBB — Блокада ножки пучка Гиса</option>
+                                    <option value="AVB">AVB — Атриовентрикулярная блокада</option>
+                                    <option value="SAB">SAB — Синоатриальная блокада</option>
+                                    <option value="PRIE">PRIE — Удлинение интервала PR</option>
+                                    <option value="SPRI">SPRI — Укорочение интервала PR</option>
+                                </optgroup>
+                                <optgroup label="— Ишемия и инфаркт —">
+                                    <option value="TWC">TWC — Изменение зубца T</option>
+                                    <option value="STC">STC — Изменения сегмента ST</option>
+                                    <option value="TWO">TWO — Инверсия зубца T</option>
+                                    <option value="STDD">STDD — Депрессия сегмента ST</option>
+                                    <option value="STE">STE — Элевация сегмента ST</option>
+                                    <option value="STTU">STTU — Подъём сегмента ST</option>
+                                    <option value="STTC">STTC — Изменения ST-T</option>
+                                    <option value="AQW">AQW — Патологический зубец Q</option>
+                                    <option value="AAMI">AAMI — Острый передний ИМ</option>
+                                    <option value="AMI">AMI — Острый инфаркт миокарда</option>
+                                    <option value="MI">MI — Инфаркт миокарда</option>
+                                    <option value="MI_ANT">MI_ANT — Передний ИМ</option>
+                                    <option value="MI_ANT_STEMI">MI_ANT_STEMI — Передний ИМ с ST↑</option>
+                                    <option value="MI_ANT_RECENT">MI_ANT_RECENT — Передний недавний ИМ</option>
+                                    <option value="MI_ANT_OLD">MI_ANT_OLD — Передний старый ИМ</option>
+                                    <option value="MI_SEP">MI_SEP — Перегородочный ИМ</option>
+                                    <option value="MI_SEP_STEMI">MI_SEP_STEMI — Перегородочный ИМ с ST↑</option>
+                                    <option value="MI_ANTSEP">MI_ANTSEP — Передне-перегородочный ИМ</option>
+                                    <option value="MI_ANTSEP_STEMI">MI_ANTSEP_STEMI — Передне-перегородочный ИМ с ST↑</option>
+                                    <option value="MI_LAT">MI_LAT — Боковой ИМ</option>
+                                    <option value="MI_LAT_STEMI">MI_LAT_STEMI — Боковой ИМ с ST↑</option>
+                                    <option value="MI_ANTLAT">MI_ANTLAT — Передне-боковой ИМ</option>
+                                    <option value="MI_ANTLAT_STEMI">MI_ANTLAT_STEMI — Передне-боковой ИМ с ST↑</option>
+                                    <option value="MI_INF">MI_INF — Нижний ИМ</option>
+                                    <option value="MI_INF_STEMI">MI_INF_STEMI — Нижний ИМ с ST↑</option>
+                                    <option value="MI_INF_POST">MI_INF_POST — Нижний ИМ с распространением на заднюю стенку</option>
+                                    <option value="MI_INF_POST_STEMI">MI_INF_POST_STEMI — Нижний ИМ с ST↑ и распространением на заднюю стенку</option>
+                                </optgroup>
+                                <optgroup label="— Гипертрофия —">
+                                    <option value="LVH">LVH — Гипертрофия левого желудочка</option>
+                                    <option value="RVH">RVH — Гипертрофия правого желудочка</option>
+                                    <option value="LAH">LAH — Гипертрофия левого предсердия</option>
+                                    <option value="RAH">RAH — Гипертрофия правого предсердия</option>
+                                    <option value="LAE">LAE — Увеличение левого предсердия</option>
+                                    <option value="RAE">RAE — Увеличение правого предсердия</option>
+                                </optgroup>
+                                <optgroup label="— Синдромы и каналопатии —">
+                                    <option value="WPW">WPW — Синдром WPW</option>
+                                    <option value="QTIE">QTIE — Удлинение интервала QT</option>
+                                    <option value="SQTI">SQTI — Укорочение интервала QT</option>
+                                    <option value="BRUG">BRUG — Синдром Бругада</option>
+                                    <option value="ERV">ERV — Ранняя реполяризация желудочков</option>
+                                    <option value="VPE">VPE — Преждевременное возбуждение желудочков</option>
+                                </optgroup>
+                                <optgroup label="— Особые состояния —">
+                                    <option value="ALS">ALS — Отклонение ЭОС влево</option>
+                                    <option value="ARS">ARS — Отклонение ЭОС вправо</option>
+                                    <option value="LVQRSAL">LVQRSAL — Низкий вольтаж QRS (все отвед.)</option>
+                                    <option value="LVQRSCL">LVQRSCL — Низкий вольтаж QRS (грудные)</option>
+                                    <option value="LVQRSLL">LVQRSLL — Низкий вольтаж QRS (от конечностей)</option>
+                                    <option value="CCR">CCR — Поворот против часовой стрелки</option>
+                                    <option value="CR">CR — Поворот по часовой стрелке</option>
+                                    <option value="RWC">RWC — Изменения зубца R</option>
+                                    <option value="TPW">TPW — Высокий зубец P</option>
+                                    <option value="PPW">PPW — Удлинённый зубец P</option>
+                                    <option value="PWC">PWC — Изменение зубца P</option>
+                                    <option value="UW">UW — Зубец U</option>
+                                    <option value="FQRS">FQRS — Фрагментированный QRS</option>
+                                </optgroup>
+                                <optgroup label="— ЭКС —">
+                                    <option value="APACE">APACE — Ритм ЭКС (искусственный)</option>
+                                </optgroup>
+                            </select>
+                            <div class="selected-tags" id="rhythmTags"></div>
+
+                            <!-- Контейнер для добавленных ритмов -->
+                            <div class="rhythms-container" id="rhythmsContainer"></div>
+
+                            <!-- Кнопка добавления ритма -->
+                            <button class="btn-add-rhythm" id="addRhythmBtn" onclick="addRhythmSelector()">
+                                ➕ Добавить ритм
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Параметры теста -->
+                <div class="test-params">
+                    <div class="param-group">
+                        <label>📊 Количество вопросов</label>
+                        <div class="input-with-suffix">
+                            <input type="number" id="questionCount" value="10" min="5" max="100">
+                            <span class="suffix">вопросов</span>
+                        </div>
+                    </div>
+                    <div class="param-group">
+                        <label>⏱️ Время на тест</label>
+                        <div class="input-with-suffix">
+                            <input type="number" id="testTime" value="15" min="5" max="120">
+                            <span class="suffix">минут</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Кнопки действий -->
+                <div class="action-row">
+                    <button class="btn btn-secondary" onclick="resetConstructor()">
+                        🔄 Сбросить
+                    </button>
+                    <button class="btn btn-success" onclick="generateTest()">
+                        ⚡ Сгенерировать
+                    </button>
+                </div>
+
+                <div style="margin-top:12px; font-size:11px; color:#4a7a9a; text-align:center; border-top:1px solid #dce8f0; padding-top:10px;">
+                    💡 Выберите разделы, темы, ритмы или комбинацию для генерации теста
+                </div>
+            </div>
+        </div>
+
+        <!-- ======= БАНК ВОПРОСОВ ======= -->
+        <div class="card" style="margin-bottom:0;">
+            <div class="card-title">
+                📚 Банк вопросов
+                <span style="font-weight:400; font-size:12px; color:#4a7a9a;">актуальная база</span>
+            </div>
+            <div class="bank-stats">
+                <div class="bank-stat">
+                    <div class="number">20 000</div>
+                    <div class="label">Всего кейсов</div>
+                </div>
+                <div class="bank-stat">
+                    <div class="number">10</div>
+                    <div class="label">Разделов курса</div>
+                </div>
+                <div class="bank-stat">
+                    <div class="number">4 926</div>
+                    <div class="label">Ритмов в БД</div>
+                </div>
+                <div class="bank-stat">
+                    <div class="number">150+</div>
+                    <div class="label">Тем</div>
+                </div>
+            </div>
+            <div style="margin-top:8px; font-size:11px; color:#4a7a9a; text-align:center; border-top:1px solid #dce8f0; padding-top:8px;">
+                🔄 База синхронизирована с БД · 20 000 клинических случаев · 4 926 ритмов
+            </div>
+        </div>
+
+        <!-- ======= ФУТЕР ======= -->
+        <div style="display:flex; justify-content:space-between; margin-top:16px; gap:16px; font-size:12px; color:#4a7a9a; flex-wrap:wrap; border-top:1px solid #dce8f0; padding-top:14px;">
+            <span>🧬 20 000 кейсов · 10 разделов · 150+ тем</span>
+            <span>⚡ Генерация тестов на основе выбранных параметров</span>
+            <span id="saveStatus">💾 Данные сохранены</span>
+        </div>
+    </div>
+
+    <!-- ======= TOAST ======= -->
+    <div class="toast" id="toast">
+        <div class="title" id="toastTitle">✅ Тест сгенерирован</div>
+        <div class="desc" id="toastDesc">Ваш тест готов к прохождению</div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ПЕРЕМЕННЫЕ
+        // ============================================================
+        let rhythmCount = 1;
+        const MAX_RHYTHMS = 5;
+        let selectedRhythms = [];
+        let isOrMode = true;
+
+        // Данные по количеству вопросов для каждой темы/раздела
+        const topicQuestionCounts = {};
+
+        // Собираем данные из select при загрузке
+        document.querySelectorAll('#topicSelect option[data-count]').forEach(opt => {
+            topicQuestionCounts[opt.value] = parseInt(opt.dataset.count);
+        });
+
+        // ============================================================
+        // 2. ВЫБОР ТИПА ТЕСТА (мультивыбор)
+        // ============================================================
+        function toggleType(element) {
+            element.classList.toggle('active');
+            const types = [];
+            document.querySelectorAll('.test-type-btn.active').forEach(el => {
+                types.push(el.textContent.trim().split('\n')[0].trim());
+            });
+            if (types.length === 0) {
+                element.classList.add('active');
+                types.push(element.textContent.trim().split('\n')[0].trim());
+            }
+            showToast('📌', 'Типы тестов', 'Выбрано: ' + types.join(', '));
+        }
+
+        // ============================================================
+        // 3. РЕЖИМ ТОГЛА (OR / AND)
+        // ============================================================
+        function toggleMode() {
+            const btn = document.getElementById('toggleBtn');
+            isOrMode = !isOrMode;
+            btn.textContent = isOrMode ? 'или' : '+';
+            btn.className = 'toggle-btn ' + (isOrMode ? 'active-or' : 'active-plus');
+            showToast('🔄', 'Режим выбора', isOrMode ? 'Разделы ИЛИ ритмы' : 'Разделы И ритмы');
+        }
+
+        // ============================================================
+        // 4. УПРАВЛЕНИЕ ТЕМАМИ (мультивыбор)
+        // ============================================================
+        function updateTags() {
+            const topicSelect = document.getElementById('topicSelect');
+            const topicTags = document.getElementById('topicTags');
+            const topicStats = document.getElementById('topicStats');
+            const topicCount = document.getElementById('topicCount');
+
+            topicTags.innerHTML = '';
+
+            // Получаем все выбранные опции
+            const selectedOptions = topicSelect.selectedOptions;
+            const selectedValues = [];
+
+            if (selectedOptions.length > 0) {
+                let totalCount = 0;
+
+                // Перебираем выбранные опции
+                for (let opt of selectedOptions) {
+                    if (opt.value) {
+                        selectedValues.push(opt.value);
+                        const count = topicQuestionCounts[opt.value] || 0;
+                        totalCount += count;
+
+                        let cleanText = opt.text;
+                        if (cleanText.includes('📚')) {
+                            cleanText = cleanText.replace('📚 ', '').replace(' (все темы)', '');
+                        } else {
+                            cleanText = cleanText.replace(/^.{0,3}\s/, '');
+                        }
+
+                        const isSection = opt.value.startsWith('section_');
+                        const tagClass = isSection ? 'tag-section' : '';
+
+                        const tag = document.createElement('span');
+                        tag.className = `tag ${tagClass}`;
+                        tag.innerHTML = `${isSection ? '📚' : '📖'} ${cleanText} <span class="remove" onclick="removeTopic('${opt.value}')">✕</span>`;
+                        topicTags.appendChild(tag);
+                    }
+                }
+
+                // Показываем общее количество вопросов
+                if (selectedValues.length > 0) {
+                    topicCount.textContent = totalCount;
+                    topicStats.classList.add('visible');
+                } else {
+                    topicStats.classList.remove('visible');
+                }
+            } else {
+                topicStats.classList.remove('visible');
+            }
+
+            // Сохраняем выбранные значения для удаления
+            window.selectedTopics = selectedValues;
+        }
+
+        function removeTopic(value) {
+            const select = document.getElementById('topicSelect');
+            for (let opt of select.options) {
+                if (opt.value === value) {
+                    opt.selected = false;
+                    break;
+                }
+            }
+            updateTags();
+            showToast('🗑️', 'Тема/раздел удалён', 'Удалён из списка выбранных');
+        }
+
+        function clearTopics() {
+            const select = document.getElementById('topicSelect');
+            for (let opt of select.options) {
+                opt.selected = false;
+            }
+            updateTags();
+        }
+
+        // ============================================================
+        // 5. УПРАВЛЕНИЕ РИТМАМИ
+        // ============================================================
+        function addRhythm() {
+            const select = document.getElementById('rhythmSelect');
+            const value = select.value;
+            if (!value) return;
+
+            if (selectedRhythms.includes(value)) {
+                showToast('⚠️', 'Дублирование', 'Этот ритм уже добавлен');
+                select.value = '';
+                return;
+            }
+
+            const text = select.options[select.selectedIndex].text;
+            selectedRhythms.push(value);
+
+            const container = document.getElementById('rhythmTags');
+            const tag = document.createElement('span');
+            tag.className = 'tag tag-rhythm';
+            tag.innerHTML = `💓 ${text} <span class="remove" onclick="removeRhythm('${value}')">✕</span>`;
+            container.appendChild(tag);
+
+            select.value = '';
+            updateAddButton();
+        }
+
+        function removeRhythm(value) {
+            selectedRhythms = selectedRhythms.filter(r => r !== value);
+
+            const container = document.getElementById('rhythmTags');
+            const tags = container.querySelectorAll('.tag');
+            for (let tag of tags) {
+                if (tag.textContent.includes(value) || tag.innerHTML.includes(value)) {
+                    tag.remove();
+                    break;
+                }
+            }
+
+            const wrappers = document.querySelectorAll('.rhythm-select-wrapper');
+            for (let wrapper of wrappers) {
+                const select = wrapper.querySelector('select');
+                if (select && select.value === value) {
+                    wrapper.remove();
+                    break;
+                }
+            }
+
+            updateAddButton();
+            showToast('🗑️', 'Ритм удалён', 'Ритм удалён из списка');
+        }
+
+        function addRhythmSelector() {
+            if (selectedRhythms.length >= MAX_RHYTHMS) {
+                showToast('⚠️', 'Лимит', 'Максимум ' + MAX_RHYTHMS + ' ритмов');
+                return;
+            }
+
+            const container = document.getElementById('rhythmsContainer');
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'rhythm-select-wrapper';
+
+            const select = document.createElement('select');
+            select.innerHTML = document.getElementById('rhythmSelect').innerHTML;
+            select.addEventListener('change', function() {
+                if (this.value) {
+                    const allRhythms = selectedRhythms;
+                    if (allRhythms.includes(this.value)) {
+                        showToast('⚠️', 'Дублирование', 'Этот ритм уже добавлен');
+                        this.value = '';
+                        return;
+                    }
+                    const text = this.options[this.selectedIndex].text;
+                    selectedRhythms.push(this.value);
+
+                    const container2 = document.getElementById('rhythmTags');
+                    const tag = document.createElement('span');
+                    tag.className = 'tag tag-rhythm';
+                    tag.innerHTML = `💓 ${text} <span class="remove" onclick="removeRhythm('${this.value}')">✕</span>`;
+                    container2.appendChild(tag);
+
+                    this.value = '';
+                    updateAddButton();
+                    showToast('➕', 'Ритм добавлен', text);
+                }
+            });
+
+            const removeBtn = document.createElement('button');
+            removeBtn.className = 'btn-remove-rhythm';
+            removeBtn.innerHTML = '×';
+            removeBtn.onclick = function() {
+                const sel = wrapper.querySelector('select');
+                if (sel && sel.value) {
+                    removeRhythm(sel.value);
+                }
+                wrapper.remove();
+                updateAddButton();
+            };
+
+            wrapper.appendChild(select);
+            wrapper.appendChild(removeBtn);
+            container.appendChild(wrapper);
+
+            updateAddButton();
+        }
+
+        function updateAddButton() {
+            const btn = document.getElementById('addRhythmBtn');
+            if (selectedRhythms.length >= MAX_RHYTHMS) {
+                btn.disabled = true;
+                btn.textContent = '⚠️ Максимум ' + MAX_RHYTHMS + ' ритмов';
+            } else {
+                btn.disabled = false;
+                btn.textContent = '➕ Добавить ритм';
+            }
+        }
+
+        // ============================================================
+        // 6. СБРОС КОНСТРУКТОРА
+        // ============================================================
+        function resetConstructor() {
+            clearTopics();
+            document.getElementById('questionCount').value = 10;
+            document.getElementById('testTime').value = 15;
+
+            selectedRhythms = [];
+            document.getElementById('rhythmTags').innerHTML = '';
+            document.getElementById('rhythmsContainer').innerHTML = '';
+            document.getElementById('rhythmSelect').value = '';
+            updateAddButton();
+
+            document.querySelectorAll('.test-type-btn').forEach((el, index) => {
+                if (index === 0) el.classList.add('active');
+                else el.classList.remove('active');
+            });
+
+            isOrMode = true;
+            const btn = document.getElementById('toggleBtn');
+            btn.textContent = 'или';
+            btn.className = 'toggle-btn active-or';
+
+            updateTags();
+            showToast('🔄', 'Конструктор сброшен', 'Все параметры возвращены к значениям по умолчанию');
+        }
+
+        // ============================================================
+        // 7. ГЕНЕРАЦИЯ ТЕСТА
+        // ============================================================
+        function generateTest() {
+            const topicSelect = document.getElementById('topicSelect');
+            const count = document.getElementById('questionCount').value;
+            const time = document.getElementById('testTime').value;
+
+            const types = [];
+            document.querySelectorAll('.test-type-btn.active').forEach(el => {
+                types.push(el.textContent.trim().split('\n')[0].trim());
+            });
+
+            if (types.length === 0) {
+                showToast('⚠️', 'Ошибка', 'Выберите хотя бы один тип теста');
+                return;
+            }
+
+            // Получаем выбранные разделы/темы
+            const selectedOptions = topicSelect.selectedOptions;
+            const selectedNames = [];
+            let totalCount = 0;
+
+            for (let opt of selectedOptions) {
+                if (opt.value) {
+                    let name = opt.text;
+                    if (name.includes('📚')) {
+                        name = name.replace('📚 ', '').replace(' (все темы)', '');
+                    } else {
+                        name = name.replace(/^.{0,3}\s/, '');
+                    }
+                    selectedNames.push(name);
+                    totalCount += topicQuestionCounts[opt.value] || 0;
+                }
+            }
+
+            if (selectedNames.length === 0 && selectedRhythms.length === 0) {
+                showToast('⚠️', 'Ошибка', 'Выберите разделы/темы или хотя бы один ритм');
+                return;
+            }
+
+            const topicText = selectedNames.length > 0 ? selectedNames.join(', ') : 'Не выбраны';
+            const topicCountText = totalCount > 0 ? ` (${totalCount} вопросов в БД)` : '';
+
+            const rhythmNames = selectedRhythms.map(r => {
+                const select = document.getElementById('rhythmSelect');
+                for (let opt of select.options) {
+                    if (opt.value === r) return opt.text;
+                }
+                return r;
+            });
+
+            const modeText = isOrMode ? 'ИЛИ' : 'И';
+            const rhythmText = rhythmNames.length > 0 ? rhythmNames.join(', ') : 'Не выбраны';
+
+            const selectedCount = selectedNames.length;
+
+            showToast('✅', 'Тест сгенерирован!',
+                `Типы: ${types.join(', ')} · ${count} вопросов · ${time} мин\n` +
+                `Разделы/темы (${selectedCount}): ${topicText}${topicCountText}\n` +
+                `Ритмы (${rhythmNames.length}): ${rhythmText} (${modeText})`);
+
+            const btn = document.querySelector('.btn-success');
+            btn.textContent = '✅ Готово!';
+            btn.style.background = '#1a5a8a';
+            setTimeout(() => {
+                btn.textContent = '⚡ Сгенерировать';
+                btn.style.background = '';
+            }, 3000);
+        }
+
+        // ============================================================
+        // 8. TOAST
+        // ============================================================
+        let toastTimeout;
+
+        function showToast(emoji, title, desc) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastTitle').textContent = emoji + ' ' + title;
+            document.getElementById('toastDesc').textContent = desc;
+
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 4000);
+        }
+
+        // ============================================================
+        // 9. ИНИЦИАЛИЗАЦИЯ
+        // ============================================================
+        setTimeout(() => {
+            showToast('👋', 'Добро пожаловать!', 'Создайте свой тест за 2 шага');
+        }, 500);
+    </script>
+
+</body>
+</html>

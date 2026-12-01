@@ -1,0 +1,19 @@
+# This repo holds the shared project material only.
+# Each app platform (Android, Mac, Web, Win) has its own repository,
+# and Data / DataViewer / Emulator are kept out of here too.
+/*
+!/.gitignore
+!/README.md
+!/Docs/
+!/Implementation/
+!/Marketing/
+!/Tools/
+
+# Build output and caches
+bin/
+obj/
+__pycache__/
+*.pyc
+
+# Local, per-machine Claude Code settings
+**/.claude/settings.local.json

@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.8. Электрокардиографическое заключение</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .four-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .conclusion-box {
+            background: white;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1.5rem 2rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 2;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+        }
+
+        .conclusion-box strong {
+            color: #0b2b4a;
+        }
+
+        .conclusion-box .label {
+            display: inline-block;
+            background: #1a5276;
+            color: white;
+            padding: 0.1rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-right: 0.5rem;
+        }
+
+        .conclusion-box .label-green {
+            background: #27ae60;
+        }
+
+        .conclusion-box .label-red {
+            background: #e74c3c;
+        }
+
+        .conclusion-box .label-gold {
+            background: #f39c12;
+        }
+
+        .algorithm-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1.2rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 2;
+        }
+
+        .algorithm-box strong {
+            color: #0b2b4a;
+        }
+
+        .algorithm-box .step {
+            display: inline-block;
+            background: #1a5276;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 24px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-right: 0.4rem;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .four-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.8. Электрокардиографическое заключение</span></div>
+            <h1>📖 2.8. Электрокардиографическое заключение</h1>
+            <div class="subtitle">Структура, формулировка и клиническая интерпретация результатов ЭКГ</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Электрокардиографическое заключение</strong> — это финальный этап анализа ЭКГ, который представляет собой структурированное описание всех выявленных изменений с их клинической интерпретацией. Правильно составленное заключение является основой для постановки диагноза и выбора тактики лечения.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>Цели электрокардиографического заключения:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>Интеграция</strong> всех параметров ЭКГ в единую картину</li>
+            <li><strong>Формулировка</strong> диагноза или описательного заключения</li>
+            <li><strong>Оценка</strong> динамики при сравнении с предыдущими ЭКГ</li>
+            <li><strong>Клиническая интерпретация</strong> с учётом анамнеза и жалоб</li>
+            <li><strong>Определение</strong> тактики дальнейшего обследования и лечения</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Заключение ЭКГ должно быть понятным клиницисту и содержать не только описание, но и <strong>клиническую интерпретацию</strong> выявленных изменений.
+        </div>
+    </div>
+
+    <!-- ====== 2. АЛГОРИТМ ЗАКЛЮЧЕНИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.8.1 Структура заключения</span>
+            <span class="badge">Алгоритм</span>
+        </div>
+
+        <div class="algorithm-box">
+            <strong><span class="step">1</span> Оценка ритма и ЧСС</strong>
+            <br>• Определите <strong>регулярность</strong> ритма (регулярный/нерегулярный)
+            <br>• Рассчитайте <strong>ЧСС</strong> (в уд/мин)
+            <br>• Определите <strong>источник ритма</strong> (синусовый/предсердный/АВ-узловой/желудочковый)
+            <br><br>
+            <strong><span class="step">2</span> Оценка ЭОС и поворотов сердца</strong>
+            <br>• Определите <strong>положение ЭОС</strong> (нормальное/отклонение влево/вправо)
+            <br>• Оцените <strong>повороты вокруг продольной оси</strong> (переходная зона)
+            <br>• Оцените <strong>повороты вокруг поперечной оси</strong> (верхушечный поворот)
+            <br><br>
+            <strong><span class="step">3</span> Оценка зубцов и интервалов</strong>
+            <br>• <strong>Зубец P:</strong> амплитуда, длительность, форма, полярность
+            <br>• <strong>Интервал P–Q(R):</strong> длительность (норма/удлинение/укорочение)
+            <br>• <strong>Комплекс QRS:</strong> амплитуда, длительность, патологический Q
+            <br>• <strong>Сегмент ST:</strong> положение (изоэлектрический/элевация/депрессия)
+            <br>• <strong>Зубец T:</strong> полярность, амплитуда, форма
+            <br>• <strong>Интервал QT:</strong> длительность, QTc
+            <br><br>
+            <strong><span class="step">4</span> Обобщение и клиническая интерпретация</strong>
+            <br>• Сформулируйте <strong>основной вывод</strong> (нормальная ЭКГ/патологические изменения)
+            <br>• Укажите <strong>конкретные синдромы</strong> (гипертрофия, ишемия, блокада)
+            <br>• Оцените <strong>динамику</strong> при наличии предыдущих ЭКГ
+            <br>• Дайте <strong>клинические рекомендации</strong> (при необходимости)
+        </div>
+
+        <div class="desc-text">
+            <strong>Важные принципы формулировки заключения:</strong>
+            <br>• <strong>Последовательность:</strong> от общего к частному
+            <br>• <strong>Лаконичность:</strong> без избыточных деталей
+            <br>• <strong>Клиническая значимость:</strong> описание должно быть понятно врачу-клиницисту
+            <br>• <strong>Использование стандартной терминологии</strong> для унификации
+        </div>
+    </div>
+
+    <!-- ====== 3. ФОРМУЛИРОВКА "НОРМАЛЬНАЯ ЭКГ" ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.8.2 Формулировка «нормальная ЭКГ»</span>
+            <span class="badge">Критерии</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Критерии нормальной ЭКГ</text>
+
+                <!-- Критерии -->
+                <rect x="30" y="40" width="190" height="140" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="125" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Ритм и ЧСС</text>
+                <text x="125" y="88" text-anchor="middle" font-size="9" fill="#2c3e50">• Синусовый ритм</text>
+                <text x="125" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">• ЧСС 60–90 уд/мин</text>
+                <text x="125" y="128" text-anchor="middle" font-size="9" fill="#2c3e50">• Регулярный</text>
+                <text x="125" y="148" text-anchor="middle" font-size="9" fill="#27ae60">✓ Норма</text>
+
+                <rect x="245" y="40" width="190" height="140" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="340" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">ЭОС и повороты</text>
+                <text x="340" y="88" text-anchor="middle" font-size="9" fill="#2c3e50">• ЭОС от −30° до +90°</text>
+                <text x="340" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">• Переход V3–V4</text>
+                <text x="340" y="128" text-anchor="middle" font-size="9" fill="#2c3e50">• Без патол. поворотов</text>
+                <text x="340" y="148" text-anchor="middle" font-size="9" fill="#27ae60">✓ Норма</text>
+
+                <rect x="460" y="40" width="210" height="140" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="565" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Зубцы и интервалы</text>
+                <text x="565" y="88" text-anchor="middle" font-size="9" fill="#2c3e50">• P ≤ 2,5 мм, ≤ 0,10 с</text>
+                <text x="565" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">• P–Q = 0,12–0,20 с</text>
+                <text x="565" y="128" text-anchor="middle" font-size="9" fill="#2c3e50">• QRS = 0,06–0,10 с</text>
+                <text x="565" y="148" text-anchor="middle" font-size="9" fill="#2c3e50">• ST изоэлектрический</text>
+                <text x="565" y="168" text-anchor="middle" font-size="9" fill="#27ae60">✓ Норма</text>
+            </svg>
+            <div class="caption">📌 Критерии нормальной ЭКГ: ритм, ЧСС, ЭОС, зубцы и интервалы</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Заключение «Нормальная ЭКГ» формулируется при соблюдении всех следующих условий:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Критерии нормальной ЭКГ:</strong>
+            <br>• <strong>Ритм:</strong> <span class="highlight">синусовый</span> (P положителен в I, II, aVF; отрицателен в aVR)
+            <br>• <strong>ЧСС:</strong> <span class="highlight">60–90 уд/мин</span> (варианты нормы: 50–100)
+            <br>• <strong>ЭОС:</strong> <span class="highlight">от −30° до +90°</span> (нормограмма, горизонтальное или вертикальное положение)
+            <br>• <strong>Зубец P:</strong> амплитуда ≤ 2,5 мм, длительность ≤ 0,10 с, нормальная форма
+            <br>• <strong>Интервал P–Q(R):</strong> <span class="highlight">0,12–0,20 с</span>
+            <br>• <strong>Комплекс QRS:</strong> длительность <span class="highlight">0,06–0,10 с</span>, без патологических Q
+            <br>• <strong>Сегмент ST:</strong> <span class="highlight">изоэлектрический</span> (допустима элевация ≤ 1–2 мм)
+            <br>• <strong>Зубец T:</strong> положительный в I, II, V3–V6; отрицательный в aVR
+            <br>• <strong>Интервал QTc:</strong> <span class="highlight">≤ 440 мс</span> (муж.) / <span class="highlight">≤ 460 мс</span> (жен.)
+        </div>
+
+        <div class="conclusion-box">
+            <strong>📌 Пример заключения «Нормальная ЭКГ»:</strong>
+            <br><br>
+            <span class="label label-green">ЗАКЛЮЧЕНИЕ</span>
+            <br><br>
+            <strong>Ритм:</strong> синусовый, регулярный.<br>
+            <strong>ЧСС:</strong> 75 уд/мин.<br>
+            <strong>ЭОС:</strong> нормальное положение (угол α +45°).<br>
+            <strong>Зубцы и интервалы:</strong> в пределах возрастной нормы.<br>
+            <strong>Заключение:</strong> <span style="color:#27ae60;font-weight:700;">ЭКГ без патологических изменений.</span>
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Заключение «нормальная ЭКГ» не означает отсутствие заболевания сердца. Оно лишь указывает, что <strong>электрическая активность сердца</strong> не имеет отклонений от нормы.
+        </div>
+    </div>
+
+    <!-- ====== 4. ВАРИАНТЫ НОРМЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.8.3 Варианты нормы и пограничные состояния</span>
+            <span class="badge-gold">Интерпретация</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Вариант нормы</text>
+                    <path d="M50,80 L60,60 L70,40 L80,40 L90,60 L100,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <path d="M120,80 L130,65 L140,50 L150,65 L160,80" fill="none" stroke="#f39c12" stroke-width="1.5" opacity="0.6"/>
+
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#f39c12">ранняя реполяризация</text>
+                </svg>
+                <div class="caption">Синдром ранней реполяризации</div>
+                <div class="sub-caption">Элевация ST в V2–V5</div>
+                <span class="norm-mark">Вариант нормы</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Вариант нормы</text>
+                    <path d="M50,80 L60,65 L70,50 L80,50 L90,65 L100,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <text x="75" y="45" text-anchor="middle" font-size="8" fill="#f39c12">R</text>
+
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#f39c12">высокий вольтаж</text>
+                </svg>
+                <div class="caption">Высокий вольтаж QRS</div>
+                <div class="sub-caption">У спортсменов, молодых</div>
+                <span class="norm-mark">Вариант нормы</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Вариант нормы</text>
+                    <path d="M50,80 L60,65 L70,50 L80,50 L90,65 L100,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <path d="M120,80 L130,90 L140,100 L150,90 L160,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#f39c12">синусовая аритмия</text>
+                </svg>
+                <div class="caption">Синусовая аритмия</div>
+                <div class="sub-caption">Вариабельность R–R</div>
+                <span class="norm-mark">Вариант нормы</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Наиболее частые варианты нормы и пограничные состояния:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Варианты нормы:</strong>
+            <br>• <strong>Синдром ранней реполяризации</strong> — элевация ST в грудных отведениях, зубец J
+            <br>• <strong>Высокий вольтаж QRS</strong> — у спортсменов, молодых пациентов, астеников
+            <br>• <strong>Синусовая аритмия</strong> — вариабельность R–R > 10%
+            <br>• <strong>Синусовая брадикардия</strong> — ЧСС < 60 уд/мин (у спортсменов)
+            <br>• <strong>Отрицательный T в V1–V2</strong> — у детей и молодых взрослых
+            <br>• <strong>Горизонтальное/вертикальное положение ЭОС</strong> — конституциональные особенности
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Пограничные состояния (требуют наблюдения):</strong>
+            <br>• <strong>P–Q(R) = 0,20–0,22 с</strong> — пограничное удлинение
+            <br>• <strong>QTc = 440–460 мс</strong> — пограничное удлинение
+            <br>• <strong>Элевация ST = 1–2 мм</strong> — требует исключения патологии
+            <br>• <strong>Неполная блокада ПНПГ</strong> — QRS = 0,10–0,11 с
+            <br>• <strong>Отклонение ЭОС до −30°</strong> — требует исключения ГЛЖ
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Важно:</strong> При выявлении пограничных состояний рекомендуется <strong>повторное ЭКГ-исследование</strong> через 1–3 месяца или проведение <strong>дополнительных методов диагностики</strong> (ЭхоКГ, Холтер-мониторирование).
+        </div>
+    </div>
+
+    <!-- ====== 5. КЛИНИЧЕСКАЯ ИНТЕРПРЕТАЦИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.8.4 Клиническая интерпретация</span>
+            <span class="badge">Интеграция с анамнезом</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="240" viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Клиническая интерпретация ЭКГ — интеграция с анамнезом</text>
+
+                <!-- Анамнез -->
+                <rect x="30" y="45" width="190" height="170" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="125" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Клинические данные</text>
+                <text x="125" y="95" text-anchor="middle" font-size="9" fill="#2c3e50">• Возраст, пол</text>
+                <text x="125" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">• Жалобы</text>
+                <text x="125" y="135" text-anchor="middle" font-size="9" fill="#2c3e50">• Анамнез заболевания</text>
+                <text x="125" y="155" text-anchor="middle" font-size="9" fill="#2c3e50">• Факторы риска</text>
+                <text x="125" y="175" text-anchor="middle" font-size="9" fill="#2c3e50">• Предыдущие ЭКГ</text>
+                <text x="125" y="195" text-anchor="middle" font-size="9" fill="#2c3e50">• Лекарственная терапия</text>
+
+                <!-- Стрелка -->
+                <line x1="220" y1="130" x2="270" y2="130" stroke="#2c3e50" stroke-width="2"/>
+                <text x="245" y="125" text-anchor="middle" font-size="8" fill="#2c3e50">+</text>
+
+                <!-- ЭКГ-данные -->
+                <rect x="270" y="45" width="190" height="170" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="365" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">ЭКГ-данные</text>
+                <text x="365" y="95" text-anchor="middle" font-size="9" fill="#2c3e50">• Ритм, ЧСС</text>
+                <text x="365" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">• ЭОС, повороты</text>
+                <text x="365" y="135" text-anchor="middle" font-size="9" fill="#2c3e50">• Зубцы P, QRS, T</text>
+                <text x="365" y="155" text-anchor="middle" font-size="9" fill="#2c3e50">• Интервалы P–Q, QT</text>
+                <text x="365" y="175" text-anchor="middle" font-size="9" fill="#2c3e50">• Сегмент ST</text>
+                <text x="365" y="195" text-anchor="middle" font-size="9" fill="#2c3e50">• Динамика изменений</text>
+
+                <!-- Стрелка -->
+                <line x1="460" y1="130" x2="510" y2="130" stroke="#2c3e50" stroke-width="2"/>
+                <text x="485" y="125" text-anchor="middle" font-size="8" fill="#2c3e50">=</text>
+
+                <!-- Интерпретация -->
+                <rect x="510" y="45" width="170" height="170" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="595" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Интерпретация</text>
+                <text x="595" y="95" text-anchor="middle" font-size="9" fill="#2c3e50">• Клинический вывод</text>
+                <text x="595" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">• Диагноз</text>
+                <text x="595" y="135" text-anchor="middle" font-size="9" fill="#2c3e50">• Тактика лечения</text>
+                <text x="595" y="155" text-anchor="middle" font-size="9" fill="#2c3e50">• Дополнительные</text>
+                <text x="595" y="175" text-anchor="middle" font-size="9" fill="#2c3e50">• методы диагностики</text>
+                <text x="595" y="195" text-anchor="middle" font-size="9" fill="#27ae60">✓ Вывод</text>
+            </svg>
+            <div class="caption">📌 Клиническая интерпретация ЭКГ — интеграция клинических данных и ЭКГ-изменений</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Клиническая интерпретация должна учитывать следующие факторы:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Факторы, учитываемые при интерпретации:</strong>
+            <br>• <strong>Возраст и пол</strong> — возрастные нормы, физиологические особенности
+            <br>• <strong>Жалобы пациента</strong> — боли в груди, одышка, сердцебиение, синкопе
+            <br>• <strong>Анамнез заболевания</strong> — наличие ИБС, гипертонии, пороков, аритмий
+            <br>• <strong>Факторы риска</strong> — курение, гиперлипидемия, сахарный диабет
+            <br>• <strong>Предыдущие ЭКГ</strong> — оценка динамики изменений
+            <br>• <strong>Лекарственная терапия</strong> — влияние препаратов на ЭКГ
+            <br>• <strong>Сопутствующие заболевания</strong> — эндокринные, электролитные нарушения
+        </div>
+
+        <div class="conclusion-box">
+            <strong>📌 Пример заключения с клинической интерпретацией:</strong>
+            <br><br>
+            <span class="label label-red">ЗАКЛЮЧЕНИЕ</span>
+            <br><br>
+            <strong>Ритм:</strong> синусовый, регулярный. <strong>ЧСС:</strong> 82 уд/мин.<br>
+            <strong>ЭОС:</strong> отклонена влево (угол α −25°).<br>
+            <strong>Изменения:</strong> элевация сегмента ST на 2,5 мм в отведениях V1–V4, патологический Q в V1–V3.<br>
+            <strong>Заключение:</strong> <span style="color:#e74c3c;font-weight:700;">ЭКГ-признаки острого передне-перегородочного инфаркта миокарда (острейшая стадия).</span><br>
+            <strong>Клиническая интерпретация:</strong> с учётом болей в грудной клетке, возникших 2 часа назад, и ЭКГ-изменений — <strong>острый коронарный синдром с подъёмом ST (ОКСпST).</strong> Требуется экстренная реперфузионная терапия.
+        </div>
+
+        <div class="conclusion-box">
+            <strong>📌 Пример заключения с вариантом нормы:</strong>
+            <br><br>
+            <span class="label label-green">ЗАКЛЮЧЕНИЕ</span>
+            <br><br>
+            <strong>Ритм:</strong> синусовый, регулярный. <strong>ЧСС:</strong> 68 уд/мин.<br>
+            <strong>ЭОС:</strong> нормальное положение (угол α +60°).<br>
+            <strong>Зубцы и интервалы:</strong> в пределах возрастной нормы.<br>
+            <strong>Заключение:</strong> <span style="color:#27ae60;font-weight:700;">ЭКГ без патологических изменений (вариант нормы).</span><br>
+            <strong>Клиническая интерпретация:</strong> с учётом отсутствия жалоб и факторов риска — <strong>пациент может быть направлен на плановое обследование.</strong> При наличии факторов риска рекомендуется ежегодный контроль ЭКГ.
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Важно:</strong> Клиническая интерпретация должна быть <strong>интегрирована с общим клиническим контекстом</strong>. Одно и то же ЭКГ-изменение у молодого спортсмена и пожилого пациента с гипертонией имеет разное клиническое значение.
+        </div>
+    </div>
+
+    <!-- ====== 6. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица электрокардиографического заключения</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Электрокардиографическое заключение — резюме:</strong>
+            <br><br>
+            <strong>Структура заключения:</strong>
+            <br>• <strong>Ритм и ЧСС:</strong> синусовый/несинусовый, регулярный/нерегулярный, ЧСС (уд/мин)
+            <br>• <strong>ЭОС:</strong> нормальное/отклонение влево/вправо, угол α
+            <br>• <strong>Повороты:</strong> переходная зона, верхушечный поворот
+            <br>• <strong>Зубцы и интервалы:</strong> P, P–Q, QRS, ST, T, QTc
+            <br>• <strong>Основной вывод:</strong> норма/патология, конкретные синдромы
+            <br><br>
+            <strong>Примеры формулировок:</strong>
+            <br>• <span style="color:#27ae60;font-weight:600;">Норма:</span> «ЭКГ без патологических изменений»
+            <br>• <span style="color:#f39c12;font-weight:600;">Вариант нормы:</span> «Синдром ранней реполяризации желудочков»
+            <br>• <span style="color:#e74c3c;font-weight:600;">Патология:</span> «Гипертрофия левого желудочка с систолической перегрузкой»
+            <br>• <span style="color:#e74c3c;font-weight:600;">Острая патология:</span> «Острый передне-перегородочный инфаркт миокарда»
+            <br><br>
+            <strong>Клиническая интерпретация:</strong>
+            <br>• Всегда учитывайте <strong>анамнез, жалобы, возраст и факторы риска</strong>
+            <br>• Сравнивайте с <strong>предыдущими ЭКГ</strong> для оценки динамики
+            <br>• При необходимости назначайте <strong>дополнительные методы</strong> (ЭхоКГ, Холтер, тропонин)
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

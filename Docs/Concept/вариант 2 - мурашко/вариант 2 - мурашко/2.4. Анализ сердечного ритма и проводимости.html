@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.4. Анализ сердечного ритма и проводимости</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .four-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .algorithm-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1.2rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .algorithm-box strong {
+            color: #0b2b4a;
+        }
+
+        .algorithm-box .step {
+            display: inline-block;
+            background: #1a5276;
+            color: white;
+            border-radius: 50%;
+            width: 24px;
+            height: 24px;
+            text-align: center;
+            line-height: 24px;
+            font-size: 0.75rem;
+            font-weight: 700;
+            margin-right: 0.4rem;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .four-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.4. Анализ сердечного ритма и проводимости</span></div>
+            <h1>📖 2.4. Анализ сердечного ритма и проводимости</h1>
+            <div class="subtitle">Базовый алгоритм оценки регулярности, ЧСС, источника ритма и проводимости</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Анализ сердечного ритма и проводимости</strong> — это первый и обязательный этап интерпретации любой электрокардиограммы. Он включает последовательную оценку четырёх ключевых параметров:
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>Регулярность</strong> сердечных сокращений (равенство интервалов R–R)</li>
+            <li><strong>Частота</strong> сердечных сокращений (ЧСС) — расчёт в уд/мин</li>
+            <li><strong>Источник</strong> возбуждения (водитель ритма — синусовый, предсердный, АВ-узловой, желудочковый)</li>
+            <li><strong>Проводимость</strong> импульса по предсердиям, АВ-узлу и желудочкам</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Этот алгоритм должен выполняться в строгой последовательности для каждой ЭКГ. Пропуск любого шага может привести к диагностическим ошибкам.
+        </div>
+    </div>
+
+    <!-- ====== 2. АЛГОРИТМ АНАЛИЗА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Алгоритм анализа сердечного ритма и проводимости</span>
+            <span class="badge">Последовательность действий</span>
+        </div>
+
+        <div class="algorithm-box">
+            <strong><span class="step">1</span> Оценка регулярности сердечных сокращений</strong>
+            <br>• Измерьте интервалы R–R в одном отведении (обычно II)
+            <br>• Сравните длительность нескольких последовательных интервалов R–R
+            <br>• <strong>Регулярный ритм:</strong> интервалы R–R равны (разница ≤ 10%)
+            <br>• <strong>Нерегулярный ритм:</strong> интервалы R–R различаются > 10%
+            <br><br>
+            <strong><span class="step">2</span> Подсчёт числа сердечных сокращений (ЧСС)</strong>
+            <br>• <strong>При регулярном ритме:</strong> ЧСС = 60 / R–R (в секундах) или 1500 / R–R (в мм)
+            <br>• <strong>При нерегулярном ритме:</strong> подсчёт комплексов QRS за 6 секунд × 10
+            <br>• <strong>Нормальная ЧСС взрослого:</strong> 60–90 уд/мин (по некоторым источникам 60–100)
+            <br><br>
+            <strong><span class="step">3</span> Определение источника возбуждения (водителя ритма)</strong>
+            <br>• <strong>Синусовый ритм:</strong> P положителен в I, II, aVF; отрицателен в aVR
+            <br>• <strong>Предсердный ритм:</strong> изменение морфологии P, P отрицателен в II, III, aVF
+            <br>• <strong>АВ-узловой ритм:</strong> отсутствие P или ретроградный P (отрицательный в II, III, aVF)
+            <br>• <strong>Желудочковый ритм:</strong> широкий QRS, отсутствие связи P–QRS
+            <br><br>
+            <strong><span class="step">4</span> Оценка функции проводимости</strong>
+            <br>• <strong>Предсердная проводимость:</strong> анализ зубца P (длительность, форма, полярность)
+            <br>• <strong>АВ-проводимость:</strong> измерение интервала P–Q(R) (норма 0,12–0,20 с)
+            <br>• <strong>Внутрижелудочковая проводимость:</strong> длительность QRS (норма 0,06–0,10 с)
+        </div>
+    </div>
+
+    <!-- ====== 3. РЕГУЛЯРНОСТЬ РИТМА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.4.1 Анализ регулярности сердечных сокращений</span>
+            <span class="badge">Первый шаг</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="120" viewBox="0 0 240 120">
+                        <line x1="20" y1="80" x2="220" y2="80" stroke="#b0c4de" stroke-width="1"/>
+
+                        <!-- Регулярный ритм -->
+                        <text x="120" y="20" text-anchor="middle" font-size="11" fill="#27ae60" font-weight="600">Регулярный ритм</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <path d="M150,80 L160,60 L170,40 L180,40 L190,60 L200,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+
+                        <line x1="50" y1="90" x2="110" y2="90" stroke="#2980b9" stroke-width="1.5"/>
+                        <line x1="110" y1="90" x2="170" y2="90" stroke="#2980b9" stroke-width="1.5"/>
+                        <text x="80" y="105" text-anchor="middle" font-size="8" fill="#2980b9">R–R равны</text>
+                        <text x="140" y="105" text-anchor="middle" font-size="8" fill="#2980b9">R–R равны</text>
+                    </svg>
+                    <div class="caption">Регулярный ритм</div>
+                    <div class="sub-caption">Интервалы R–R равны (разница ≤ 10%)</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="120" viewBox="0 0 240 120">
+                        <line x1="20" y1="80" x2="220" y2="80" stroke="#b0c4de" stroke-width="1"/>
+
+                        <!-- Нерегулярный ритм -->
+                        <text x="120" y="20" text-anchor="middle" font-size="11" fill="#e67e22" font-weight="600">Нерегулярный ритм</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L150,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <path d="M170,80 L180,60 L190,40 L200,40 L210,60 L220,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+
+                        <line x1="50" y1="90" x2="110" y2="90" stroke="#e74c3c" stroke-width="1.5"/>
+                        <line x1="110" y1="90" x2="170" y2="90" stroke="#e74c3c" stroke-width="1.5"/>
+                        <text x="80" y="105" text-anchor="middle" font-size="8" fill="#e74c3c">R–R ≠</text>
+                        <text x="140" y="105" text-anchor="middle" font-size="8" fill="#e74c3c">R–R ≠</text>
+                    </svg>
+                    <div class="caption">Нерегулярный ритм</div>
+                    <div class="sub-caption">Интервалы R–R различаются > 10%</div>
+                    <span class="path-mark">Требует анализа</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Методика оценки регулярности:</strong>
+            <br>1. Выберите отведение с наиболее чёткими зубцами R (обычно II или V1)
+            <br>2. Измерьте интервалы R–R между несколькими последовательными комплексами
+            <br>3. Сравните их длительность:
+            <br>&nbsp;&nbsp;— <span class="highlight">Регулярный ритм</span> — все интервалы R–R одинаковы (разница ≤ 10%)
+            <br>&nbsp;&nbsp;— <span class="highlight">Нерегулярный ритм</span> — интервалы R–R различаются > 10%
+            <br>4. При нерегулярном ритме определите характер:
+            <br>&nbsp;&nbsp;— <strong>Периодически нерегулярный</strong> (например, синусовая аритмия)
+            <br>&nbsp;&nbsp;— <strong>Совершенно нерегулярный</strong> (мерцательная аритмия)
+            <br>&nbsp;&nbsp;— <strong>Групповой</strong> (периодическое выпадение комплексов)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Причины нерегулярного ритма:</strong>
+            <br>• <strong>Физиологические:</strong> синусовая аритмия (дыхательная, недеятельная)
+            <br>• <strong>Патологические:</strong> мерцательная аритмия, частые экстрасистолы, АВ-блокады, трепетание предсердий
+            <br>• <strong>Артефакты:</strong> плохой контакт, движения пациента
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Для оценки регулярности используйте <strong>бумажную ленту с маркерами</strong> или мысленно накладывайте калибровочную сетку на интервалы R–R. В норме они должны совпадать.
+        </div>
+    </div>
+
+    <!-- ====== 4. ПОДСЧЕТ ЧСС ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.4.2 Подсчёт числа сердечных сокращений (ЧСС)</span>
+            <span class="badge">Расчётные методы</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="260" viewBox="0 0 700 260" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="25" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Методы подсчёта ЧСС</text>
+
+                <!-- Метод 1 -->
+                <rect x="30" y="45" width="200" height="190" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="130" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Метод 1500 / R–R</text>
+                <text x="130" y="95" text-anchor="middle" font-size="9" fill="#2c3e50">для регулярного ритма</text>
+                <text x="130" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">ЧСС = 1500 / RR (мм)</text>
+                <line x1="50" y1="130" x2="210" y2="130" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,130 L70,110 L80,90 L90,90 L100,110 L110,130" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <path d="M120,130 L130,110 L140,90 L150,90 L160,110 L170,130" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <line x1="80" y1="140" x2="140" y2="140" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="110" y="155" text-anchor="middle" font-size="8" fill="#e74c3c">RR = 20 мм</text>
+                <text x="130" y="175" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">ЧСС = 1500/20 = 75</text>
+                <text x="130" y="195" text-anchor="middle" font-size="8" fill="#7f8c8d">при 25 мм/с</text>
+
+                <!-- Метод 2 -->
+                <rect x="250" y="45" width="200" height="190" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="1.5"/>
+                <text x="350" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Метод 300 / квадраты</text>
+                <text x="350" y="95" text-anchor="middle" font-size="9" fill="#2c3e50">для регулярного ритма</text>
+                <text x="350" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">ЧСС = 300 / N (квадратов)</text>
+                <line x1="270" y1="130" x2="430" y2="130" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M280,130 L290,110 L300,90 L310,90 L320,110 L330,130" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <path d="M340,130 L350,110 L360,90 L370,90 L380,110 L390,130" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <line x1="300" y1="140" x2="360" y2="140" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="330" y="155" text-anchor="middle" font-size="8" fill="#e74c3c">4 квадрата</text>
+                <text x="350" y="175" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">ЧСС = 300/4 = 75</text>
+                <text x="350" y="195" text-anchor="middle" font-size="8" fill="#7f8c8d">при 25 мм/с</text>
+
+                <!-- Метод 3 -->
+                <rect x="470" y="45" width="200" height="190" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="570" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Метод 6 секунд</text>
+                <text x="570" y="95" text-anchor="middle" font-size="9" fill="#2c3e50">для нерегулярного ритма</text>
+                <text x="570" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">ЧСС = QRS × 10</text>
+                <line x1="490" y1="130" x2="650" y2="130" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M500,130 L510,115 L520,100 L530,100 L540,115 L550,130" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <path d="M560,130 L570,115 L580,100 L590,100 L600,115 L610,130" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <path d="M620,130 L630,115 L640,100 L650,100 L660,115 L670,130" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <text x="570" y="155" text-anchor="middle" font-size="8" fill="#e74c3c">6 секунд (30 больших квадратов)</text>
+                <text x="570" y="175" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">ЧСС = 8 × 10 = 80</text>
+                <text x="570" y="195" text-anchor="middle" font-size="8" fill="#7f8c8d">при 25 мм/с (30 клеток = 6 с)</text>
+            </svg>
+            <div class="caption">📊 Три основных метода подсчёта ЧСС: для регулярного и нерегулярного ритма</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Методы подсчёта ЧСС:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Для регулярного ритма:</strong>
+            <br>• <strong>Метод 1500 / R–R (в мм):</strong> ЧСС = 1500 / RR (в мм) — наиболее точный
+            <br>&nbsp;&nbsp;— Измерьте расстояние между двумя соседними зубцами R в миллиметрах
+            <br>&nbsp;&nbsp;— Пример: RR = 20 мм → ЧСС = 1500 / 20 = 75 уд/мин
+            <br>• <strong>Метод 300 / количество больших квадратов:</strong> ЧСС = 300 / N
+            <br>&nbsp;&nbsp;— N — число больших квадратов (5 мм) между соседними R
+            <br>&nbsp;&nbsp;— Пример: 4 квадрата → ЧСС = 300 / 4 = 75 уд/мин
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Для нерегулярного ритма:</strong>
+            <br>• <strong>Метод 6 секунд:</strong> ЧСС = количество комплексов QRS за 6 секунд × 10
+            <br>&nbsp;&nbsp;— При скорости 25 мм/с — 6 секунд = 30 больших клеток (по 5 мм)
+            <br>&nbsp;&nbsp;— При скорости 50 мм/с — 6 секунд = 60 больших клеток
+            <br>&nbsp;&nbsp;— Пример: 8 QRS за 6 секунд → ЧСС = 8 × 10 = 80 уд/мин
+            <br>• <strong>Метод средней ЧСС:</strong> измерьте 5–10 интервалов R–R, вычислите средний R–R и по формуле для регулярного ритма
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Для быстрой оценки используйте правило <strong>«300 / количество больших квадратов»</strong>. Запомните: 1 квадрат = 300, 2 = 150, 3 = 100, 4 = 75, 5 = 60, 6 = 50 уд/мин.
+        </div>
+
+        <div class="norm-block" style="background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Нормальная ЧСС у взрослых:</strong>
+            <br>• <strong>60–90 уд/мин</strong> (по некоторым источникам 60–100)
+            <br>• <strong>Тахикардия:</strong> ЧСС > 90 уд/мин
+            <br>• <strong>Брадикардия:</strong> ЧСС < 60 уд/мин
+            <br>• <strong>У детей:</strong> ЧСС выше (новорождённые 110–150, дети 1–2 года 100–140)
+            <br>• <strong>У спортсменов:</strong> ЧСС 40–60 уд/мин может быть вариантом нормы
+        </div>
+    </div>
+
+    <!-- ====== 5. ИСТОЧНИК РИТМА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.4.3 Определение источника возбуждения</span>
+            <span class="badge">Водитель ритма</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="280" viewBox="0 0 700 280" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Определение источника возбуждения по зубцу P</text>
+
+                <!-- Синусовый -->
+                <rect x="30" y="40" width="150" height="100" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="105" y="62" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Синусовый ритм</text>
+                <text x="105" y="80" text-anchor="middle" font-size="8" fill="#2c3e50">P+ в I, II, aVF</text>
+                <text x="105" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">P– в aVR</text>
+                <text x="105" y="110" text-anchor="middle" font-size="8" fill="#27ae60">норма P–Q</text>
+                <text x="105" y="130" text-anchor="middle" font-size="7" fill="#7f8c8d">водитель I порядка</text>
+
+                <!-- Предсердный -->
+                <rect x="200" y="40" width="150" height="100" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="275" y="62" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Предсердный ритм</text>
+                <text x="275" y="80" text-anchor="middle" font-size="8" fill="#2c3e50">P отрицателен</text>
+                <text x="275" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">в II, III, aVF</text>
+                <text x="275" y="110" text-anchor="middle" font-size="8" fill="#f39c12">изменённая</text>
+                <text x="275" y="125" text-anchor="middle" font-size="8" fill="#f39c12">морфология P</text>
+
+                <!-- АВ-узловой -->
+                <rect x="370" y="40" width="150" height="100" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="445" y="62" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">АВ-узловой ритм</text>
+                <text x="445" y="80" text-anchor="middle" font-size="8" fill="#2c3e50">P отсутствует</text>
+                <text x="445" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">или ретроградный</text>
+                <text x="445" y="110" text-anchor="middle" font-size="8" fill="#e74c3c">P отрицателен</text>
+                <text x="445" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">в II, III, aVF</text>
+
+                <!-- Желудочковый -->
+                <rect x="540" y="40" width="150" height="100" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="615" y="62" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Желудочковый ритм</text>
+                <text x="615" y="80" text-anchor="middle" font-size="8" fill="#2c3e50">QRS широкий</text>
+                <text x="615" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">P нет связи</text>
+                <text x="615" y="110" text-anchor="middle" font-size="8" fill="#e74c3c">АВ-диссоциация</text>
+                <text x="615" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">ЧСС < 40</text>
+
+                <!-- Примеры P -->
+                <text x="350" y="175" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Примеры зубца P в отведении II</text>
+
+                <!-- P синусовый -->
+                <line x1="80" y1="210" x2="180" y2="210" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M100,210 L110,190 L120,175 L130,190 L140,210" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="130" y="230" text-anchor="middle" font-size="8" fill="#27ae60">синусовый</text>
+
+                <!-- P предсердный -->
+                <line x1="250" y1="210" x2="350" y2="210" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M280,210 L290,230 L300,240 L310,230 L320,210" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+                <text x="310" y="235" text-anchor="middle" font-size="8" fill="#f39c12">предсердный</text>
+
+                <!-- P АВ-узловой -->
+                <line x1="420" y1="210" x2="520" y2="210" stroke="#b0c4de" stroke-width="1"/>
+                <text x="470" y="215" text-anchor="middle" font-size="8" fill="#e74c3c">нет P</text>
+                <text x="470" y="230" text-anchor="middle" font-size="8" fill="#e74c3c">АВ-узловой</text>
+
+                <!-- P желудочковый -->
+                <line x1="590" y1="210" x2="690" y2="210" stroke="#b0c4de" stroke-width="1"/>
+                <text x="640" y="215" text-anchor="middle" font-size="8" fill="#e74c3c">QRS широкий</text>
+                <text x="640" y="230" text-anchor="middle" font-size="8" fill="#e74c3c">желудочковый</text>
+            </svg>
+            <div class="caption">📌 Определение водителя ритма по зубцу P и морфологии QRS</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Основные типы водителей ритма:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Синусовый ритм (водитель I порядка — СА-узел):</strong>
+            <br>• <strong>Зубец P</strong> положительный в I, II, aVF; отрицательный в aVR
+            <br>• <strong>Интервал P–Q(R)</strong> — нормальный (0,12–0,20 с)
+            <br>• <strong>Форма P</strong> — нормальная (округлая, гладкая, ≤ 2,5 мм)
+            <br>• <strong>ЧСС</strong> — 60–90 уд/мин (варианты нормы: тахикардия, брадикардия, аритмия)
+            <br>• <span class="highlight">Это единственный физиологический ритм в норме</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Предсердный ритм (эктопический, водитель в предсердиях):</strong>
+            <br>• <strong>Зубец P</strong> отрицательный в II, III, aVF (или изменённой морфологии)
+            <br>• <strong>Интервал P–Q(R)</strong> — может быть укорочен или нормален
+            <br>• <strong>Форма P</strong> — отличается от синусового (заострённый, двугорбый, инвертированный)
+            <br>• <strong>ЧСС</strong> — 50–100 уд/мин (зависит от локализации водителя)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 АВ-узловой ритм (водитель II порядка — АВ-узел):</strong>
+            <br>• <strong>Зубец P</strong> — отсутствует или <span class="path">ретроградный</span> (отрицательный в II, III, aVF)
+            <br>• <strong>Интервал P–Q(R)</strong> — укорочен (P после QRS) или отсутствует
+            <br>• <strong>QRS</strong> — узкий (нормальный), если АВ-узел активирует желудочки
+            <br>• <strong>ЧСС</strong> — 40–60 уд/мин (замещающий ритм)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Желудочковый ритм (водитель III порядка — пучок Гиса, волокна Пуркинье):</strong>
+            <br>• <strong>Зубец P</strong> — отсутствует связь с QRS (АВ-диссоциация)
+            <br>• <strong>QRS</strong> — <span class="path">широкий</span> (> 0,12 с), деформированный
+            <br>• <strong>ЧСС</strong> — <span class="path">20–40 уд/мин</span> (критическая брадикардия)
+            <br>• <strong>Форма QRS</strong> — изменена, напоминает блокаду ножек
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>Отсутствие синусового ритма</strong> — всегда патология, требует выявления причины
+            <br>• <strong>Желудочковый ритм</strong> — потенциально опасен, может быть преасистолическим состоянием
+            <br>• <strong>АВ-диссоциация</strong> — требует исключения полной АВ-блокады
+        </div>
+    </div>
+
+    <!-- ====== 6. ОЦЕНКА ПРОВОДИМОСТИ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.4.4 Оценка функции проводимости</span>
+            <span class="badge">Три уровня</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="220" viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="25" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Оценка функции проводимости — три уровня</text>
+
+                <!-- Уровень 1: Предсердия -->
+                <rect x="30" y="45" width="200" height="150" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="130" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Предсердия</text>
+                <text x="130" y="90" text-anchor="middle" font-size="9" fill="#2c3e50">Зубец P</text>
+                <text x="130" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">Длительность ≤ 0,10 с</text>
+                <text x="130" y="125" text-anchor="middle" font-size="9" fill="#2c3e50">Форма: гладкий</text>
+                <text x="130" y="142" text-anchor="middle" font-size="9" fill="#2c3e50">Полярность: + в I, II, aVF</text>
+                <line x1="130" y1="155" x2="130" y2="175" stroke="#b0c4de" stroke-width="1"/>
+                <text x="130" y="188" text-anchor="middle" font-size="8" fill="#27ae60">✓ межпредсердная проводимость</text>
+
+                <!-- Уровень 2: АВ-узел -->
+                <rect x="250" y="45" width="200" height="150" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="1.5"/>
+                <text x="350" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">АВ-узел</text>
+                <text x="350" y="90" text-anchor="middle" font-size="9" fill="#2c3e50">Интервал P–Q(R)</text>
+                <text x="350" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">Норма: 0,12–0,20 с</text>
+                <text x="350" y="125" text-anchor="middle" font-size="9" fill="#2c3e50">Оценка АВ-проводимости</text>
+                <text x="350" y="142" text-anchor="middle" font-size="9" fill="#2c3e50">Проведение каждого P</text>
+                <line x1="350" y1="155" x2="350" y2="175" stroke="#b0c4de" stroke-width="1"/>
+                <text x="350" y="188" text-anchor="middle" font-size="8" fill="#2980b9">✓ атриовентрикулярная проводимость</text>
+
+                <!-- Уровень 3: Желудочки -->
+                <rect x="470" y="45" width="200" height="150" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="570" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Желудочки</text>
+                <text x="570" y="90" text-anchor="middle" font-size="9" fill="#2c3e50">Длительность QRS</text>
+                <text x="570" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">Норма: 0,06–0,10 с</text>
+                <text x="570" y="125" text-anchor="middle" font-size="9" fill="#2c3e50">Форма QRS</text>
+                <text x="570" y="142" text-anchor="middle" font-size="9" fill="#2c3e50">Прогрессия R в грудных</text>
+                <line x1="570" y1="155" x2="570" y2="175" stroke="#b0c4de" stroke-width="1"/>
+                <text x="570" y="188" text-anchor="middle" font-size="8" fill="#f39c12">✓ внутрижелудочковая проводимость</text>
+            </svg>
+            <div class="caption">📊 Три уровня оценки проводимости: предсердная, АВ-узловая и внутрижелудочковая</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка проводимости проводится на трёх уровнях:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 1. Предсердная проводимость (межпредсердная):</strong>
+            <br>• Оценивается по <strong>зубцу P</strong>: длительность, форма, полярность
+            <br>• <strong>Норма:</strong> длительность P ≤ 0,10 с, форма гладкая, полярность соответствует синусовому ритму
+            <br>• <strong>Патология:</strong> увеличение длительности P (> 0,10 с) — замедление межпредсердной проводимости
+            <br>• <strong>Примеры:</strong> P‑mitrale (гипертрофия левого предсердия), внутрипредсердная блокада
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2. Атриовентрикулярная проводимость (АВ-проводимость):</strong>
+            <br>• Оценивается по <strong>интервалу P–Q(R)</strong>
+            <br>• <strong>Норма:</strong> 0,12–0,20 с (каждый P проведён к QRS)
+            <br>• <strong>Патология:</strong>
+            <br>&nbsp;&nbsp;— <span class="path">Удлинение > 0,20 с</span> — АВ-блокада I степени
+            <br>&nbsp;&nbsp;— <span class="path">Прогрессирующее удлинение с выпадением QRS</span> — АВ-блокада II степени (Мобитц I)
+            <br>&nbsp;&nbsp;— <span class="path">Постоянный P–Q с выпадением QRS</span> — АВ-блокада II степени (Мобитц II)
+            <br>&nbsp;&nbsp;— <span class="path">Нет связи P и QRS</span> — АВ-блокада III степени (полная)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 3. Внутрижелудочковая проводимость:</strong>
+            <br>• Оценивается по <strong>комплексу QRS</strong>: длительность, форма, соотношение зубцов
+            <br>• <strong>Норма:</strong> длительность QRS 0,06–0,10 с, форма нормальная
+            <br>• <strong>Патология:</strong>
+            <br>&nbsp;&nbsp;— <span class="path">Уширение QRS > 0,12 с</span> — блокада ножек пучка Гиса
+            <br>&nbsp;&nbsp;— <span class="path">Уширение 0,10–0,11 с</span> — неполная блокада ножек
+            <br>&nbsp;&nbsp;— <span class="path">Изменение формы QRS</span> — блокада ветвей, гипертрофия, некроз
+            <br>• <strong>Анализ прогрессии R в грудных отведениях</strong> — оценка нормальной последовательности
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния проводимости:</strong>
+            <br>• <strong>АВ-блокада II степени Мобитц II</strong> — риск прогрессирования до полной блокады
+            <br>• <strong>АВ-блокада III степени (полная)</strong> — требует немедленной оценки и решения о кардиостимуляции
+            <br>• <strong>Блокада ЛНПГ</strong> — может маскировать ишемию и инфаркт миокарда
+            <br>• <strong>Трёхпучковая блокада</strong> — высокий риск полной АВ-блокады
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Всегда проверяйте <strong>три параметра</strong> при оценке проводимости: длительность P, интервал P–Q и длительность QRS. Это базовый минимум для исключения блокад.
+        </div>
+    </div>
+
+    <!-- ====== 7. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица анализа ритма и проводимости</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Анализ сердечного ритма и проводимости — алгоритм:</strong>
+            <br><br>
+            <strong>Шаг 1. Регулярность:</strong>
+            <br>• Измерьте интервалы R–R
+            <br>• <strong>Регулярный:</strong> R–R равны → используйте метод 1500/R–R или 300/N
+            <br>• <strong>Нерегулярный:</strong> R–R разные → метод 6 секунд
+            <br><br>
+            <strong>Шаг 2. ЧСС:</strong>
+            <br>• <strong>Норма:</strong> 60–90 уд/мин
+            <br>• <strong>Тахикардия:</strong> > 90 уд/мин
+            <br>• <strong>Брадикардия:</strong> < 60 уд/мин
+            <br><br>
+            <strong>Шаг 3. Источник ритма (по зубцу P):</strong>
+            <br>• <strong>Синусовый:</strong> P+ в I, II, aVF; P– в aVR ✓
+            <br>• <strong>Предсердный:</strong> P отрицательный/изменён в II, III, aVF
+            <br>• <strong>АВ-узловой:</strong> P отсутствует или ретроградный
+            <br>• <strong>Желудочковый:</strong> широкий QRS, АВ-диссоциация
+            <br><br>
+            <strong>Шаг 4. Проводимость:</strong>
+            <br>• <strong>Предсердная:</strong> P ≤ 0,10 с ✓
+            <br>• <strong>АВ-проводимость:</strong> P–Q = 0,12–0,20 с ✓
+            <br>• <strong>Внутрижелудочковая:</strong> QRS = 0,06–0,10 с ✓
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

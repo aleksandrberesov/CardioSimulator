@@ -1,0 +1,887 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="" />
+<link href="https://fonts.googleapis.com/css2?family=PT+Serif:ital,wght@0,400;0,700;1,400&family=PT+Sans:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet" />
+<style>
+doc-page:not(:defined){visibility:hidden}
+a{color:#1a6f9e;text-decoration:none}
+a:hover{color:#12506f;text-decoration:underline}
+</style>
+<script src="./doc-page.js"></script>
+</helmet>
+<doc-page size="a4">
+
+<section class="page" data-screen-label="RU 01 Cover" style="display:flex;flex-direction:column;gap:26px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:52px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
+    <img src="img/logo.png" alt="VLN — Advanced Health Simulations" style="height:56px;width:auto" />
+    <div style="text-align:right;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#8195a7;line-height:1.9">
+      <div>Симуляционный ЭКГ-комплекс</div>
+      <div>Клиническое досье · 2026</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <h1 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:66px;line-height:1;letter-spacing:-0.015em">ECG <span style="color:#1a6f9e">Master</span> <span style="font-family:'PT Sans',sans-serif;font-weight:400">12k</span></h1>
+    <p style="margin:0;font-size:19px;line-height:1.5;color:#1c3c56;max-width:620px;text-wrap:pretty">12 канальный Симулятор ЭКГ нового поколения для обучения, симуляции и аттестации в кардиологии с системой антиИИ тестирования знаний.</p>
+  </div>
+  <div style="background:#eaf0f7;padding:18px;border-radius:4px">
+    <img src="img/hero.png" alt="ECG Master 12k — торс-манекен, планшет и кардиограф" style="display:block;width:100%;height:auto;background:#fff" />
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid #d9e2ec;padding-top:18px;margin-top:6px">
+    <div style="padding:0 18px 0 0;display:flex;flex-direction:column;gap:10px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1;color:#1a6f9e">5</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">клинических режимов<br />обучение · лечение · оценка</div>
+    </div>
+    <div style="padding:0 18px;border-left:1px solid #d9e2ec;display:flex;flex-direction:column;gap:10px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1;color:#1a6f9e">12</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">отведений ЭКГ<br />в реальном времени</div>
+    </div>
+    <div style="padding:0 18px;border-left:1px solid #d9e2ec;display:flex;flex-direction:column;gap:10px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1;color:#12293d">40 000</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">ЭКГ в базе — от нормы до сложнейших патологий</div>
+    </div>
+    <div style="padding:0 0 0 18px;border-left:1px solid #d9e2ec;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:34px;line-height:1;color:#1a6f9e">∞</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">курсов и тестов во встроенном конструкторе</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>VLN · Advanced Health Simulations</span><span>Precision · Innovation · Learning</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 02 About" style="display:flex;flex-direction:column;gap:20px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">01 · О комплексе</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">Два компонента идеального обучения</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.12;letter-spacing:-0.01em;max-width:640px">Аппарат и программа, работающие как одно целое</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:17px;line-height:1.55;color:#2c4a63;max-width:640px;text-wrap:pretty">ECG Master — это не просто манекен. Это экосистема, соединяющая реалистичную отработку наложения электродов с безграничными возможностями программного комплекса CardioSimulator.</p>
+  <div style="display:flex;align-items:center;gap:0;color:#1a6f9e;margin:4px 0 6px">
+    <div style="flex:1;height:1px;background:#bcd3e2"></div>
+    <svg width="34" height="16" viewBox="0 0 34 16" fill="none" style="flex:none"><path d="M0 8h11l3-6 3.5 12L21 8h13" stroke="#1a6f9e" stroke-width="1.4" fill="none" /></svg>
+    <div style="flex:1;height:1px;background:#bcd3e2"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,0.92fr) minmax(0,1fr);gap:34px">
+    <div style="background:#eaf0f7;border-left:3px solid #1a6f9e;padding:20px 20px 22px;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">Торс-манекен ECG Master</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">Реалистичная анатомия для постановки 10 электродов. Подключается к реальному клиническому кардиографу.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">ПО CardioSimulator</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">ЭКГ-движок с плавным рендером, библиотекой ритмов, конструкторами и режимами оценки и лечения. Windows · Android · macOS.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">Связь по Wi-Fi</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">Смена патологии на планшете за доли секунды отражается на манекене и на ленте кардиографа.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">Реальный электрокардиограф</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">Торс-манекен может работать с любым медицинским оборудованием: электрокардиографом, прикроватным монитором, монитор-дефибриллятором.</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:15px">
+      <div style="font-size:14.5px;font-weight:700;color:#1a6f9e">Для кого этот продукт</div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">01</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Медицинские университеты и колледжи</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">Для студентов всех курсов — от основ ЭКГ до сложных нарушений ритма.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">02</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Аккредитационно-симуляционные центры</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">Для проведения ОСКЭ и объективной оценки практических навыков.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">03</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Курсы повышения квалификации (НМО)</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">Для отработки распознавания ритмов практикующими врачами.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">04</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Скорая помощь</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">Для отработки навыков оказания первой помощи при кардиологических заболеваниях согласно мировым стандартам.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">05</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Методисты и преподаватели кафедр</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">Готовые лекционные материалы, автоматические тесты и ОСКЭ позволяют быстро внедрить оборудование без затрат на разработку контента и экономят время преподавателя. Это освобождает ресурсы для индивидуальной работы со студентами вместо рутинной подготовки материалов.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>02</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 03 Software" style="display:flex;flex-direction:column;gap:18px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">02 · Возможности</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:10px">Единый программный комплекс</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.1;letter-spacing:-0.01em;max-width:560px">Всё для занятия — в одном приложении</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:16px;line-height:1.5;color:#2c4a63;max-width:660px;text-wrap:pretty">От интерактивной лекции и неотложной помощи до объективного экзамена — все клинические сценарии в одном приложении, на единой библиотеке из 40 000 ЭКГ.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:4px">
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/learn.png" alt="Режим обучения" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Режим обучения</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Живой монитор выбранной патологии, выдвижной список ритмов и поиск, интерактивные лекции с ЭКГ по клику.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/compare.png" alt="Сравнение и анализ" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Сравнение и анализ</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">До 12 отведений разных патологий рядом на одном экране — для поиска отличий и разбора паттернов с группой.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/heart3d.png" alt="3D-сердце" style="display:block;width:100%;height:150px;object-fit:contain;background:#dee7f2;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">3D-сердце</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Объёмная модель с зоной инфаркта, коронарной перфузией и распространением волны возбуждения — теория наглядна.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:20px 18px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:24px;font-weight:700;line-height:1.25"><span style="color:#12293d">Конструктор</span><br />ЭКГ,<br />Курсов,<br />Тестов,<br />Экзаменов<br />ОСКЭ</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74;margin-top:auto">Создавай свои лекции, курсы, рисуй ЭКГ из личной клин практики, любые тесты на основе базы ритмов и ОСКЭ по стандарту, все в твоих руках.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/treatment.png" alt="Лечение" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Лечение</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Позволяет отработать протокол лечения различных кардиологических состояний от введения таблетки до установки ВЭКС в безопасной среде.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/osce.png" alt="Тест · Экзамен · ОСКЭ" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Тест · Экзамен · ОСКЭ</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Автоматическое создание тестов для каждого студента. Объективная оценка навыков: случайные ритмы, скрытые подписи, ОСКЭ и защита от ИИ. База вопросов 10 000+.</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>03</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 04 Monitor" style="display:flex;flex-direction:column;gap:15px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">03 · Программный комплекс</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">CardioSimulator · Режим обучения</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:38px;line-height:1.12;letter-spacing:-0.01em;max-width:560px">Клинический монитор для каждого занятия</h2>
+  <div style="background:#eaf0f7;padding:10px;border-radius:6px;display:flex;flex-direction:column;gap:0">
+    <img src="img/monitor.png" alt="12-канальный монитор CardioSimulator" style="display:block;width:100%;height:auto;background:#0f1720" />
+    <div style="background:#fff;padding:10px 14px;display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);gap:20px;align-items:start">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#12293d">Живой клинический монитор, а не слайд</div>
+      <div style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;line-height:1.7;color:#5c7489">12 отведений · 25 мм/с · увеличение до 500% · ЭОС · подсказки · звук · 10 мм/мВ · фильтры · измерение</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column">
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Обучение</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Интерактивные лекции</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Изучайте теорию и одним касанием по ссылке в тексте выводите живую ЭКГ нужной патологии на монитор.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Лечение</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Купирование острых состояний</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Отрабатывайте неотложную помощь: купирование острых нарушений ритма и стабилизацию состояния пациента прямо на мониторе.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Сравнение</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Норма против патологии</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">До 12 отведений разных патологий на одном экране — для детального поиска отличий и разбора паттернов.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee;border-bottom:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Артефакты</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Реализм записи</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Мышечный тремор, дрейф изолинии и артефакты ЭМД/ЭБПА воспроизводят условия реальной регистрации.</div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>04</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 05 3D heart" style="display:flex;flex-direction:column;gap:20px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">04 · 3D-сердце</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">Наглядная электрофизиология</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.12;letter-spacing:-0.01em;max-width:480px">Теория, которую видно в объёме</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:17px;line-height:1.55;color:#2c4a63;max-width:640px;text-wrap:pretty">Объёмная анатомическая модель сердца с коронарными сосудами превращает абстрактную теорию в наглядный процесс — синхронно с ЭКГ на ленте.</p>
+  <div style="background:#eaf0f7;padding:14px;border-radius:6px">
+    <img src="img/app3d.png" alt="3D-сердце в CardioSimulator" style="display:block;width:100%;height:auto;background:#fff" />
+    <div style="background:#fff;padding:14px 16px;display:flex;justify-content:space-between;gap:20px;align-items:center;margin-top:14px">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#12293d">3D-сердце</div>
+      <div style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489;text-align:right">Проводящая система · волна деполяризации · ЧСС · ЭКГ-отведение</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Волна возбуждения</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Запустите распространение деполяризации по проводящей системе и меняйте её скорость и ЧСС.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Инфаркт миокарда</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Задайте зону инфаркта на модели и сопоставьте её с изменениями на ЭКГ.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Коронарная перфузия</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Просвечивание слоёв и кровоснабжение миокарда — послойно и наглядно.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Разрез и ракурс</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Поворот, разрез модели и схема отведений для разбора с любого угла.</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>05</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 06 Builders" style="display:flex;flex-direction:column;gap:12px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">05 · Конструкторы</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:10px">Авторский контент без ограничений</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1.12;letter-spacing:-0.01em;max-width:580px">Создавайте клинические случаи и курсы обучения</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:16px;line-height:1.5;color:#2c4a63;max-width:660px;text-wrap:pretty">Преподаватели больше не ограничены встроенной базой. Рисуйте ЭКГ вручную, оцифровывайте реальные плёнки и собирайте целые курсы с лекциями прямо в приложении.</p>
+  <div style="display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:26px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Конструктор курсов</div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Блочный редактор лекций (по принципу Notion)</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Текст, изображения, формулы KaTeX и таблицы</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Встроенные интерактивные ссылки на ЭКГ</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Возможность экспорта HTML-страниц</div></div>
+    </div>
+    <div style="background:#eaf0f7;padding:10px;border-radius:4px">
+      <img src="img/courses.png" alt="Конструктор курсов" style="display:block;width:100%;height:auto;background:#fff" />
+      <div style="background:#fff;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;gap:14px">
+        <div style="font-size:9.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#12293d">Конструктор курсов</div>
+        <div style="font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489;text-align:right">Лекции · формулы · квизы</div>
+      </div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);gap:26px;align-items:start">
+    <div style="background:#eaf0f7;padding:10px;border-radius:4px">
+      <img src="img/pathology.png" alt="Конструктор патологий" style="display:block;width:100%;height:auto;background:#fff" />
+      <div style="background:#fff;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;gap:14px">
+        <div style="font-size:9.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#12293d">Конструктор патологий</div>
+        <div style="font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489;text-align:right">12 отведений · оцифровка</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Конструктор патологий</div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Загрузка фото реальной бумажной плёнки ЭКГ</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Авто-оцифровка или аккуратная ручная трассировка</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Автоматический расчёт производных отведений (aVR, aVL, aVF…)</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Разметка значимых точек P-QRS-T и 20 уровней отмены</div></div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.9fr);gap:26px;align-items:center">
+    <h3 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:25px;line-height:1.2;color:#1a6f9e">И отслеживай качество их освоения</h3>
+    <div style="background:#eaf0f7;padding:8px;border-radius:4px"><img src="img/adaptive.png" alt="Адаптивный план обучения" style="display:block;width:100%;max-width:235px;margin-left:auto;height:auto;background:#fff" /></div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>06</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 07 Assessment" style="display:flex;flex-direction:column;gap:20px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">06 · Оценка знаний</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">Готовность к экзаменам и аккредитации</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.12;letter-spacing:-0.01em;max-width:600px">Объективный контроль практических навыков</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:17px;line-height:1.55;color:#2c4a63;max-width:640px;text-wrap:pretty">Программно-аппаратный комплекс полностью готов к срезам знаний, экзаменам и государственной аккредитации благодаря специализированным режимам.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px;color:#1a6f9e">Тестирование на лету</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Интерактивные квизы и мгновенные срезы прямо во время занятия — с автоматическим сохранением результатов.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px;color:#1a6f9e">Экзамен</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Случайная генерация патологий для честной проверки распознавания ритмов.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #b03a2e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px;color:#b03a2e">ОСКЭ · OSCE</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">«Чистый» монитор станции, строгий контроль и отсутствие подсказок — идеальная имитация клинической ситуации.</div>
+    </div>
+  </div>
+  <div style="background:#e9eff7;border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;gap:18px;align-items:flex-start">
+      <div style="width:52px;height:52px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none">
+        <svg width="24" height="28" viewBox="0 0 24 28" fill="none"><path d="M12 1.5 22 5v9.5c0 6-4.2 10.4-10 12.5C6.2 24.9 2 20.5 2 14.5V5l10-3.5Z" stroke="#b03a2e" stroke-width="1.6" fill="none" /><path d="M7.5 13.8 11 17.3l5.8-6.6" stroke="#b03a2e" stroke-width="1.8" fill="none" /></svg>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-family:'PT Serif',serif;font-size:20px;color:#b03a2e">Анти-ИИ обучение и тестирование</div>
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:21px;color:#12293d">Экзамен сдаёт студент, а не нейросеть</div>
+      </div>
+    </div>
+    <div style="font-size:13.5px;line-height:1.6;color:#3d5b74;text-wrap:pretty">В эпоху генеративного ИИ мы переходим к аутентичному оцениванию: фокус смещается с готового ответа на процесс мышления и способность применять знания на практике. Это гарантирует, что результат отражает реальные компетенции специалиста.</div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="font-size:13.5px;font-weight:700;color:#12293d">Система анти-ИИ тестирования включает комплекс мер для объективной оценки:</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Техническая изоляция.</span> Запрет скриншотов и копирования обеспечивает герметичность экзамена.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Хронометрический контроль.</span> Жесткие временные лимиты создают нагрузку, сопоставимую с реальными профессиональными условиями, делая поиск ответов невозможным.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Графо-практические задачи.</span> Задания творческого и моторного характера (нарисуй ЭКГ, интерпретация ЭКГ, схемы), сложные для симуляции алгоритмами.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Алгоритмическая персонализация.</span> Уникальные варианты заданий генерируются автоматически «на лету» для каждого студента, исключая шаблонные решения. Тесты не повторяются.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Поливариантные кейсы.</span> Открытые сценарии без единственно верного ответа требуют самостоятельного анализа и принятия решений в условиях неопределенности.</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>07</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="RU 08 Packages" style="display:flex;flex-direction:column;gap:16px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:44px 58px 28px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">07 · Форм-фактор и комплектации</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:8px">Аппаратные версии и пакеты</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:38px;line-height:1.12;letter-spacing:-0.01em;max-width:520px">ТРИ форм-фактора, три конфигурации</h2>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+    <div style="border:1px solid #dbe4ee;border-radius:6px;overflow:hidden;display:flex;flex-direction:column">
+      <img src="img/torso.png" alt="Полуторс" style="display:block;width:100%;height:130px;object-fit:cover;background:#eaf0f7" />
+      <div style="padding:14px;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:15px;font-weight:700">Полуторс</div>
+        <div style="font-size:12.5px;line-height:1.5;color:#5c7489">Торс-манекен на подставке для установки 10 электродов — компактно, мобильно, идеально для аудитории</div>
+      </div>
+    </div>
+    <div style="border:1px solid #dbe4ee;border-radius:6px;overflow:hidden;display:flex;flex-direction:column">
+      <img src="img/manikin.png" alt="Манекен" style="display:block;width:100%;height:130px;object-fit:cover;background:#eaf0f7" />
+      <div style="padding:14px;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:15px;font-weight:700">Манекен</div>
+        <div style="font-size:12.5px;line-height:1.5;color:#5c7489">Полноростовой манекен для полного погружения в клиническую ситуацию</div>
+      </div>
+    </div>
+    <div style="border:1px solid #dbe4ee;border-radius:6px;overflow:hidden;display:flex;flex-direction:column">
+      <img src="img/vest.png" alt="Жилет" style="display:block;width:100%;height:130px;object-fit:cover;background:#eaf0f7" />
+      <div style="padding:14px;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:15px;font-weight:700">Жилет</div>
+        <div style="font-size:12.5px;line-height:1.5;color:#5c7489">Удобно для работы с любым манекеном или стандартизированным пациентом</div>
+      </div>
+    </div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e;margin-top:4px">Линейка предложений</div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+    <div style="background:#eaf0f7;border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#1a6f9e">Медицинский колледж</div>
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:20px">Базовый</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Полуторс</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">ПО CardioSimulator</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Базовые ритмы и обучение</div></div>
+      </div>
+      <div style="margin-top:auto;padding-top:12px;font-family:'PT Serif',serif;font-weight:700;font-size:27px;color:#1a6f9e">5 000 <span style="font-family:'PT Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489">ЭКГ</span></div>
+    </div>
+    <div style="background:#eaf0f7;border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#1a6f9e">Медицинский университет</div>
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:20px">Расширенный</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Полноростовой манекен</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">ПО CardioSimulator</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Расширенная база и оценка</div></div>
+      </div>
+      <div style="margin-top:auto;padding-top:12px;font-family:'PT Serif',serif;font-weight:700;font-size:27px;color:#1a6f9e">20 000 <span style="font-family:'PT Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489">ЭКГ</span></div>
+    </div>
+    <div style="background:#fff;border:2px solid #1a6f9e;border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#1a6f9e">Полный функционал</div>
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:20px">Максимальный</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Торс + Манекен</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Весь спектр патологий</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Все режимы и конструкторы</div></div>
+      </div>
+      <div style="margin-top:auto;padding-top:12px;font-family:'PT Serif',serif;font-weight:700;font-size:27px;color:#1a6f9e">40 000+ <span style="font-family:'PT Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489">ЭКГ</span></div>
+    </div>
+  </div>
+  <div style="font-size:12px;line-height:1.55;color:#5c7489;max-width:680px">В комплект входят манекен выбранного форм-фактора, планшет с предустановленным CardioSimulator, блок питания и кабели. ЭКГ-электроды и подключаемый клинический кардиограф — опционально.</div>
+  <div style="background:#eaf0f7;border-radius:8px;padding:26px 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.95fr);gap:28px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:26px;line-height:1.2">Готовы вывести обучение на новый уровень?</div>
+      <div style="font-size:13px;line-height:1.55;color:#3d5b74">Покажем комплекс в работе и подберём комплектацию под ваш симуляционный центр или кафедру.</div>
+    </div>
+    <div style="display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px 14px;align-items:baseline">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Почта</div>
+      <div style="font-size:14px;color:#1a6f9e">zakaz@vlnsim.ru</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Телефон</div>
+      <div style="font-size:14px;color:#1a6f9e">+7 987 17-29-113</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Сайт</div>
+      <div style="font-size:14px;color:#1a6f9e">vlnsim.ru</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Контакт</div>
+      <div style="font-size:14px;color:#1a6f9e">Николай Юрьевич</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>© 2026 VLN — Advanced Health Simulations</span><span>08</span>
+  </div>
+</section>
+
+<sc-if value="{{ showEnglish }}" hint-placeholder-val="{{ true }}">
+<section class="page" data-screen-label="EN 01 Cover" style="display:flex;flex-direction:column;gap:26px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:52px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:24px">
+    <img src="img/logo.png" alt="VLN — Advanced Health Simulations" style="height:56px;width:auto" />
+    <div style="text-align:right;font-size:11px;font-weight:700;letter-spacing:0.18em;text-transform:uppercase;color:#8195a7;line-height:1.9">
+      <div>ECG simulation complex</div>
+      <div>Clinical dossier · 2026</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:18px">
+    <h1 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:66px;line-height:1;letter-spacing:-0.015em">ECG <span style="color:#1a6f9e">Master</span> <span style="font-family:'PT Sans',sans-serif;font-weight:400">12k</span></h1>
+    <p style="margin:0;font-size:19px;line-height:1.5;color:#1c3c56;max-width:620px;text-wrap:pretty">A next-generation 12-lead ECG simulator for teaching, simulation and certification in cardiology — with a built-in anti-AI knowledge testing system.</p>
+  </div>
+  <div style="background:#eaf0f7;padding:18px;border-radius:4px">
+    <img src="img/hero.png" alt="ECG Master 12k — torso manikin, tablet and cardiograph" style="display:block;width:100%;height:auto;background:#fff" />
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;border-top:1px solid #d9e2ec;padding-top:18px;margin-top:6px">
+    <div style="padding:0 18px 0 0;display:flex;flex-direction:column;gap:10px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1;color:#1a6f9e">5</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">clinical modes<br />learning · treatment · assessment</div>
+    </div>
+    <div style="padding:0 18px;border-left:1px solid #d9e2ec;display:flex;flex-direction:column;gap:10px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1;color:#1a6f9e">12</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">ECG leads<br />in real time</div>
+    </div>
+    <div style="padding:0 18px;border-left:1px solid #d9e2ec;display:flex;flex-direction:column;gap:10px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1;color:#12293d">40,000</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">ECGs in the library — from normal to the most complex pathologies</div>
+    </div>
+    <div style="padding:0 0 0 18px;border-left:1px solid #d9e2ec;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:34px;line-height:1;color:#1a6f9e">∞</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#5c7489">courses and tests in the built-in builder</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>VLN · Advanced Health Simulations</span><span>Precision · Innovation · Learning</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 02 About" style="display:flex;flex-direction:column;gap:20px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">01 · The complex</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">Two components of ideal training</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.12;letter-spacing:-0.01em;max-width:640px">Hardware and software working as one</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:17px;line-height:1.55;color:#2c4a63;max-width:640px;text-wrap:pretty">ECG Master is more than a manikin. It is an ecosystem that joins realistic electrode-placement practice with the unlimited capability of the CardioSimulator software suite.</p>
+  <div style="display:flex;align-items:center;gap:0;color:#1a6f9e;margin:4px 0 6px">
+    <div style="flex:1;height:1px;background:#bcd3e2"></div>
+    <svg width="34" height="16" viewBox="0 0 34 16" fill="none" style="flex:none"><path d="M0 8h11l3-6 3.5 12L21 8h13" stroke="#1a6f9e" stroke-width="1.4" fill="none" /></svg>
+    <div style="flex:1;height:1px;background:#bcd3e2"></div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,0.92fr) minmax(0,1fr);gap:34px">
+    <div style="background:#eaf0f7;border-left:3px solid #1a6f9e;padding:20px 20px 22px;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">ECG Master torso manikin</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">Realistic anatomy for placing 10 electrodes. Connects to a real clinical cardiograph.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">CardioSimulator software</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">An ECG engine with smooth rendering, a rhythm library, content builders and assessment and treatment modes. Windows · Android · macOS.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">Wi-Fi link</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">Change the pathology on the tablet and it appears on the manikin and on the cardiograph trace within a fraction of a second.</div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:5px">
+        <div style="font-size:14.5px;font-weight:700;color:#12293d">Real electrocardiograph</div>
+        <div style="font-size:14px;line-height:1.5;color:#3d5b74">The torso manikin works with any medical equipment: electrocardiograph, bedside monitor or monitor-defibrillator.</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:15px">
+      <div style="font-size:14.5px;font-weight:700;color:#1a6f9e">Who this product is for</div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">01</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Medical universities and colleges</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">For students at every stage — from ECG basics to complex rhythm disorders.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">02</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Accreditation and simulation centres</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">For running OSCE stations and objective assessment of practical skills.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">03</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Continuing medical education (CME)</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">For practising physicians to drill rhythm recognition.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">04</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Emergency medical services</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">For practising first-response skills in cardiac emergencies to international standards.</div>
+        </div>
+      </div>
+      <div style="display:flex;gap:14px">
+        <div style="font-family:'PT Serif',serif;font-size:17px;font-weight:700;color:#1a6f9e;flex:none;width:24px">05</div>
+        <div style="display:flex;flex-direction:column;gap:4px">
+          <div style="font-size:14.5px;font-weight:700">Curriculum designers and faculty</div>
+          <div style="font-size:13.5px;line-height:1.5;color:#5c7489">Ready-made lecture material, automatic tests and OSCE let you deploy the equipment with no content-development cost and save teaching time. That frees resources for individual work with students instead of routine material preparation.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>02</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 03 Software" style="display:flex;flex-direction:column;gap:18px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">02 · Capabilities</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:10px">One integrated software suite</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.1;letter-spacing:-0.01em;max-width:560px">Everything for a class — in one app</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:16px;line-height:1.5;color:#2c4a63;max-width:660px;text-wrap:pretty">From an interactive lecture and emergency care to an objective exam — every clinical scenario in one app, on a single library of 40,000 ECGs.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:4px">
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/learn.png" alt="Learning mode" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Learning mode</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">A live monitor of the selected pathology, a slide-out rhythm list with search, and interactive lectures that call up an ECG on click.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/compare.png" alt="Comparison and analysis" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Comparison and analysis</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Up to 12 leads of different pathologies side by side on one screen — to spot differences and analyse patterns with the group.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/heart3d.png" alt="3D heart" style="display:block;width:100%;height:150px;object-fit:contain;background:#dee7f2;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">3D heart</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">A volumetric model with infarct zone, coronary perfusion and the spread of the excitation wave — theory made visible.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:20px 18px;display:flex;flex-direction:column;gap:12px">
+      <div style="font-size:24px;font-weight:700;line-height:1.25"><span style="color:#12293d">Builder for</span><br />ECGs,<br />Courses,<br />Tests,<br />Exams,<br />OSCE</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74;margin-top:auto">Build your own lectures and courses, draw ECGs from your own clinical practice, create any test on the rhythm library and standard-compliant OSCE — it is all in your hands.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/treatment.png" alt="Treatment" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Treatment</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Practise the treatment protocol for a range of cardiac conditions — from giving a tablet to fitting a temporary pacemaker — in a safe environment.</div>
+    </div>
+    <div style="background:#e9eff7;border-radius:8px;padding:12px;display:flex;flex-direction:column;gap:10px">
+      <img src="img/osce.png" alt="Test · Exam · OSCE" style="display:block;width:100%;height:150px;object-fit:cover;object-position:top;background:#fff;border-radius:4px" />
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Test · Exam · OSCE</div>
+      <div style="font-size:13px;line-height:1.5;color:#3d5b74">Automatic test generation for every student. Objective skill assessment: random rhythms, hidden labels, OSCE and AI protection. A question bank of 10,000+.</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>03</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 04 Monitor" style="display:flex;flex-direction:column;gap:15px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">03 · Software suite</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">CardioSimulator · Learning mode</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:38px;line-height:1.12;letter-spacing:-0.01em;max-width:560px">A clinical monitor for every class</h2>
+  <div style="background:#eaf0f7;padding:10px;border-radius:6px;display:flex;flex-direction:column;gap:0">
+    <img src="img/monitor.png" alt="12-lead CardioSimulator monitor" style="display:block;width:100%;height:auto;background:#0f1720" />
+    <div style="background:#fff;padding:10px 14px;display:grid;grid-template-columns:minmax(0,0.8fr) minmax(0,1.2fr);gap:20px;align-items:start">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;line-height:1.6;color:#12293d">A live clinical monitor, not a slide</div>
+      <div style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;line-height:1.7;color:#5c7489">12 leads · 25 mm/s · zoom up to 500% · cardiac axis · hints · sound · 10 mm/mV · filters · measurement</div>
+    </div>
+  </div>
+  <div style="display:flex;flex-direction:column">
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Learning</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Interactive lectures</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Study the theory and, with one tap on a link in the text, bring the live ECG of the pathology you need onto the monitor.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Treatment</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Managing acute conditions</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Practise emergency care: terminating acute rhythm disorders and stabilising the patient right on the monitor.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Comparison</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">Normal versus pathology</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Up to 12 leads of different pathologies on one screen — for detailed difference-spotting and pattern analysis.</div>
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px;padding:9px 0;border-top:1px solid #dbe4ee;border-bottom:1px solid #dbe4ee">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Artefacts</div>
+      <div style="display:flex;flex-direction:column;gap:6px">
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px">True-to-life recording</div>
+        <div style="font-size:14px;line-height:1.55;color:#3d5b74">Muscle tremor, baseline drift and electrode artefacts reproduce the conditions of real recording.</div>
+      </div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>04</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 05 3D heart" style="display:flex;flex-direction:column;gap:20px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">04 · 3D heart</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">Electrophysiology you can see</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.12;letter-spacing:-0.01em;max-width:520px">Theory you can see in three dimensions</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:17px;line-height:1.55;color:#2c4a63;max-width:640px;text-wrap:pretty">A volumetric anatomical model of the heart with coronary vessels turns abstract theory into a visible process — in sync with the ECG trace.</p>
+  <div style="background:#eaf0f7;padding:14px;border-radius:6px">
+    <img src="img/app3d.png" alt="3D heart in CardioSimulator" style="display:block;width:100%;height:auto;background:#fff" />
+    <div style="background:#fff;padding:14px 16px;display:flex;justify-content:space-between;gap:20px;align-items:center;margin-top:14px">
+      <div style="font-size:10.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#12293d">3D heart</div>
+      <div style="font-size:10.5px;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489;text-align:right">Conduction system · depolarisation wave · heart rate · ECG lead</div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Excitation wave</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Launch depolarisation across the conduction system and vary its speed and the heart rate.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Myocardial infarction</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Set the infarct zone on the model and match it against the changes on the ECG.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Coronary perfusion</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">See through the layers and follow the blood supply of the myocardium — layer by layer.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-size:15px;font-weight:700;color:#1a6f9e">Section and viewpoint</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Rotate and cut the model, with the lead scheme, to teach from any angle.</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>05</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 06 Builders" style="display:flex;flex-direction:column;gap:12px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">05 · Builders</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:10px">Author content without limits</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:34px;line-height:1.12;letter-spacing:-0.01em;max-width:580px">Create clinical cases and training courses</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:16px;line-height:1.5;color:#2c4a63;max-width:660px;text-wrap:pretty">Faculty are no longer limited to the built-in library. Draw ECGs by hand, digitise real paper traces and assemble whole courses with lectures right inside the app.</p>
+  <div style="display:grid;grid-template-columns:minmax(0,0.95fr) minmax(0,1.05fr);gap:26px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Course builder</div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Block-based lecture editor (Notion-style)</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Text, images, KaTeX formulas and tables</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Built-in interactive links to ECGs</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Export to HTML pages</div></div>
+    </div>
+    <div style="background:#eaf0f7;padding:10px;border-radius:4px">
+      <img src="img/courses.png" alt="Course builder" style="display:block;width:100%;height:auto;background:#fff" />
+      <div style="background:#fff;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;gap:14px">
+        <div style="font-size:9.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#12293d">Course builder</div>
+        <div style="font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489;text-align:right">Lectures · formulas · quizzes</div>
+      </div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,0.95fr);gap:26px;align-items:start">
+    <div style="background:#eaf0f7;padding:10px;border-radius:4px">
+      <img src="img/pathology.png" alt="Pathology builder" style="display:block;width:100%;height:auto;background:#fff" />
+      <div style="background:#fff;padding:10px 12px;margin-top:10px;display:flex;justify-content:space-between;gap:14px">
+        <div style="font-size:9.5px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#12293d">Pathology builder</div>
+        <div style="font-size:9.5px;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489;text-align:right">12 leads · digitising</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e">Pathology builder</div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Upload a photo of a real paper ECG trace</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Auto-digitising or precise manual tracing</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Automatic calculation of derived leads (aVR, aVL, aVF…)</div></div>
+      <div style="display:flex;gap:10px;align-items:flex-start"><div style="width:7px;height:7px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:14px;line-height:1.5;color:#2c4a63">Marking of significant P-QRS-T points and 20 undo levels</div></div>
+    </div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.9fr);gap:26px;align-items:center">
+    <h3 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:25px;line-height:1.2;color:#1a6f9e">And track how well it is learned</h3>
+    <div style="background:#eaf0f7;padding:8px;border-radius:4px"><img src="img/adaptive.png" alt="Adaptive learning plan" style="display:block;width:100%;max-width:235px;margin-left:auto;height:auto;background:#fff" /></div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>06</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 07 Assessment" style="display:flex;flex-direction:column;gap:20px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:46px 58px 30px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">06 · Knowledge assessment</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:12px">Ready for exams and accreditation</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:42px;line-height:1.12;letter-spacing:-0.01em;max-width:600px">Objective control of practical skills</h2>
+  <p style="margin:0;font-family:'PT Serif',serif;font-size:17px;line-height:1.55;color:#2c4a63;max-width:640px;text-wrap:pretty">The hardware-and-software complex is fully ready for knowledge checks, exams and state accreditation thanks to its dedicated modes.</p>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px;color:#1a6f9e">Testing on the fly</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Interactive quizzes and instant knowledge checks during the class — with results saved automatically.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #1a6f9e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px;color:#1a6f9e">Exam</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">Random generation of pathologies for an honest test of rhythm recognition.</div>
+    </div>
+    <div style="background:#e9eff7;border-left:3px solid #b03a2e;padding:18px;display:flex;flex-direction:column;gap:8px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:17px;color:#b03a2e">OSCE</div>
+      <div style="font-size:13.5px;line-height:1.55;color:#3d5b74">A “clean” station monitor, strict control and no hints — a perfect imitation of the clinical situation.</div>
+    </div>
+  </div>
+  <div style="background:#e9eff7;border-radius:8px;padding:24px;display:flex;flex-direction:column;gap:16px">
+    <div style="display:flex;gap:18px;align-items:flex-start">
+      <div style="width:52px;height:52px;background:#fff;border-radius:6px;display:flex;align-items:center;justify-content:center;flex:none">
+        <svg width="24" height="28" viewBox="0 0 24 28" fill="none"><path d="M12 1.5 22 5v9.5c0 6-4.2 10.4-10 12.5C6.2 24.9 2 20.5 2 14.5V5l10-3.5Z" stroke="#b03a2e" stroke-width="1.6" fill="none" /><path d="M7.5 13.8 11 17.3l5.8-6.6" stroke="#b03a2e" stroke-width="1.8" fill="none" /></svg>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:4px">
+        <div style="font-family:'PT Serif',serif;font-size:20px;color:#b03a2e">Anti-AI training and testing</div>
+        <div style="font-family:'PT Serif',serif;font-weight:700;font-size:21px;color:#12293d">The exam is taken by the student, not by a neural network</div>
+      </div>
+    </div>
+    <div style="font-size:13.5px;line-height:1.6;color:#3d5b74;text-wrap:pretty">In the era of generative AI we are moving to authentic assessment: the focus shifts from the finished answer to the process of thinking and the ability to apply knowledge in practice. That guarantees the result reflects the real competence of the specialist.</div>
+    <div style="display:flex;flex-direction:column;gap:9px">
+      <div style="font-size:13.5px;font-weight:700;color:#12293d">The anti-AI testing system combines several measures for objective assessment:</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Technical isolation.</span> Screenshots and copying are blocked, keeping the exam airtight.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Chronometric control.</span> Strict time limits create a load comparable to real professional conditions, making it impossible to look up answers.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Grapho-practical tasks.</span> Creative and motor tasks (draw an ECG, interpret an ECG, diagrams) that algorithms struggle to simulate.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Algorithmic personalisation.</span> Unique task variants are generated automatically on the fly for every student, ruling out template answers. Tests never repeat.</div>
+      <div style="font-size:13.5px;line-height:1.6;color:#3d5b74"><span style="font-weight:700;color:#12293d">Multi-variant cases.</span> Open scenarios with no single correct answer require independent analysis and decisions under uncertainty.</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>ECG Master &amp; CardioSimulator</span><span>07</span>
+  </div>
+</section>
+
+<section class="page" data-screen-label="EN 08 Packages" style="display:flex;flex-direction:column;gap:16px;background:#fbfcfe;color:#12293d;font-family:'PT Sans',sans-serif;padding:44px 58px 28px;box-sizing:border-box">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:24px">
+    <img src="img/logo.png" alt="VLN" style="height:30px;width:auto" />
+    <div style="font-size:10.5px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#8195a7">07 · Form factors and packages</div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#1a6f9e;margin-top:8px">Hardware versions and packages</div>
+  <h2 style="margin:0;font-family:'PT Serif',serif;font-weight:700;font-size:38px;line-height:1.12;letter-spacing:-0.01em;max-width:520px">THREE form factors, three configurations</h2>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+    <div style="border:1px solid #dbe4ee;border-radius:6px;overflow:hidden;display:flex;flex-direction:column">
+      <img src="img/torso.png" alt="Half-torso" style="display:block;width:100%;height:130px;object-fit:cover;background:#eaf0f7" />
+      <div style="padding:14px;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:15px;font-weight:700">Half-torso</div>
+        <div style="font-size:12.5px;line-height:1.5;color:#5c7489">A torso manikin on a stand for placing 10 electrodes — compact, mobile, ideal for the classroom</div>
+      </div>
+    </div>
+    <div style="border:1px solid #dbe4ee;border-radius:6px;overflow:hidden;display:flex;flex-direction:column">
+      <img src="img/manikin.png" alt="Full-body manikin" style="display:block;width:100%;height:130px;object-fit:cover;background:#eaf0f7" />
+      <div style="padding:14px;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:15px;font-weight:700">Manikin</div>
+        <div style="font-size:12.5px;line-height:1.5;color:#5c7489">A full-body manikin for complete immersion in the clinical situation</div>
+      </div>
+    </div>
+    <div style="border:1px solid #dbe4ee;border-radius:6px;overflow:hidden;display:flex;flex-direction:column">
+      <img src="img/vest.png" alt="Vest" style="display:block;width:100%;height:130px;object-fit:cover;background:#eaf0f7" />
+      <div style="padding:14px;display:flex;flex-direction:column;gap:6px">
+        <div style="font-size:15px;font-weight:700">Vest</div>
+        <div style="font-size:12.5px;line-height:1.5;color:#5c7489">Convenient for work with any manikin or with a standardised patient</div>
+      </div>
+    </div>
+  </div>
+  <div style="font-size:11px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#1a6f9e;margin-top:4px">The range of packages</div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+    <div style="background:#eaf0f7;border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#1a6f9e">Medical college</div>
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:20px">Basic</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Half-torso</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">CardioSimulator software</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Basic rhythms and learning</div></div>
+      </div>
+      <div style="margin-top:auto;padding-top:12px;font-family:'PT Serif',serif;font-weight:700;font-size:27px;color:#1a6f9e">5,000 <span style="font-family:'PT Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489">ECGs</span></div>
+    </div>
+    <div style="background:#eaf0f7;border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#1a6f9e">Medical university</div>
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:20px">Extended</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Full-body manikin</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">CardioSimulator software</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Extended library and assessment</div></div>
+      </div>
+      <div style="margin-top:auto;padding-top:12px;font-family:'PT Serif',serif;font-weight:700;font-size:27px;color:#1a6f9e">20,000 <span style="font-family:'PT Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489">ECGs</span></div>
+    </div>
+    <div style="background:#fff;border:2px solid #1a6f9e;border-radius:6px;padding:16px;display:flex;flex-direction:column;gap:10px">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#1a6f9e">Full functionality</div>
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:20px">Maximum</div>
+      <div style="display:flex;flex-direction:column;gap:7px">
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">Torso + manikin</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">The full spectrum of pathologies</div></div>
+        <div style="display:flex;gap:9px;align-items:flex-start"><div style="width:6px;height:6px;background:#1a6f9e;flex:none;margin-top:6px"></div><div style="font-size:12.5px;line-height:1.45;color:#3d5b74">All modes and builders</div></div>
+      </div>
+      <div style="margin-top:auto;padding-top:12px;font-family:'PT Serif',serif;font-weight:700;font-size:27px;color:#1a6f9e">40,000+ <span style="font-family:'PT Sans',sans-serif;font-size:11px;font-weight:700;letter-spacing:0.1em;text-transform:uppercase;color:#5c7489">ECGs</span></div>
+    </div>
+  </div>
+  <div style="font-size:12px;line-height:1.55;color:#5c7489;max-width:680px">Every package includes the manikin of the chosen form factor, a tablet with CardioSimulator pre-installed, a power supply and cables. ECG electrodes and a connected clinical cardiograph are optional.</div>
+  <div style="background:#eaf0f7;border-radius:8px;padding:26px 28px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.95fr);gap:28px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div style="font-family:'PT Serif',serif;font-weight:700;font-size:26px;line-height:1.2">Ready to take your training to the next level?</div>
+      <div style="font-size:13px;line-height:1.55;color:#3d5b74">We will demonstrate the complex in action and put together the configuration that fits your simulation centre or department.</div>
+    </div>
+    <div style="display:grid;grid-template-columns:74px minmax(0,1fr);gap:10px 14px;align-items:baseline">
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Email</div>
+      <div style="font-size:14px;color:#1a6f9e">zakaz@vlnsim.ru</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Phone</div>
+      <div style="font-size:14px;color:#1a6f9e">+7 987 17-29-113</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Website</div>
+      <div style="font-size:14px;color:#1a6f9e">vlnsim.ru</div>
+      <div style="font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#8195a7">Contact</div>
+      <div style="font-size:14px;color:#1a6f9e">Nikolay Yurievich</div>
+    </div>
+  </div>
+  <div style="margin-top:auto;border-top:1px solid #e3eaf2;padding-top:12px;display:flex;justify-content:space-between;font-size:9.5px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#93a6b7">
+    <span>© 2026 VLN — Advanced Health Simulations</span><span>08</span>
+  </div>
+</section>
+</sc-if>
+
+</doc-page>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props="{&quot;showEnglish&quot;:{&quot;editor&quot;:&quot;boolean&quot;,&quot;default&quot;:true,&quot;tsType&quot;:&quot;boolean&quot;,&quot;section&quot;:&quot;Languages&quot;}}">
+class Component extends DCLogic {
+  renderVals() {
+    return { showEnglish: this.props.showEnglish ?? true };
+  }
+}
+</script>
+</body>
+</html>

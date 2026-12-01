@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Раздел 3. Нарушения ритма сердца</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #b03a2e;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #fadbd8;
+            color: #b03a2e;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .section-title .badge-green {
+            background: #c8e6e0;
+            color: #0f6b5c;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .classification-box {
+            background: #f8fafc;
+            border: 2px solid #b03a2e;
+            border-radius: 12px;
+            padding: 1.2rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 2;
+        }
+
+        .classification-box strong {
+            color: #0b2b4a;
+        }
+
+        .classification-box .cat {
+            display: inline-block;
+            background: #b03a2e;
+            color: white;
+            padding: 0.05rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            margin-right: 0.3rem;
+        }
+
+        .classification-box .cat-blue {
+            background: #1a5276;
+        }
+
+        .classification-box .cat-gold {
+            background: #f39c12;
+        }
+
+        .classification-box .cat-green {
+            background: #27ae60;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 3 → <span>Нарушения ритма сердца</span></div>
+            <h1>📖 Раздел 3. Нарушения ритма сердца</h1>
+            <div class="subtitle">Аритмология — полный обзор нарушений автоматизма и проводимости</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Нарушения ритма сердца (аритмии)</strong> — это любые изменения нормальной последовательности и частоты сердечных сокращений, обусловленные нарушением функций автоматизма, проводимости или возбудимости миокарда.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>Раздел включает следующие темы:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>3.1</strong> Нарушения автоматизма СА-узла (номотопные аритмии)</li>
+            <li><strong>3.2</strong> Эктопические (гетеротопные) ритмы</li>
+            <li><strong>3.3</strong> Эктопические ритмы, обусловленные патологическим автоматизмом, триггерной активностью и re-entry</li>
+            <li><strong>3.4</strong> Выявление аритмий с помощью Холтеровского мониторирования</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Аритмология — один из наиболее сложных разделов электрокардиографии, требующий системного подхода и понимания электрофизиологических механизмов.
+        </div>
+    </div>
+
+    <!-- ====== 2. КЛАССИФИКАЦИЯ АРИТМИЙ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Классификация аритмий сердца</span>
+            <span class="badge">Систематизация</span>
+        </div>
+
+        <div class="classification-box">
+            <strong>📌 Классификация нарушений ритма сердца:</strong>
+            <br><br>
+            <span class="cat cat-blue">I</span> <strong>Нарушения автоматизма</strong>
+            <br>• <strong>Номотопные</strong> (СА-узел): синусовая тахикардия, синусовая брадикардия, синусовая аритмия
+            <br>• <strong>Гетеротопные</strong> (эктопические): предсердные, АВ-узловые, желудочковые ритмы
+            <br><br>
+            <span class="cat cat-gold">II</span> <strong>Нарушения проводимости (блокады)</strong>
+            <br>• <strong>Синоатриальные</strong> (СА-блокады)
+            <br>• <strong>Атриовентрикулярные</strong> (АВ-блокады I, II, III степени)
+            <br>• <strong>Внутрижелудочковые</strong> (блокады ножек и ветвей пучка Гиса)
+            <br><br>
+            <span class="cat cat-green">III</span> <strong>Сочетанные нарушения</strong>
+            <br>• Синдром слабости синусового узла (СССУ)
+            <br>• Синдром «брадикардии-тахикардии»
+            <br>• Синдромы преждевременного возбуждения (WPW, LGL)
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Основные механизмы аритмий</text>
+
+                <!-- Механизм 1 -->
+                <rect x="30" y="40" width="190" height="140" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="125" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Нарушение</text>
+                <text x="125" y="82" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">автоматизма</text>
+                <text x="125" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">• Изменение ЧСС</text>
+                <text x="125" y="128" text-anchor="middle" font-size="9" fill="#2c3e50">• Миграция водителя</text>
+                <text x="125" y="148" text-anchor="middle" font-size="9" fill="#2c3e50">• Эктопические ритмы</text>
+                <text x="125" y="168" text-anchor="middle" font-size="8" fill="#27ae60">СА-узел, эктопия</text>
+
+                <!-- Механизм 2 -->
+                <rect x="245" y="40" width="190" height="140" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="340" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Триггерная</text>
+                <text x="340" y="82" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">активность</text>
+                <text x="340" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">• Ранние деполяризации</text>
+                <text x="340" y="128" text-anchor="middle" font-size="9" fill="#2c3e50">• Запоздалые</text>
+                <text x="340" y="148" text-anchor="middle" font-size="9" fill="#2c3e50">• деполяризации</text>
+                <text x="340" y="168" text-anchor="middle" font-size="8" fill="#f39c12">Torsades, экстрасистолы</text>
+
+                <!-- Механизм 3 -->
+                <rect x="460" y="40" width="210" height="140" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="565" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Re-entry</text>
+                <text x="565" y="82" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">(повторный вход)</text>
+                <text x="565" y="108" text-anchor="middle" font-size="9" fill="#2c3e50">• Пароксизмальные</text>
+                <text x="565" y="128" text-anchor="middle" font-size="9" fill="#2c3e50">• тахикардии</text>
+                <text x="565" y="148" text-anchor="middle" font-size="9" fill="#2c3e50">• Трепетание, мерцание</text>
+                <text x="565" y="168" text-anchor="middle" font-size="8" fill="#e74c3c">WPW, ФП, ТП</text>
+            </svg>
+            <div class="caption">📌 Три основных электрофизиологических механизма аритмий</div>
+        </div>
+    </div>
+
+    <!-- ====== 3. ПОДРОБНАЯ СТРУКТУРА РАЗДЕЛА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Структура раздела 3</span>
+            <span class="badge">Подразделы</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">3.1. СА-узел</text>
+                    <path d="M50,80 L60,60 L70,40 L80,40 L90,60 L100,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <path d="M100,80 L110,60 L120,40 L130,40 L140,60 L150,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">Тахи-бради-аритмия</text>
+                </svg>
+                <div class="caption">3.1 Нарушения автоматизма СА-узла</div>
+                <div class="sub-caption">Тахикардия, брадикардия, аритмия, СССУ</div>
+                <span class="norm-mark">Номотопные</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">3.2. Эктопия</text>
+                    <path d="M50,80 L60,65 L70,50 L80,50 L90,65 L100,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <path d="M110,80 L120,90 L130,100 L140,90 L150,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">Медленные/ускоренные</text>
+                </svg>
+                <div class="caption">3.2 Эктопические (гетеротопные) ритмы</div>
+                <div class="sub-caption">Замещающие, ускоренные, миграция</div>
+                <span class="path-mark">Эктопия</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="30" y1="80" x2="150" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">3.3. Re-entry</text>
+                    <path d="M40,80 L50,60 L60,40 L70,40 L80,60 L90,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                    <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">Экстрасистолы, ЖТ, ФП</text>
+                </svg>
+                <div class="caption">3.3 Патологический автоматизм, триггерная активность, re-entry</div>
+                <div class="sub-caption">Экстрасистолы, пароксизмальные тахикардии, трепетание, мерцание</div>
+                <span class="path-mark">Аритмии</span>
+            </div>
+        </div>
+
+        <div class="desc-text" style="text-align:center;margin-top:0.5rem;">
+            <strong>3.4</strong> Выявление аритмий с помощью Холтеровского мониторирования
+        </div>
+    </div>
+
+    <!-- ====== 4. ОСНОВНЫЕ ПОНЯТИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Основные понятия аритмологии</span>
+            <span class="badge">Терминология</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">Номотопные</text>
+                        <path d="M50,80 L60,60 L70,40 L80,40 L90,60 L100,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <text x="75" y="35" text-anchor="middle" font-size="8" fill="#27ae60">P</text>
+                        <text x="100" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">Источник — СА-узел</text>
+                    </svg>
+                    <div class="caption">Номотопные аритмии</div>
+                    <div class="sub-caption">СА-узел — водитель ритма</div>
+                    <span class="norm-mark">Нормальный источник</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">Гетеротопные</text>
+                        <path d="M50,80 L60,65 L70,50 L80,50 L90,65 L100,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <path d="M100,80 L110,90 L120,100 L130,90 L140,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="100" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">Источник — эктопия</text>
+                    </svg>
+                    <div class="caption">Гетеротопные аритмии</div>
+                    <div class="sub-caption">Эктопический источник</div>
+                    <span class="path-mark">Патологический источник</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Ключевые термины:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Основные определения:</strong>
+            <br>• <strong>Автоматизм</strong> — способность клеток генерировать электрические импульсы
+            <br>• <strong>Эктопический центр</strong> — источник импульсов вне СА-узла
+            <br>• <strong>Re-entry</strong> — механизм повторного входа возбуждения
+            <br>• <strong>Триггерная активность</strong> — возникновение импульса после предшествующей деполяризации
+            <br>• <strong>Экстрасистола</strong> — преждевременное внеочередное сокращение сердца
+            <br>• <strong>Пароксизмальная тахикардия</strong> — внезапно возникающий приступ учащённого сердцебиения
+            <br>• <strong>Фибрилляция/трепетание</strong> — хаотичное или регулярное возбуждение предсердий/желудочков
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• Аритмии — одна из основных причин внезапной сердечной смерти
+            <br>• Требуют своевременной диагностики и правильной тактики лечения
+            <br>• Холтеровское мониторирование — золотой стандарт выявления транзиторных аритмий
+        </div>
+    </div>
+
+    <!-- ====== 5. СХЕМА ДИАГНОСТИКИ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Алгоритм диагностики аритмий</span>
+            <span class="badge">Подход</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="220" viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="20" text-anchor="middle" font-size="12" fill="#1a5276" font-weight="600">Алгоритм диагностики нарушений ритма сердца</text>
+
+                <!-- Шаг 1 -->
+                <rect x="30" y="40" width="150" height="80" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="105" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">ЭКГ в покое</text>
+                <text x="105" y="85" text-anchor="middle" font-size="8" fill="#2c3e50">12 отведений</text>
+                <text x="105" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">базовая оценка</text>
+
+                <!-- Стрелка -->
+                <line x1="180" y1="80" x2="220" y2="80" stroke="#2c3e50" stroke-width="2"/>
+                <text x="200" y="75" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Шаг 2 -->
+                <rect x="220" y="40" width="150" height="80" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="295" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Холтер-ЭКГ</text>
+                <text x="295" y="85" text-anchor="middle" font-size="8" fill="#2c3e50">24–48 часов</text>
+                <text x="295" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">транзиторные аритмии</text>
+
+                <!-- Стрелка -->
+                <line x1="370" y1="80" x2="410" y2="80" stroke="#2c3e50" stroke-width="2"/>
+                <text x="390" y="75" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Шаг 3 -->
+                <rect x="410" y="40" width="150" height="80" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="485" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">ЭхоКГ</text>
+                <text x="485" y="85" text-anchor="middle" font-size="8" fill="#2c3e50">оценка структур</text>
+                <text x="485" y="100" text-anchor="middle" font-size="8" fill="#2c3e50">пороки, гипертрофия</text>
+
+                <!-- Стрелка -->
+                <line x1="560" y1="80" x2="600" y2="80" stroke="#2c3e50" stroke-width="2"/>
+                <text x="580" y="75" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Шаг 4 -->
+                <rect x="600" y="40" width="80" height="80" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="640" y="65" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">ЭФИ</text>
+                <text x="640" y="85" text-anchor="middle" font-size="7" fill="#2c3e50">инвазивное</text>
+                <text x="640" y="100" text-anchor="middle" font-size="7" fill="#2c3e50">исследование</text>
+
+                <!-- Результаты -->
+                <text x="350" y="155" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Тактика лечения</text>
+
+                <rect x="80" y="170" width="160" height="35" rx="6" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="160" y="192" text-anchor="middle" font-size="9" fill="#1a5276">Медикаментозная терапия</text>
+
+                <rect x="270" y="170" width="160" height="35" rx="6" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="350" y="192" text-anchor="middle" font-size="9" fill="#1a5276">РЧА/кардиоверсия</text>
+
+                <rect x="460" y="170" width="160" height="35" rx="6" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="540" y="192" text-anchor="middle" font-size="9" fill="#1a5276">Кардиостимуляция</text>
+            </svg>
+            <div class="caption">📌 Алгоритм диагностики нарушений ритма сердца: от ЭКГ к лечению</div>
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

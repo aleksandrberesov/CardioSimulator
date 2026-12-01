@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.5. Определение поворотов сердца вокруг осей</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.5. Определение поворотов сердца вокруг осей</span></div>
+            <h1>📖 2.5. Определение поворотов сердца вокруг осей</h1>
+            <div class="subtitle">Электрическая ось сердца (ЭОС) и топографические повороты</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Определение поворотов сердца вокруг осей</strong> — это важный этап анализа ЭКГ, позволяющий оценить пространственное положение сердца в грудной клетке и выявить признаки гипертрофии, блокад и других патологических состояний.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>Три основные оси, вокруг которых оцениваются повороты сердца:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>Переднезадняя ось</strong> (фронтальная плоскость) — определяет <strong>электрическую ось сердца (ЭОС)</strong> и её отклонения</li>
+            <li><strong>Продольная ось</strong> (горизонтальная плоскость) — повороты по часовой или против часовой стрелки</li>
+            <li><strong>Поперечная ось</strong> (сагиттальная плоскость) — повороты верхушкой вперёд или назад</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Оценка поворотов сердца имеет диагностическое значение при гипертрофии миокарда, блокадах ножек пучка Гиса, инфаркте миокарда и других состояниях.
+        </div>
+    </div>
+
+    <!-- ====== 2. ЭЛЕКТРИЧЕСКАЯ ОСЬ СЕРДЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.5.1 Электрическая ось сердца (ЭОС). Повороты вокруг переднезадней оси</span>
+            <span class="badge">Фронтальная плоскость</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="280" viewBox="0 0 700 280" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Шестиосевая система координат (по Бейли) — определение ЭОС</text>
+
+                <!-- Шестиосевая система -->
+                <circle cx="350" cy="140" r="100" fill="none" stroke="#b0c4de" stroke-width="1"/>
+
+                <!-- Оси отведений -->
+                <!-- I (0°) -->
+                <line x1="350" y1="140" x2="480" y2="140" stroke="#2980b9" stroke-width="2"/>
+                <text x="490" y="145" font-size="11" fill="#2980b9" font-weight="600">I</text>
+                <line x1="350" y1="140" x2="220" y2="140" stroke="#2980b9" stroke-width="1" stroke-dasharray="4,3"/>
+
+                <!-- II (60°) -->
+                <line x1="350" y1="140" x2="480" y2="55" stroke="#2980b9" stroke-width="2"/>
+                <text x="490" y="50" font-size="11" fill="#2980b9" font-weight="600">II</text>
+                <line x1="350" y1="140" x2="220" y2="225" stroke="#2980b9" stroke-width="1" stroke-dasharray="4,3"/>
+
+                <!-- III (120°) -->
+                <line x1="350" y1="140" x2="350" y2="10" stroke="#2980b9" stroke-width="2"/>
+                <text x="355" y="5" font-size="11" fill="#2980b9" font-weight="600">III</text>
+                <line x1="350" y1="140" x2="350" y2="270" stroke="#2980b9" stroke-width="1" stroke-dasharray="4,3"/>
+
+                <!-- aVR (-150°) -->
+                <line x1="350" y1="140" x2="220" y2="225" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="200" y="240" font-size="9" fill="#e74c3c">aVR</text>
+                <line x1="350" y1="140" x2="480" y2="55" stroke="#e74c3c" stroke-width="1" stroke-dasharray="4,3"/>
+
+                <!-- aVL (-30°) -->
+                <line x1="350" y1="140" x2="480" y2="225" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="490" y="240" font-size="9" fill="#e74c3c">aVL</text>
+                <line x1="350" y1="140" x2="220" y2="55" stroke="#e74c3c" stroke-width="1" stroke-dasharray="4,3"/>
+
+                <!-- aVF (90°) -->
+                <line x1="350" y1="140" x2="350" y2="270" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="355" y="285" font-size="9" fill="#e74c3c">aVF</text>
+                <line x1="350" y1="140" x2="350" y2="10" stroke="#e74c3c" stroke-width="1" stroke-dasharray="4,3"/>
+
+                <!-- Центр -->
+                <circle cx="350" cy="140" r="4" fill="#1a5276"/>
+
+                <!-- Градусы -->
+                <text x="480" y="135" font-size="8" fill="#7f8c8d">0°</text>
+                <text x="490" y="58" font-size="8" fill="#7f8c8d">+60°</text>
+                <text x="360" y="18" font-size="8" fill="#7f8c8d">+120°</text>
+                <text x="360" y="280" font-size="8" fill="#7f8c8d">+90°</text>
+                <text x="490" y="230" font-size="8" fill="#7f8c8d">−30°</text>
+                <text x="200" y="230" font-size="8" fill="#7f8c8d">−150°</text>
+
+                <!-- Зоны отклонения -->
+                <path d="M350,140 L480,140 A100,100 0 0,1 480,55 Z" fill="#d5f5e3" opacity="0.3"/>
+                <text x="430" y="100" font-size="8" fill="#27ae60">норма</text>
+                <path d="M350,140 L480,55 A100,100 0 0,1 350,10 Z" fill="#f5d0d0" opacity="0.3"/>
+                <text x="430" y="40" font-size="8" fill="#e74c3c">влево</text>
+                <path d="M350,140 L350,10 A100,100 0 0,1 220,55 Z" fill="#f5d0d0" opacity="0.3"/>
+                <text x="280" y="50" font-size="8" fill="#e74c3c">вправо</text>
+            </svg>
+            <div class="caption">📌 Шестиосевая система координат (по Бейли): нормальная ось и зоны отклонения</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Электрическая ось сердца (ЭОС)</strong> — это среднее направление результирующего вектора деполяризации желудочков во фронтальной плоскости. Она определяется по соотношению амплитуд зубцов R и S в стандартных и усиленных отведениях.
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Нормальное положение ЭОС:</strong>
+            <br>• <strong>Угол α:</strong> от <span class="highlight">−30° до +90°</span>
+            <br>• <strong>Наиболее часто:</strong> от 0° до +60° (нормограмма)
+            <br>• <strong>Варианты нормы:</strong>
+            <br>&nbsp;&nbsp;— <strong>Горизонтальное положение:</strong> от 0° до −30°
+            <br>&nbsp;&nbsp;— <strong>Вертикальное положение:</strong> от +60° до +90°
+            <br>• <strong>У детей и астеников</strong> чаще вертикальное положение
+            <br>• <strong>У гиперстеников и пожилых</strong> чаще горизонтальное
+        </div>
+
+        <!-- ====== МЕТОДЫ ОПРЕДЕЛЕНИЯ ЭОС ====== -->
+        <div class="section-title" style="margin-top:1.5rem;font-size:1rem;">
+            <span>Методы определения ЭОС</span>
+            <span class="badge">Визуальный · Графический · Табличный</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="200" height="140" viewBox="0 0 200 140">
+                    <text x="100" y="20" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Визуальный метод</text>
+                    <line x1="40" y1="120" x2="160" y2="120" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="100" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">изолиния</text>
+
+                    <!-- I отведение -->
+                    <path d="M60,120 L70,100 L80,80 L90,80 L100,100 L110,120" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <text x="85" y="70" text-anchor="middle" font-size="8" fill="#27ae60">I</text>
+                    <text x="85" y="155" text-anchor="middle" font-size="7" fill="#7f8c8d">R > S</text>
+
+                    <!-- aVF отведение -->
+                    <path d="M110,120 L120,100 L130,80 L140,80 L150,100 L160,120" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <text x="135" y="70" text-anchor="middle" font-size="8" fill="#27ae60">aVF</text>
+                    <text x="135" y="155" text-anchor="middle" font-size="7" fill="#7f8c8d">R > S</text>
+
+                    <text x="100" y="105" text-anchor="middle" font-size="9" fill="#1a5276">R в I и aVF</text>
+                    <text x="100" y="118" text-anchor="middle" font-size="8" fill="#27ae60">→ нормальная ось</text>
+                </svg>
+                <div class="caption">Визуальный метод</div>
+                <div class="sub-caption">По соотношению R и S в I и aVF</div>
+                <span class="norm-mark">Простой</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="200" height="140" viewBox="0 0 200 140">
+                    <text x="100" y="20" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Графический метод</text>
+                    <circle cx="100" cy="75" r="40" fill="none" stroke="#b0c4de" stroke-width="1"/>
+                    <line x1="100" y1="75" x2="140" y2="75" stroke="#2980b9" stroke-width="1.5"/>
+                    <line x1="100" y1="75" x2="100" y2="35" stroke="#2980b9" stroke-width="1.5"/>
+                    <line x1="100" y1="75" x2="100" y2="115" stroke="#e74c3c" stroke-width="1.5"/>
+                    <text x="150" y="78" font-size="8" fill="#2980b9">I</text>
+                    <text x="105" y="30" font-size="8" fill="#2980b9">II</text>
+                    <text x="105" y="125" font-size="8" fill="#e74c3c">aVF</text>
+                    <text x="100" y="60" font-size="8" fill="#2c3e50">вектор</text>
+                    <text x="100" y="140" text-anchor="middle" font-size="8" fill="#7f8c8d">построение по амплитудам</text>
+                </svg>
+                <div class="caption">Графический метод</div>
+                <div class="sub-caption">Построение вектора по амплитудам QRS</div>
+                <span class="norm-mark">Точный</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="200" height="140" viewBox="0 0 200 140">
+                    <text x="100" y="20" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Табличный метод</text>
+                    <rect x="40" y="40" width="120" height="70" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="100" y="60" text-anchor="middle" font-size="8" fill="#2c3e50">I: R > S → +</text>
+                    <text x="100" y="78" text-anchor="middle" font-size="8" fill="#2c3e50">II: R > S → +</text>
+                    <text x="100" y="96" text-anchor="middle" font-size="8" fill="#2c3e50">aVF: R > S → +</text>
+                    <text x="100" y="130" text-anchor="middle" font-size="8" fill="#27ae60">→ нормальная ось</text>
+                </svg>
+                <div class="caption">Табличный метод</div>
+                <div class="sub-caption">По таблицам соответствия</div>
+                <span class="norm-mark">Быстрый</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Визуальный метод определения ЭОС (наиболее быстрый):</strong>
+            <br>• <strong>Нормальная ось:</strong> R > S в I и aVF (или R ≥ S в I и aVF)
+            <br>• <strong>Отклонение влево:</strong> R > S в I, но S > R в aVF (угол < −30°)
+            <br>• <strong>Отклонение вправо:</strong> S > R в I, но R > S в aVF (угол > +90°)
+            <br>• <strong>Критерии уточнения:</strong> анализ отведений II, III, aVL
+        </div>
+
+        <!-- ====== ОТКЛОНЕНИЕ ВЛЕВО ====== -->
+        <div class="section-title" style="margin-top:1.5rem;font-size:1rem;">
+            <span>Отклонение ЭОС влево</span>
+            <span class="badge-red">Угол α < −30°</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- I отведение -->
+                        <text x="70" y="25" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">I</text>
+                        <path d="M40,100 L50,80 L60,60 L70,60 L80,80 L90,100" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                        <text x="65" y="50" text-anchor="middle" font-size="8" fill="#27ae60">R > S</text>
+
+                        <!-- aVF отведение -->
+                        <text x="150" y="25" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">aVF</text>
+                        <path d="M120,100 L130,110 L140,120 L150,120 L160,110 L170,100" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="145" y="128" text-anchor="middle" font-size="8" fill="#e74c3c">S > R</text>
+                    </svg>
+                    <div class="caption">Отклонение влево</div>
+                    <div class="sub-caption">I: R > S · aVF: S > R</div>
+                    <span class="path-mark">Угол < −30°</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Причины отклонения влево:</strong>
+                    <br>• <strong>Гипертрофия левого желудочка</strong> (наиболее частая причина)
+                    <br>• <strong>Блокада передней ветви левой ножки пучка Гиса</strong>
+                    <br>• <strong>Артериальная гипертензия</strong>
+                    <br>• <strong>Стеноз аортального клапана</strong>
+                    <br>• <strong>Пороки сердца</strong> (коарктация аорты)
+                    <br>• <strong>ИБС</strong> (постинфарктный кардиосклероз)
+                    <br>• <strong>Горизонтальное положение сердца</strong> (у гиперстеников)
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== ОТКЛОНЕНИЕ ВПРАВО ====== -->
+        <div class="section-title" style="margin-top:1.5rem;font-size:1rem;">
+            <span>Отклонение ЭОС вправо</span>
+            <span class="badge-red">Угол α > +90°</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- I отведение -->
+                        <text x="70" y="25" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">I</text>
+                        <path d="M40,100 L50,110 L60,120 L70,120 L80,110 L90,100" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="65" y="128" text-anchor="middle" font-size="8" fill="#e74c3c">S > R</text>
+
+                        <!-- aVF отведение -->
+                        <text x="150" y="25" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">aVF</text>
+                        <path d="M120,100 L130,80 L140,60 L150,60 L160,80 L170,100" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                        <text x="145" y="50" text-anchor="middle" font-size="8" fill="#27ae60">R > S</text>
+                    </svg>
+                    <div class="caption">Отклонение вправо</div>
+                    <div class="sub-caption">I: S > R · aVF: R > S</div>
+                    <span class="path-mark">Угол > +90°</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Причины отклонения вправо:</strong>
+                    <br>• <strong>Гипертрофия правого желудочка</strong>
+                    <br>• <strong>ТЭЛА</strong> (острая перегрузка правых отделов)
+                    <br>• <strong>Хронические заболевания лёгких</strong> (ХОБЛ, эмфизема)
+                    <br>• <strong>Врождённые пороки сердца</strong> (стеноз лёгочной артерии)
+                    <br>• <strong>Блокада задней ветви левой ножки пучка Гиса</strong>
+                    <br>• <strong>Вертикальное положение сердца</strong> (у астеников)
+                    <br>• <strong>Митральный стеноз</strong>
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• <strong>Отклонение ЭОС влево</strong> — важный критерий гипертрофии левого желудочка (ГЛЖ)
+            <br>• <strong>Отклонение ЭОС вправо</strong> — важный критерий гипертрофии правого желудочка (ГПЖ)
+            <br>• Всегда сопоставляйте с клиническими данными и другими ЭКГ-признаками
+        </div>
+    </div>
+
+    <!-- ====== 3. ПОВОРОТЫ ВОКРУГ ПРОДОЛЬНОЙ ОСИ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.5.2 Повороты сердца вокруг продольной оси</span>
+            <span class="badge">Горизонтальная плоскость</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="220" viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Повороты сердца вокруг продольной оси</text>
+
+                <!-- Норма -->
+                <rect x="30" y="40" width="190" height="160" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="125" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Норма</text>
+                <text x="125" y="85" text-anchor="middle" font-size="8" fill="#2c3e50">Переходная зона в V3–V4</text>
+                <text x="125" y="105" text-anchor="middle" font-size="8" fill="#2c3e50">R и S равны</text>
+                <text x="125" y="125" text-anchor="middle" font-size="8" fill="#2c3e50">V1: rS или RS</text>
+                <text x="125" y="145" text-anchor="middle" font-size="8" fill="#2c3e50">V5–V6: Rs или R</text>
+                <text x="125" y="165" text-anchor="middle" font-size="8" fill="#27ae60">✓ нормальная ротация</text>
+                <line x1="125" y1="175" x2="125" y2="190" stroke="#b0c4de" stroke-width="1"/>
+                <text x="125" y="195" text-anchor="middle" font-size="7" fill="#7f8c8d">переход V3–V4</text>
+
+                <!-- По часовой стрелке -->
+                <rect x="245" y="40" width="190" height="160" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="340" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">По часовой стрелке</text>
+                <text x="340" y="85" text-anchor="middle" font-size="8" fill="#2c3e50">Переходная зона смещена влево</text>
+                <text x="340" y="105" text-anchor="middle" font-size="8" fill="#2c3e50">V5–V6: RS (S > R)</text>
+                <text x="340" y="125" text-anchor="middle" font-size="8" fill="#2c3e50">V1–V3: rS</text>
+                <text x="340" y="145" text-anchor="middle" font-size="8" fill="#f39c12">S в левых отведениях</text>
+                <text x="340" y="165" text-anchor="middle" font-size="8" fill="#f39c12">Причины: ГПЖ, ТЭЛА</text>
+                <line x1="340" y1="175" x2="340" y2="190" stroke="#b0c4de" stroke-width="1"/>
+                <text x="340" y="195" text-anchor="middle" font-size="7" fill="#7f8c8d">переход V5–V6</text>
+
+                <!-- Против часовой стрелки -->
+                <rect x="460" y="40" width="210" height="160" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="565" y="65" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Против часовой стрелки</text>
+                <text x="565" y="85" text-anchor="middle" font-size="8" fill="#2c3e50">Переходная зона смещена вправо</text>
+                <text x="565" y="105" text-anchor="middle" font-size="8" fill="#2c3e50">V1–V2: Rs или R</text>
+                <text x="565" y="125" text-anchor="middle" font-size="8" fill="#2c3e50">V5–V6: Rs (R > S)</text>
+                <text x="565" y="145" text-anchor="middle" font-size="8" fill="#f39c12">R в правых отведениях</text>
+                <text x="565" y="165" text-anchor="middle" font-size="8" fill="#f39c12">Причины: ГЛЖ, блокада</text>
+                <line x1="565" y1="175" x2="565" y2="190" stroke="#b0c4de" stroke-width="1"/>
+                <text x="565" y="195" text-anchor="middle" font-size="7" fill="#7f8c8d">переход V1–V2</text>
+            </svg>
+            <div class="caption">📌 Повороты сердца вокруг продольной оси: норма, по часовой и против часовой стрелки</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Повороты вокруг продольной оси</strong> оцениваются по <strong>переходной зоне</strong> (место, где R = S) в грудных отведениях и по соотношению зубцов R и S.
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Нормальная ротация:</strong>
+            <br>• <strong>Переходная зона</strong> в <span class="highlight">V3–V4</span> (между V3 и V4)
+            <br>• <strong>В V1–V2:</strong> S > R (rS или RS)
+            <br>• <strong>В V5–V6:</strong> R > S (Rs или R)
+            <br>• <strong>Соотношение</strong> зубцов постепенно меняется от V1 к V6
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Поворот по часовой стрелке (правожелудочковый тип):</strong>
+            <br>• <strong>Переходная зона</strong> смещена <span class="path">влево</span> (в V5–V6 или отсутствует)
+            <br>• <strong>В V1–V4:</strong> глубокий S (rS)
+            <br>• <strong>В V5–V6:</strong> RS-тип (S ≥ R)
+            <br>• <strong>Причины:</strong> гипертрофия правого желудочка, ТЭЛА, блокада ПНПГ
+            <br>• <strong>ЭКГ-признаки:</strong> S в V5–V6 > R в V5–V6
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Поворот против часовой стрелки (левожелудочковый тип):</strong>
+            <br>• <strong>Переходная зона</strong> смещена <span class="path">вправо</span> (в V1–V2 или V2–V3)
+            <br>• <strong>В V1–V2:</strong> R > S (Rs или R)
+            <br>• <strong>В V5–V6:</strong> Rs (R значительно > S)
+            <br>• <strong>Причины:</strong> гипертрофия левого желудочка, блокада ЛНПГ
+            <br>• <strong>ЭКГ-признаки:</strong> высокий R в V1–V2, глубокий Q в V5–V6
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Повороты вокруг продольной оси легко оценить по <strong>переходной зоне</strong>. Если она смещена влево (V5–V6) — это признак гипертрофии правого желудочка. Если смещена вправо (V1–V2) — гипертрофии левого желудочка.
+        </div>
+    </div>
+
+    <!-- ====== 4. ПОВОРОТЫ ВОКРУГ ПОПЕРЕЧНОЙ ОСИ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.5.3 Повороты сердца вокруг поперечной оси</span>
+            <span class="badge">Сагиттальная плоскость</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="160" viewBox="0 0 240 160">
+                        <text x="120" y="20" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Верхушкой вперёд</text>
+                        <line x1="30" y1="120" x2="210" y2="120" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="155" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- QRS -->
+                        <path d="M50,120 L60,100 L70,80 L80,80 L90,100 L100,120" fill="none" stroke="#e67e22" stroke-width="2.5"/>
+                        <text x="75" y="70" text-anchor="middle" font-size="8" fill="#e67e22">S глубокий</text>
+
+                        <!-- T -->
+                        <path d="M140,120 L160,90 L180,70 L200,90 L210,120" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+                        <text x="175" y="60" text-anchor="middle" font-size="8" fill="#f39c12">T высокий</text>
+
+                        <text x="120" y="140" text-anchor="middle" font-size="8" fill="#2c3e50">глубокий S в V5–V6</text>
+                    </svg>
+                    <div class="caption">Верхушкой вперёд</div>
+                    <div class="sub-caption">Глубокий S в V5–V6, высокий T</div>
+                    <span class="path-mark">Поворот</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="160" viewBox="0 0 240 160">
+                        <text x="120" y="20" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Верхушкой назад</text>
+                        <line x1="30" y1="120" x2="210" y2="120" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="155" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- QRS -->
+                        <path d="M50,120 L60,100 L70,80 L80,80 L90,100 L100,120" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                        <text x="75" y="70" text-anchor="middle" font-size="8" fill="#2980b9">R высокий</text>
+
+                        <!-- T -->
+                        <path d="M140,120 L160,90 L180,70 L200,90 L210,120" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+                        <text x="175" y="60" text-anchor="middle" font-size="8" fill="#f39c12">T отрицательный</text>
+
+                        <text x="120" y="140" text-anchor="middle" font-size="8" fill="#2c3e50">высокий R в V5–V6</text>
+                    </svg>
+                    <div class="caption">Верхушкой назад</div>
+                    <div class="sub-caption">Высокий R в V5–V6, отрицательный T</div>
+                    <span class="path-mark">Поворот</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Повороты вокруг поперечной оси</strong> оцениваются по <strong>соотношению зубцов R и S</strong>, а также по <strong>полярности зубца T</strong> в левых грудных отведениях (V5–V6).
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Поворот верхушкой вперёд:</strong>
+            <br>• <strong>Характеристика:</strong> верхушка сердца повёрнута к передней грудной стенке
+            <br>• <strong>ЭКГ-признаки:</strong>
+            <br>&nbsp;&nbsp;— <span class="path">Глубокий S</span> в V5–V6 (преобладание S над R)
+            <br>&nbsp;&nbsp;— <span class="path">Высокий T</span> в V5–V6
+            <br>• <strong>Причины:</strong> гипертрофия правого желудочка, хронические заболевания лёгких
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Поворот верхушкой назад:</strong>
+            <br>• <strong>Характеристика:</strong> верхушка сердца повёрнута кзади
+            <br>• <strong>ЭКГ-признаки:</strong>
+            <br>&nbsp;&nbsp;— <span class="path">Высокий R</span> в V5–V6 (преобладание R над S)
+            <br>&nbsp;&nbsp;— <span class="path">Отрицательный T</span> в V5–V6 (признак перегрузки)
+            <br>• <strong>Причины:</strong> гипертрофия левого желудочка (систолическая перегрузка)
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Повороты вокруг поперечной оси часто сочетаются с гипертрофией желудочков и имеют важное диагностическое значение при оценке перегрузки камер сердца.
+        </div>
+    </div>
+
+    <!-- ====== 5. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица поворотов сердца вокруг осей</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Определение поворотов сердца вокруг осей — резюме:</strong>
+            <br><br>
+            <strong>1. Переднезадняя ось (ЭОС):</strong>
+            <br>• <strong>Норма:</strong> −30° до +90° (R > S в I и aVF)
+            <br>• <strong>Отклонение влево:</strong> < −30° (R > S в I, S > R в aVF) → ГЛЖ, блокада передней ветви
+            <br>• <strong>Отклонение вправо:</strong> > +90° (S > R в I, R > S в aVF) → ГПЖ, ТЭЛА
+            <br><br>
+            <strong>2. Продольная ось (переходная зона):</strong>
+            <br>• <strong>Норма:</strong> переходная зона в V3–V4
+            <br>• <strong>По часовой стрелке:</strong> переход в V5–V6 (ГПЖ, блокада ПНПГ)
+            <br>• <strong>Против часовой стрелки:</strong> переход в V1–V2 (ГЛЖ, блокада ЛНПГ)
+            <br><br>
+            <strong>3. Поперечная ось (верхушечный поворот):</strong>
+            <br>• <strong>Верхушкой вперёд:</strong> глубокий S в V5–V6 (ГПЖ)
+            <br>• <strong>Верхушкой назад:</strong> высокий R + отрицательный T в V5–V6 (ГЛЖ)
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.2. Интервал P–Q(R) — полное описание со схемами</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.2. Интервал P–Q(R)</span></div>
+            <h1>📖 2.2. Интервал P–Q(R)</h1>
+            <div class="subtitle">Атриовентрикулярная проводимость — норма, физиология, патология</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Интервал P–Q(R)</strong> — это временной промежуток от начала зубца P до начала комплекса QRS (или зубца R, если Q отсутствует). Он отражает время, необходимое для проведения электрического импульса от <strong>синоатриального узла</strong> через <strong>предсердия</strong> и <strong>атриовентрикулярное соединение</strong> до <strong>желудочков</strong>.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>Клиническое значение интервала P–Q(R):</strong>
+            <br>• Оценка <strong>атриовентрикулярной проводимости</strong> (основной маркер)
+            <br>• Диагностика <strong>АВ-блокад</strong> различных степеней
+            <br>• Выявление <strong>синдрома укороченного P–Q</strong> (WPW-синдром)
+            <br>• Оценка <strong>электрофизиологических свойств</strong> проводящей системы
+        </div>
+    </div>
+
+    <!-- ====== 2. ОПРЕДЕЛЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.2.1 Определение интервала P–Q(R)</span>
+            <span class="badge">Измерение</span>
+        </div>
+
+        <!-- Схема измерения -->
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrowRed" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+                        <path d="M0,0 L8,4 L0,8 Z" fill="#e74c3c"/>
+                    </marker>
+                </defs>
+
+                <!-- Изолиния -->
+                <line x1="40" y1="130" x2="660" y2="130" stroke="#b0c4de" stroke-width="1.5"/>
+
+                <!-- Зубец P -->
+                <path d="M80,130 L100,70 L110,50 L120,50 L130,70 L150,130" fill="none" stroke="#2980b9" stroke-width="3"/>
+                <text x="115" y="45" text-anchor="middle" font-size="13" fill="#2980b9" font-weight="600">P</text>
+
+                <!-- Комплекс QRS -->
+                <path d="M220,130 L230,100 L240,60 L250,60 L260,100 L280,130" fill="none" stroke="#27ae60" stroke-width="3"/>
+                <text x="250" y="50" text-anchor="middle" font-size="13" fill="#27ae60" font-weight="600">QRS</text>
+
+                <!-- Зубец T -->
+                <path d="M340,130 L360,80 L380,60 L400,80 L420,130" fill="none" stroke="#f39c12" stroke-width="3"/>
+                <text x="380" y="50" text-anchor="middle" font-size="13" fill="#f39c12" font-weight="600">T</text>
+
+                <!-- Интервал P–Q -->
+                <line x1="80" y1="145" x2="220" y2="145" stroke="#e74c3c" stroke-width="3"/>
+                <text x="150" y="165" text-anchor="middle" font-size="12" fill="#e74c3c" font-weight="600">P–Q(R)</text>
+
+                <!-- Начало и конец -->
+                <line x1="80" y1="135" x2="80" y2="155" stroke="#e74c3c" stroke-width="1.5"/>
+                <line x1="220" y1="135" x2="220" y2="155" stroke="#e74c3c" stroke-width="1.5"/>
+
+                <!-- Стрелки -->
+                <line x1="80" y1="175" x2="220" y2="175" stroke="#e74c3c" stroke-width="1.5" marker-end="url(#arrowRed)"/>
+                <text x="150" y="190" text-anchor="middle" font-size="11" fill="#e74c3c">от начала P до начала QRS</text>
+
+                <!-- Пояснение -->
+                <text x="115" y="30" text-anchor="middle" font-size="9" fill="#2980b9">начало P</text>
+                <text x="250" y="30" text-anchor="middle" font-size="9" fill="#27ae60">начало QRS</text>
+            </svg>
+            <div class="caption">📌 Измерение интервала P–Q(R): от начала зубца P до начала комплекса QRS</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Правила измерения:</strong>
+            <br>• Интервал измеряется от <span class="highlight">начала зубца P</span> (переход изолинии в восходящую часть P) до <span class="highlight">начала комплекса QRS</span> (первое отклонение от изолинии)
+            <br>• Измерение проводится в <strong>отведении II</strong> (наиболее чётко виден и P, и QRS) или в отведении с максимальной длительностью
+            <br>• При наличии <strong>зубца Q</strong> интервал обозначается <strong>P–Q</strong>, при его отсутствии — <strong>P–R</strong>
+            <br>• <strong>Единицы измерения:</strong> секунды (с) или миллисекунды (мс)
+            <br>• При <strong>скорости ленты 25 мм/с</strong>: 1 клетка = 0,04 с (40 мс); 1 большая клетка = 0,20 с (200 мс)
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Интервал P–Q(R) измеряют в отведении, где зубец P и комплекс QRS наиболее отчётливы. Обычно это <strong>отведение II</strong>.
+        </div>
+    </div>
+
+    <!-- ====== 3. НОРМАЛЬНЫЕ ЗНАЧЕНИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.2.2 Нормальные значения интервала P–Q(R)</span>
+            <span class="badge">Нормы</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+
+                        <!-- Зубец P -->
+                        <path d="M50,100 L65,60 L72,45 L80,45 L87,60 L100,100" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+
+                        <!-- Комплекс QRS -->
+                        <path d="M140,100 L148,75 L155,50 L162,50 L170,75 L180,100" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+
+                        <!-- Интервал P–Q -->
+                        <line x1="50" y1="110" x2="140" y2="110" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="95" y="125" text-anchor="middle" font-size="11" fill="#e74c3c" font-weight="600">0,12–0,20 с</text>
+
+                        <!-- Метки -->
+                        <text x="72" y="35" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+                        <text x="160" y="35" text-anchor="middle" font-size="9" fill="#27ae60">QRS</text>
+                    </svg>
+                    <div class="caption">Нормальная длительность P–Q(R)</div>
+                    <div class="sub-caption">0,12–0,20 с (3–5 клеток при 25 мм/с)</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+
+                        <!-- Пояснение -->
+                        <text x="120" y="25" text-anchor="middle" font-size="10" fill="#2c3e50" font-weight="600">Соответствие клеткам</text>
+
+                        <!-- Таблица -->
+                        <rect x="50" y="40" width="50" height="30" fill="#eaf2fa" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="75" y="58" text-anchor="middle" font-size="9" fill="#1a5276">1 клетка</text>
+                        <text x="75" y="72" text-anchor="middle" font-size="8" fill="#7f8c8d">0,04 с</text>
+
+                        <rect x="110" y="40" width="50" height="30" fill="#eaf2fa" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="135" y="58" text-anchor="middle" font-size="9" fill="#1a5276">5 клеток</text>
+                        <text x="135" y="72" text-anchor="middle" font-size="8" fill="#7f8c8d">0,20 с</text>
+
+                        <text x="120" y="105" text-anchor="middle" font-size="10" fill="#e74c3c" font-weight="500">норма: 3–5 клеток</text>
+                    </svg>
+                    <div class="caption">Соответствие клеткам при 25 мм/с</div>
+                    <div class="sub-caption">3–5 клеток = 0,12–0,20 с</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Норма интервала P–Q(R):</strong>
+            <br>• <span class="highlight">0,12–0,20 с</span> (120–200 мс)
+            <br>• При скорости ленты <strong>25 мм/с</strong>: <span class="highlight">3–5 малых клеток</span> (1 клетка = 0,04 с)
+            <br>• <strong>У взрослых:</strong> в среднем 0,16 с
+            <br>• <strong>У детей:</strong> интервал короче (0,10–0,18 с), зависит от возраста и ЧСС
+            <br>• <strong>Зависимость от ЧСС:</strong> при тахикардии интервал укорачивается, при брадикардии — удлиняется
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Для быстрой оценки используйте правило «<strong>3–5 клеток</strong>» при стандартной скорости 25 мм/с.
+        </div>
+    </div>
+
+    <!-- ====== 4. ФИЗИОЛОГИЧЕСКАЯ ВАРИАБЕЛЬНОСТЬ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.2.3 Физиологическая вариабельность интервала P–Q(R)</span>
+            <span class="badge">Зависимость от ЧСС</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="650" height="200" viewBox="0 0 650 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="325" y="25" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Зависимость интервала P–Q(R) от частоты сердечных сокращений</text>
+
+                <!-- Оси -->
+                <line x1="80" y1="160" x2="580" y2="160" stroke="#2c3e50" stroke-width="1.5"/>
+                <line x1="80" y1="40" x2="80" y2="160" stroke="#2c3e50" stroke-width="1.5"/>
+
+                <!-- Подписи осей -->
+                <text x="330" y="185" text-anchor="middle" font-size="10" fill="#2c3e50">ЧСС (уд/мин)</text>
+                <text x="40" y="105" text-anchor="middle" font-size="10" fill="#2c3e50" transform="rotate(-90,40,105)">P–Q(R), с</text>
+
+                <!-- Метки ЧСС -->
+                <text x="100" y="175" text-anchor="middle" font-size="8" fill="#7f8c8d">40</text>
+                <text x="180" y="175" text-anchor="middle" font-size="8" fill="#7f8c8d">60</text>
+                <text x="280" y="175" text-anchor="middle" font-size="8" fill="#7f8c8d">80</text>
+                <text x="380" y="175" text-anchor="middle" font-size="8" fill="#7f8c8d">100</text>
+                <text x="480" y="175" text-anchor="middle" font-size="8" fill="#7f8c8d">120</text>
+                <text x="560" y="175" text-anchor="middle" font-size="8" fill="#7f8c8d">140</text>
+
+                <!-- Метки P–Q -->
+                <text x="65" y="140" text-anchor="end" font-size="8" fill="#7f8c8d">0,20</text>
+                <text x="65" y="100" text-anchor="end" font-size="8" fill="#7f8c8d">0,16</text>
+                <text x="65" y="60" text-anchor="end" font-size="8" fill="#7f8c8d">0,12</text>
+
+                <!-- Горизонтальные линии -->
+                <line x1="80" y1="140" x2="580" y2="140" stroke="#b0c4de" stroke-width="0.5" stroke-dasharray="4,3"/>
+                <line x1="80" y1="100" x2="580" y2="100" stroke="#b0c4de" stroke-width="0.5" stroke-dasharray="4,3"/>
+                <line x1="80" y1="60" x2="580" y2="60" stroke="#b0c4de" stroke-width="0.5" stroke-dasharray="4,3"/>
+
+                <!-- Кривая зависимости -->
+                <path d="M100,145 L180,125 L280,105 L380,90 L480,80 L560,72" fill="none" stroke="#2980b9" stroke-width="3"/>
+
+                <!-- Зона нормы -->
+                <rect x="150" y="85" width="280" height="55" fill="#d5e6ff" opacity="0.3" rx="4"/>
+                <text x="290" y="105" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="500">Зона нормы</text>
+
+                <!-- Границы нормы -->
+                <line x1="150" y1="140" x2="430" y2="140" stroke="#27ae60" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <text x="440" y="143" font-size="8" fill="#27ae60">0,20 с</text>
+                <line x1="150" y1="85" x2="430" y2="85" stroke="#27ae60" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <text x="440" y="88" font-size="8" fill="#27ae60">0,12 с</text>
+            </svg>
+            <div class="caption">📊 Интервал P–Q(R) обратно пропорционален ЧСС — укорачивается при тахикардии и удлиняется при брадикардии</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Физиологическая вариабельность:</strong>
+            <br>• <strong>При тахикардии</strong> (↑ ЧСС) — интервал <span class="highlight">укорачивается</span> (за счёт уменьшения времени АВ-проведения)
+            <br>• <strong>При брадикардии</strong> (↓ ЧСС) — интервал <span class="highlight">удлиняется</span> (за счёт увеличения времени АВ-проведения)
+            <br>• <strong>У детей</strong> интервал короче, чем у взрослых (0,10–0,18 с)
+            <br>• <strong>У пожилых</strong> интервал может быть ближе к верхней границе нормы
+            <br>• <strong>Во сне</strong> интервал обычно удлиняется (вагусное влияние)
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Удлинение интервала P–Q(R) > 0,20 с при нормальной ЧСС всегда требует исключения <strong>АВ-блокады I степени</strong>.
+        </div>
+    </div>
+
+    <!-- ====== 5. КЛИНИЧЕСКОЕ ЗНАЧЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.2.4 Клиническое значение интервала P–Q(R)</span>
+            <span class="badge badge-red">Диагностика</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="200" height="120" viewBox="0 0 200 120">
+                    <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="100" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                    <!-- Норма -->
+                    <text x="100" y="18" text-anchor="middle" font-size="10" fill="#27ae60" font-weight="600">Норма</text>
+                    <path d="M40,80 L55,50 L62,40 L70,40 L77,50 L90,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                    <path d="M110,80 L118,65 L125,55 L132,55 L140,65 L150,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <line x1="40" y1="88" x2="110" y2="88" stroke="#e74c3c" stroke-width="2"/>
+                    <text x="75" y="100" text-anchor="middle" font-size="8" fill="#e74c3c">0,12–0,20 с</text>
+                </svg>
+                <div class="caption">Норма</div>
+                <div class="sub-caption">0,12–0,20 с</div>
+                <span class="norm-mark">Норма</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="200" height="120" viewBox="0 0 200 120">
+                    <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="100" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                    <!-- АВ-блокада I -->
+                    <text x="100" y="18" text-anchor="middle" font-size="10" fill="#e67e22" font-weight="600">АВ-блокада I степени</text>
+                    <path d="M30,80 L45,50 L52,40 L60,40 L67,50 L80,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                    <path d="M140,80 L148,65 L155,55 L162,55 L170,65 L180,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <line x1="30" y1="88" x2="140" y2="88" stroke="#e74c3c" stroke-width="2.5"/>
+                    <text x="85" y="100" text-anchor="middle" font-size="8" fill="#e74c3c">≥ 0,20 с</text>
+                </svg>
+                <div class="caption">АВ-блокада I степени</div>
+                <div class="sub-caption">P–Q(R) ≥ 0,20 с</div>
+                <span class="path-mark">Патология</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="200" height="120" viewBox="0 0 200 120">
+                    <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="100" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                    <!-- Синдром WPW -->
+                    <text x="100" y="18" text-anchor="middle" font-size="10" fill="#8e44ad" font-weight="600">Синдром WPW</text>
+                    <path d="M40,80 L55,50 L62,40 L70,40 L77,50 L90,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                    <path d="M90,80 L95,70 L100,55 L107,55 L115,70 L125,80" fill="none" stroke="#8e44ad" stroke-width="2"/>
+                    <line x1="40" y1="88" x2="90" y2="88" stroke="#e74c3c" stroke-width="2"/>
+                    <text x="65" y="100" text-anchor="middle" font-size="8" fill="#e74c3c">≤ 0,12 с</text>
+                    <text x="100" y="40" text-anchor="middle" font-size="7" fill="#8e44ad">дельта-волна</text>
+                </svg>
+                <div class="caption">Синдром WPW</div>
+                <div class="sub-caption">P–Q(R) ≤ 0,12 с</div>
+                <span class="path-mark">Патология</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Клинические состояния, изменяющие интервал P–Q(R):</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Удлинение интервала P–Q(R) > 0,20 с:</strong>
+            <br>• <strong>АВ-блокада I степени</strong> — наиболее частая причина
+            <br>• <strong>Вагусное влияние</strong> — у спортсменов, во время сна
+            <br>• <strong>Лекарственные средства</strong> — β-блокаторы, сердечные гликозиды, верапамил
+            <br>• <strong>Миокардит</strong>, <strong>ИБС</strong>, <strong>ревматизм</strong>
+            <br>• <strong>Электролитные нарушения</strong> — гиперкалиемия
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Укорочение интервала P–Q(R) < 0,12 с:</strong>
+            <br>• <strong>Синдром Вольфа–Паркинсона–Уайта (WPW)</strong> — наличие дельта-волны
+            <br>• <strong>Синдром укороченного P–Q</strong> (изолированное укорочение без дельта-волны)
+            <br>• <strong>АВ-узловая тахикардия</strong> (при пароксизме)
+            <br>• <strong>У детей</strong> — физиологическое укорочение
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>АВ-блокада II степени (Мобитц I и II)</strong> — прогрессирующее удлинение P–Q с выпадением QRS
+            <br>• <strong>АВ-блокада III степени (полная)</strong> — полная диссоциация между P и QRS
+            <br>• <strong>WPW-синдром</strong> — риск пароксизмальных тахикардий и фибрилляции предсердий
+        </div>
+    </div>
+
+    <!-- ====== 6. ДИФФЕРЕНЦИАЛЬНАЯ ДИАГНОСТИКА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Дифференциальная диагностика</span>
+            <span class="badge badge-blue">Практические критерии</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="650" height="300" viewBox="0 0 650 300" xmlns="http://www.w3.org/2000/svg">
+                <text x="325" y="25" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Дифференциальная диагностика изменений интервала P–Q(R)</text>
+
+                <!-- Блок 1: Норма -->
+                <rect x="40" y="45" width="180" height="100" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="130" y="70" text-anchor="middle" font-size="12" fill="#1a5276" font-weight="600">Норма</text>
+                <text x="130" y="90" text-anchor="middle" font-size="10" fill="#2c3e50">0,12–0,20 с</text>
+                <text x="130" y="108" text-anchor="middle" font-size="9" fill="#7f8c8d">P→QRS</text>
+                <text x="130" y="125" text-anchor="middle" font-size="9" fill="#7f8c8d">проведение</text>
+
+                <!-- Стрелка влево -->
+                <line x1="220" y1="95" x2="270" y2="95" stroke="#2c3e50" stroke-width="2"/>
+                <text x="245" y="90" text-anchor="middle" font-size="8" fill="#2c3e50">укорочение</text>
+
+                <!-- Блок 2: WPW -->
+                <rect x="270" y="45" width="180" height="100" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="360" y="70" text-anchor="middle" font-size="12" fill="#1a5276" font-weight="600">WPW-синдром</text>
+                <text x="360" y="90" text-anchor="middle" font-size="10" fill="#2c3e50">≤ 0,12 с</text>
+                <text x="360" y="108" text-anchor="middle" font-size="9" fill="#7f8c8d">дельта-волна</text>
+                <text x="360" y="125" text-anchor="middle" font-size="9" fill="#7f8c8d">преэкзитация</text>
+
+                <!-- Стрелка вправо -->
+                <line x1="450" y1="95" x2="500" y2="95" stroke="#2c3e50" stroke-width="2"/>
+                <text x="475" y="90" text-anchor="middle" font-size="8" fill="#2c3e50">удлинение</text>
+
+                <!-- Блок 3: АВ-блокада I -->
+                <rect x="500" y="45" width="150" height="100" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="575" y="70" text-anchor="middle" font-size="12" fill="#1a5276" font-weight="600">АВ-блокада I</text>
+                <text x="575" y="90" text-anchor="middle" font-size="10" fill="#2c3e50">≥ 0,20 с</text>
+                <text x="575" y="108" text-anchor="middle" font-size="9" fill="#7f8c8d">замедленное</text>
+                <text x="575" y="125" text-anchor="middle" font-size="9" fill="#7f8c8d">проведение</text>
+
+                <!-- Блок 4: Причины укорочения -->
+                <rect x="40" y="170" width="180" height="100" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="130" y="195" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Причины укорочения</text>
+                <text x="130" y="215" text-anchor="middle" font-size="9" fill="#2c3e50">• WPW-синдром</text>
+                <text x="130" y="232" text-anchor="middle" font-size="9" fill="#2c3e50">• LGL-синдром</text>
+                <text x="130" y="249" text-anchor="middle" font-size="9" fill="#2c3e50">• АВ-узловая тахикардия</text>
+                <text x="130" y="266" text-anchor="middle" font-size="9" fill="#2c3e50">• физиологическая (дети)</text>
+
+                <!-- Блок 5: Причины удлинения -->
+                <rect x="270" y="170" width="380" height="100" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="460" y="195" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Причины удлинения</text>
+                <text x="460" y="215" text-anchor="middle" font-size="9" fill="#2c3e50">• АВ-блокада I степени</text>
+                <text x="460" y="232" text-anchor="middle" font-size="9" fill="#2c3e50">• вагусное влияние (спортсмены, сон)</text>
+                <text x="460" y="249" text-anchor="middle" font-size="9" fill="#2c3e50">• лекарства (β-блокаторы, гликозиды, верапамил)</text>
+                <text x="460" y="266" text-anchor="middle" font-size="9" fill="#2c3e50">• миокардит, ИБС, ревматизм, гиперкалиемия</text>
+            </svg>
+            <div class="caption">📌 Дифференциальная диагностика изменений интервала P–Q(R)</div>
+        </div>
+    </div>
+
+    <!-- ====== 7. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица интервала P–Q(R)</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Интервал P–Q(R) — норма и патология:</strong>
+            <br>• <strong>Определение:</strong> от начала зубца P до начала комплекса QRS
+            <br>• <strong>Норма:</strong> 0,12–0,20 с (3–5 клеток при 25 мм/с)
+            <br>• <strong>Зависимость от ЧСС:</strong> обратно пропорционален (укорачивается при тахикардии)
+            <br>• <strong>Измерение:</strong> в отведении II (или с максимальной длительностью)
+            <br><br>
+            <strong style="color:#b03a2e;">⚠️ Патологические изменения:</strong>
+            <br>• <strong>Удлинение ≥ 0,20 с:</strong> АВ-блокада I степени, вагусное влияние, лекарства, миокардит
+            <br>• <strong>Укорочение ≤ 0,12 с:</strong> WPW-синдром (с дельта-волной), LGL-синдром, АВ-узловая тахикардия
+            <br><br>
+            <strong>📌 Ключевые дифференциальные признаки:</strong>
+            <br>• <strong>АВ-блокада I:</strong> P–Q > 0,20 с, каждый P проведён к QRS
+            <br>• <strong>WPW:</strong> P–Q < 0,12 с, дельта-волна, широкий QRS
+            <br>• <strong>Норма:</strong> P–Q 0,12–0,20 с, ритм синусовый
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

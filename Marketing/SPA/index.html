@@ -1,0 +1,2033 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ECG Master 12k & CardioSimulator — 12-канальный симуляционный комплекс нового поколения</title>
+  <meta name="description" content="Инновационный симуляционный комплекс ECG Master 12k и ПО CardioSimulator для обучения, симуляции и объективной аттестации в кардиологии с системой анти-ИИ контроля знаний.">
+
+  <!-- Google Fonts: Inter & Outfit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@500;600;700;800&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================
+       CSS RESET & VARIABLES
+       ========================================== */
+    :root {
+      --bg-dark: #0b0f19;
+      --bg-header: rgba(11, 15, 25, 0.75);
+      --bg-card: rgba(18, 26, 43, 0.65);
+      --bg-card-hover: rgba(26, 38, 64, 0.85);
+      --border-color: rgba(255, 255, 255, 0.08);
+      --border-glow: rgba(59, 130, 246, 0.3);
+      
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --accent-blue: #3b82f6;
+      --accent-cyan: #06b6d4;
+      --accent-emerald: #10b981;
+      --accent-purple: #8b5cf6;
+      
+      --gradient-primary: linear-gradient(135deg, #3b82f6 0%, #06b6d4 100%);
+      --gradient-accent: linear-gradient(135deg, #8b5cf6 0%, #3b82f6 100%);
+      --gradient-glow: radial-gradient(circle at center, rgba(59, 130, 246, 0.15) 0%, transparent 70%);
+
+      --font-heading: 'Outfit', sans-serif;
+      --font-body: 'Inter', sans-serif;
+
+      --radius-sm: 8px;
+      --radius-md: 16px;
+      --radius-lg: 24px;
+      --radius-full: 9999px;
+
+      --transition-fast: 0.2s ease;
+      --transition-normal: 0.3s ease;
+      --shadow-glass: 0 10px 30px -10px rgba(0, 0, 0, 0.5), inset 0 1px 0 0 rgba(255, 255, 255, 0.1);
+
+      --footer-bg: #070a12;
+      --section-alt-bg: linear-gradient(180deg, rgba(11, 15, 25, 0) 0%, rgba(15, 23, 42, 0.5) 50%, rgba(11, 15, 25, 0) 100%);
+      --monitor-bg: linear-gradient(135deg, rgba(18, 26, 43, 0.9) 0%, rgba(30, 41, 69, 0.7) 100%);
+      --cta-bg: linear-gradient(135deg, rgba(30, 41, 69, 0.9) 0%, rgba(15, 23, 42, 0.9) 100%);
+      --popular-bg: linear-gradient(180deg, rgba(26, 38, 64, 0.9) 0%, rgba(18, 26, 43, 0.8) 100%);
+      --subtle-card-bg: rgba(255, 255, 255, 0.03);
+    }
+
+    /* Light Theme Variables */
+    [data-theme="light"] {
+      --bg-dark: #f8fafc;
+      --bg-header: rgba(255, 255, 255, 0.85);
+      --bg-card: rgba(255, 255, 255, 0.85);
+      --bg-card-hover: #ffffff;
+      --border-color: rgba(15, 23, 42, 0.1);
+      --border-glow: rgba(37, 99, 235, 0.35);
+
+      --text-main: #0f172a;
+      --text-muted: #475569;
+      --text-dim: #94a3b8;
+
+      --accent-blue: #2563eb;
+      --accent-cyan: #0284c7;
+      --accent-emerald: #059669;
+      --accent-purple: #7c3aed;
+
+      --gradient-primary: linear-gradient(135deg, #2563eb 0%, #0284c7 100%);
+      --gradient-accent: linear-gradient(135deg, #7c3aed 0%, #2563eb 100%);
+      --gradient-glow: radial-gradient(circle at center, rgba(37, 99, 235, 0.12) 0%, transparent 70%);
+
+      --shadow-glass: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 4px 12px rgba(15, 23, 42, 0.04);
+      --footer-bg: #e2e8f0;
+      --section-alt-bg: linear-gradient(180deg, rgba(248, 250, 252, 0) 0%, rgba(241, 245, 249, 0.85) 50%, rgba(248, 250, 252, 0) 100%);
+      --monitor-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.95) 0%, rgba(241, 245, 249, 0.9) 100%);
+      --cta-bg: linear-gradient(135deg, rgba(238, 242, 255, 0.95) 0%, rgba(224, 231, 255, 0.9) 100%);
+      --popular-bg: linear-gradient(180deg, rgba(239, 246, 255, 0.95) 0%, rgba(219, 234, 254, 0.7) 100%);
+      --subtle-card-bg: rgba(15, 23, 42, 0.04);
+    }
+
+    /* Theme Switcher Button */
+    .theme-toggle-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 1rem;
+      border-radius: var(--radius-full);
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-size: 0.875rem;
+      font-weight: 600;
+      transition: all var(--transition-normal);
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+    }
+
+    .theme-toggle-btn:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.25);
+    }
+
+    .theme-toggle-btn .sun-icon {
+      display: block;
+      color: #f59e0b;
+    }
+
+    .theme-toggle-btn .moon-icon {
+      display: none;
+      color: #6366f1;
+    }
+
+    [data-theme="light"] .theme-toggle-btn .sun-icon {
+      display: none;
+    }
+
+    [data-theme="light"] .theme-toggle-btn .moon-icon {
+      display: block;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+      font-size: 16px;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      font-family: var(--font-body);
+      line-height: 1.6;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    img {
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+    }
+
+    /* Container Utility */
+    .container {
+      width: 100%;
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+    }
+
+    /* Typography Utilities */
+    h1, h2, h3, h4, .font-heading {
+      font-family: var(--font-heading);
+      line-height: 1.2;
+    }
+
+    .gradient-text {
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .gradient-text-accent {
+      background: var(--gradient-accent);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    /* Section Styling */
+    section {
+      padding: 6rem 0;
+      position: relative;
+    }
+
+    .section-header {
+      text-align: center;
+      max-width: 780px;
+      margin: 0 auto 4rem auto;
+    }
+
+    .section-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.35rem 1rem;
+      border-radius: var(--radius-full);
+      background: rgba(59, 130, 246, 0.1);
+      border: 1px solid rgba(59, 130, 246, 0.25);
+      color: var(--accent-cyan);
+      font-size: 0.875rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 1rem;
+    }
+
+    .section-title {
+      font-size: 2.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+
+    .section-desc {
+      font-size: 1.125rem;
+      color: var(--text-muted);
+    }
+
+    /* Glassmorphic Card */
+    .glass-card {
+      background: var(--bg-card);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      box-shadow: var(--shadow-glass);
+      transition: all var(--transition-normal);
+    }
+
+    .glass-card:hover {
+      border-color: var(--border-glow);
+      transform: translateY(-4px);
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.6rem;
+      padding: 0.85rem 1.75rem;
+      border-radius: var(--radius-full);
+      font-weight: 600;
+      font-size: 1rem;
+      transition: all var(--transition-normal);
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      background: var(--gradient-primary);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(59, 130, 246, 0.4);
+    }
+
+    .btn-primary:hover {
+      box-shadow: 0 6px 28px rgba(59, 130, 246, 0.6);
+      transform: translateY(-2px);
+    }
+
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.1);
+      border-color: var(--accent-blue);
+      transform: translateY(-2px);
+    }
+
+    .btn-emerald {
+      background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+      color: #fff;
+      box-shadow: 0 4px 20px rgba(16, 185, 129, 0.3);
+    }
+
+    .btn-emerald:hover {
+      box-shadow: 0 6px 28px rgba(16, 185, 129, 0.5);
+      transform: translateY(-2px);
+    }
+
+    /* ==========================================
+       HEADER & NAVIGATION
+       ========================================== */
+    .header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      z-index: 100;
+      background: var(--bg-header);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border-color);
+      transition: background var(--transition-normal);
+    }
+
+    .header-nav {
+      display: flex;
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      height: 80px;
+      gap: 1.5rem;
+      flex-wrap: nowrap;
+    }
+
+    .logo-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-weight: 700;
+      font-size: 1.2rem;
+      font-family: var(--font-heading);
+      white-space: nowrap;
+      flex-shrink: 0;
+      text-decoration: none;
+    }
+
+    .logo-title {
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      flex-shrink: 0;
+    }
+
+    .logo-img {
+      height: 40px;
+      width: auto;
+      object-fit: contain;
+      flex-shrink: 0;
+    }
+
+    .header-nav nav {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .nav-menu {
+      display: flex;
+      align-items: center;
+      gap: 1.5rem;
+      list-style: none;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .nav-menu li {
+      white-space: nowrap;
+      flex-shrink: 0;
+      display: inline-block;
+    }
+
+    .nav-link {
+      font-size: 0.9rem;
+      font-weight: 500;
+      color: var(--text-muted);
+      transition: color var(--transition-fast);
+      position: relative;
+      white-space: nowrap;
+      display: inline-block;
+    }
+
+    .nav-link:hover, .nav-link.active {
+      color: var(--text-main);
+    }
+
+    .nav-link::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      left: 0;
+      width: 0;
+      height: 2px;
+      background: var(--accent-blue);
+      transition: width var(--transition-fast);
+    }
+
+    .nav-link:hover::after, .nav-link.active::after {
+      width: 100%;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+
+    .mobile-menu-btn {
+      display: none;
+      color: var(--text-main);
+      font-size: 1.5rem;
+    }
+
+    /* ==========================================
+       HERO SECTION
+       ========================================== */
+    .hero-section {
+      padding-top: 10rem;
+      padding-bottom: 6rem;
+      text-align: center;
+      overflow: hidden;
+    }
+
+    .hero-bg-glow {
+      position: absolute;
+      top: 15%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 600px;
+      height: 600px;
+      background: var(--gradient-glow);
+      pointer-events: none;
+      z-index: 0;
+      filter: blur(60px);
+    }
+
+    .hero-content {
+      position: relative;
+      z-index: 1;
+      max-width: 920px;
+      margin: 0 auto;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.5rem 1.25rem;
+      border-radius: var(--radius-full);
+      background: var(--subtle-card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--accent-cyan);
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 1.75rem;
+    }
+
+    .hero-title {
+      font-size: 3.5rem;
+      font-weight: 800;
+      margin-bottom: 1.5rem;
+      letter-spacing: -0.02em;
+    }
+
+    .hero-subtitle {
+      font-size: 1.25rem;
+      color: var(--text-muted);
+      margin-bottom: 2.5rem;
+      max-width: 760px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .hero-ctas {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1.25rem;
+      margin-bottom: 4rem;
+      flex-wrap: wrap;
+    }
+
+    /* Stats Grid */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.5rem;
+      margin-bottom: 4rem;
+    }
+
+    .stat-card {
+      padding: 1.5rem 1rem;
+      text-align: center;
+      position: relative;
+    }
+
+    .stat-value {
+      font-size: 2.75rem;
+      font-weight: 800;
+      font-family: var(--font-heading);
+      background: var(--gradient-primary);
+      -webkit-background-clip: text;
+      background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 0.25rem;
+    }
+
+    .stat-label {
+      font-size: 0.9rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    /* Hero Mockup Frame */
+    .mockup-frame {
+      position: relative;
+      border-radius: var(--radius-lg);
+      padding: 12px;
+      background: var(--subtle-card-bg);
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-glass);
+      overflow: hidden;
+    }
+
+    .mockup-img {
+      border-radius: calc(var(--radius-lg) - 8px);
+      width: 100%;
+      height: auto;
+    }
+
+    /* ==========================================
+       ECOSYSTEM & HARDWARE SECTION
+       ========================================== */
+    .ecosystem-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 2rem;
+      margin-bottom: 4rem;
+    }
+
+    .eco-card {
+      padding: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .eco-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 14px;
+      background: rgba(59, 130, 246, 0.12);
+      border: 1px solid rgba(59, 130, 246, 0.3);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-blue);
+      font-size: 1.75rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .eco-title {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+
+    .eco-text {
+      color: var(--text-muted);
+      font-size: 1rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .target-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1rem;
+      margin-top: 3rem;
+    }
+
+    .target-card {
+      padding: 1.25rem 1rem;
+      text-align: center;
+      background: var(--subtle-card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      transition: all var(--transition-fast);
+    }
+
+    .target-card:hover {
+      background: rgba(59, 130, 246, 0.08);
+      border-color: rgba(59, 130, 246, 0.25);
+    }
+
+    .target-icon {
+      font-size: 1.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .target-title {
+      font-size: 0.875rem;
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    /* ==========================================
+       5 CLINICAL MODES SHOWCASE
+       ========================================== */
+    .modes-tabs {
+      display: flex;
+      justify-content: center;
+      gap: 0.75rem;
+      margin-bottom: 3rem;
+      flex-wrap: wrap;
+    }
+
+    .mode-tab-btn {
+      padding: 0.85rem 1.5rem;
+      border-radius: var(--radius-full);
+      background: var(--subtle-card-bg);
+      border: 1px solid var(--border-color);
+      color: var(--text-muted);
+      font-weight: 600;
+      font-size: 0.95rem;
+      transition: all var(--transition-normal);
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .mode-tab-btn:hover {
+      color: var(--text-main);
+      background: var(--bg-card-hover);
+    }
+
+    .mode-tab-btn.active {
+      background: var(--gradient-primary);
+      color: #fff;
+      border-color: transparent;
+      box-shadow: 0 4px 20px rgba(59, 130, 246, 0.35);
+    }
+
+    .mode-content-card {
+      display: none;
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+      align-items: center;
+      padding: 3rem;
+    }
+
+    .mode-content-card.active {
+      display: grid;
+      animation: fadeIn 0.4s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .mode-info-title {
+      font-size: 2rem;
+      font-weight: 700;
+      margin-bottom: 1rem;
+    }
+
+    .mode-info-text {
+      color: var(--text-muted);
+      font-size: 1.05rem;
+      margin-bottom: 1.5rem;
+    }
+
+    .feature-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .feature-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.75rem;
+      color: var(--text-main);
+      font-size: 0.95rem;
+    }
+
+    .feature-check {
+      color: var(--accent-emerald);
+      font-weight: bold;
+      font-size: 1.1rem;
+      line-height: 1;
+      margin-top: 2px;
+    }
+
+    .mode-preview-box {
+      border-radius: var(--radius-md);
+      overflow: hidden;
+      border: 1px solid var(--border-color);
+      box-shadow: var(--shadow-glass);
+    }
+
+    /* Monitor Parameters Callout */
+    .monitor-callout {
+      margin-top: 4rem;
+      padding: 2.5rem;
+      background: var(--monitor-bg);
+      border: 1px solid var(--border-glow);
+      border-radius: var(--radius-lg);
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 2rem;
+      align-items: center;
+    }
+
+    /* ==========================================
+       3D HEART & ELECTROPHYSIOLOGY
+       ========================================== */
+    .heart-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 3rem;
+      align-items: center;
+    }
+
+    .heart-feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.25rem;
+      margin-top: 2rem;
+    }
+
+    .heart-feature-card {
+      padding: 1.25rem;
+      background: var(--subtle-card-bg);
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+    }
+
+    .heart-feature-icon {
+      font-size: 1.5rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .heart-feature-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin-bottom: 0.25rem;
+    }
+
+    .heart-feature-desc {
+      font-size: 0.85rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================
+       BUILDERS SECTION
+       ========================================== */
+    .builders-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-bottom: 3rem;
+    }
+
+    .builder-card {
+      padding: 2.5rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .builder-header {
+      margin-bottom: 1.5rem;
+    }
+
+    .builder-badge {
+      display: inline-block;
+      padding: 0.25rem 0.75rem;
+      border-radius: var(--radius-full);
+      background: rgba(139, 92, 246, 0.15);
+      color: var(--accent-purple);
+      font-size: 0.8rem;
+      font-weight: 600;
+      margin-bottom: 0.75rem;
+    }
+
+    /* ==========================================
+       ANTI-AI SECURITY SECTION
+       ========================================== */
+    .anti-ai-section {
+      background: var(--section-alt-bg);
+    }
+
+    .anti-ai-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 1.25rem;
+      margin-top: 3rem;
+    }
+
+    .anti-card {
+      padding: 1.75rem 1.25rem;
+      text-align: center;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .anti-num {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      background: var(--gradient-primary);
+      color: #fff;
+      font-weight: 700;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 1.25rem;
+      box-shadow: 0 4px 15px rgba(59, 130, 246, 0.4);
+    }
+
+    .anti-card-title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      margin-bottom: 0.75rem;
+    }
+
+    .anti-card-text {
+      font-size: 0.875rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================
+       PRICING & PACKAGES
+       ========================================== */
+    .pricing-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 2rem;
+      margin-top: 3rem;
+    }
+
+    .pricing-card {
+      padding: 3rem 2rem;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+
+    .pricing-card.popular {
+      border-color: var(--accent-blue);
+      box-shadow: 0 15px 40px rgba(59, 130, 246, 0.25);
+      background: var(--popular-bg);
+    }
+
+    .popular-badge {
+      position: absolute;
+      top: -14px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 0.35rem 1.25rem;
+      border-radius: var(--radius-full);
+      background: var(--gradient-primary);
+      color: #fff;
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    .package-name {
+      font-size: 1.75rem;
+      font-weight: 700;
+      margin-bottom: 0.5rem;
+    }
+
+    .package-target {
+      color: var(--accent-cyan);
+      font-size: 0.9rem;
+      font-weight: 600;
+      margin-bottom: 1.5rem;
+    }
+
+    .package-ecg-count {
+      font-size: 2.25rem;
+      font-weight: 800;
+      font-family: var(--font-heading);
+      color: var(--text-main);
+      margin-bottom: 1.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border-color);
+    }
+
+    .package-features {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      margin-bottom: 2.5rem;
+    }
+
+    /* Form Factors Cards */
+    .form-factors-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1.5rem;
+      margin-bottom: 4rem;
+    }
+
+    .ff-card {
+      padding: 1.5rem;
+      text-align: center;
+    }
+
+    .ff-img {
+      height: 180px;
+      object-fit: contain;
+      margin: 0 auto 1rem auto;
+    }
+
+    .ff-title {
+      font-weight: 700;
+      font-size: 1.2rem;
+      margin-bottom: 0.5rem;
+    }
+
+    /* ==========================================
+       FAQ ACCORDION
+       ========================================== */
+    .faq-container {
+      max-width: 860px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+    }
+
+    .faq-item {
+      border: 1px solid var(--border-color);
+      border-radius: var(--radius-md);
+      background: var(--bg-card);
+      overflow: hidden;
+      transition: border-color var(--transition-fast);
+    }
+
+    .faq-item.active {
+      border-color: var(--accent-blue);
+    }
+
+    .faq-question {
+      width: 100%;
+      padding: 1.5rem 2rem;
+      text-align: left;
+      font-size: 1.1rem;
+      font-weight: 600;
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .faq-icon {
+      font-size: 1.25rem;
+      transition: transform var(--transition-fast);
+      color: var(--accent-blue);
+    }
+
+    .faq-item.active .faq-icon {
+      transform: rotate(45deg);
+    }
+
+    .faq-answer {
+      max-height: 0;
+      overflow: hidden;
+      transition: max-height 0.3s cubic-bezier(0, 1, 0, 1), padding 0.3s ease;
+      padding: 0 2rem;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      line-height: 1.7;
+    }
+
+    .faq-item.active .faq-answer {
+      max-height: 500px;
+      padding: 0 2rem 1.5rem 2rem;
+    }
+
+    /* ==========================================
+       FINAL CTA & FOOTER
+       ========================================== */
+    .cta-banner {
+      padding: 4rem 3rem;
+      border-radius: var(--radius-lg);
+      background: var(--cta-bg);
+      border: 1px solid var(--border-glow);
+      text-align: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .footer {
+      padding: 4rem 0 2rem 0;
+      border-top: 1px solid var(--border-color);
+      background: var(--footer-bg);
+    }
+
+    .footer-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1.5fr;
+      gap: 3rem;
+      margin-bottom: 3rem;
+    }
+
+    .footer-desc {
+      color: var(--text-muted);
+      margin-top: 1rem;
+      font-size: 0.95rem;
+      max-width: 360px;
+    }
+
+    .footer-contacts {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    .footer-contacts a:hover {
+      color: var(--accent-cyan);
+    }
+
+    .footer-bottom {
+      text-align: center;
+      padding-top: 2rem;
+      border-top: 1px solid var(--border-color);
+      color: var(--text-dim);
+      font-size: 0.875rem;
+    }
+
+    /* Platform Badges */
+    .platform-badges {
+      display: flex;
+      gap: 0.75rem;
+      margin-top: 1.25rem;
+      flex-wrap: wrap;
+    }
+
+    .badge-pill {
+      padding: 0.35rem 0.85rem;
+      border-radius: var(--radius-full);
+      background: var(--subtle-card-bg);
+      border: 1px solid var(--border-color);
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================
+       MODAL DIALOG
+       ========================================== */
+    .modal-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(8px);
+      z-index: 1000;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity var(--transition-normal);
+    }
+
+    .modal-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 540px;
+      padding: 2.5rem;
+      position: relative;
+      transform: translateY(20px);
+      transition: transform var(--transition-normal);
+    }
+
+    .modal-overlay.active .modal-box {
+      transform: translateY(0);
+    }
+
+    .modal-close {
+      position: absolute;
+      top: 1.25rem;
+      right: 1.25rem;
+      color: var(--text-muted);
+      font-size: 1.5rem;
+      line-height: 1;
+      transition: color var(--transition-fast);
+    }
+
+    .modal-close:hover {
+      color: var(--text-main);
+    }
+
+    .form-group {
+      margin-bottom: 1.25rem;
+    }
+
+    .form-label {
+      display: block;
+      font-size: 0.875rem;
+      font-weight: 600;
+      margin-bottom: 0.5rem;
+      color: var(--text-main);
+    }
+
+    .form-input, .form-textarea {
+      width: 100%;
+      padding: 0.85rem 1rem;
+      border-radius: var(--radius-sm);
+      background: var(--bg-card);
+      border: 1px solid var(--border-color);
+      color: var(--text-main);
+      font-family: inherit;
+      font-size: 0.95rem;
+      transition: border-color var(--transition-fast);
+    }
+
+    .form-input:focus, .form-textarea:focus {
+      outline: none;
+      border-color: var(--accent-blue);
+    }
+
+    /* ==========================================
+       RESPONSIVE BREAKPOINTS
+       ========================================== */
+    @media (max-width: 1024px) {
+      .stats-grid { grid-template-columns: repeat(2, 1fr); }
+      .target-grid { grid-template-columns: repeat(3, 1fr); }
+      .modes-tabs { justify-content: flex-start; overflow-x: auto; padding-bottom: 0.5rem; }
+      .mode-content-card { grid-template-columns: 1fr; gap: 2rem; }
+      .heart-grid { grid-template-columns: 1fr; }
+      .builders-grid { grid-template-columns: 1fr; }
+      .anti-ai-grid { grid-template-columns: repeat(2, 1fr); }
+      .pricing-grid { grid-template-columns: 1fr; }
+      .form-factors-grid { grid-template-columns: 1fr; }
+      .monitor-callout { grid-template-columns: 1fr; }
+      .footer-grid { grid-template-columns: 1fr; gap: 2rem; }
+    }
+
+    @media (max-width: 768px) {
+      .hero-title { font-size: 2.5rem; }
+      .hero-subtitle { font-size: 1.05rem; }
+      .nav-menu { display: none; }
+      .mobile-menu-btn { display: block; }
+      .ecosystem-grid { grid-template-columns: 1fr; }
+      .target-grid { grid-template-columns: repeat(2, 1fr); }
+      .anti-ai-grid { grid-template-columns: 1fr; }
+      section { padding: 4rem 0; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==========================================
+       HEADER / NAVIGATION
+       ========================================== -->
+  <header class="header">
+    <div class="container header-nav">
+      <a href="#" class="logo-box">
+        <img src="vln_logo.svg" alt="VLN Logo" class="logo-img">
+        <span class="logo-title">ECG Master <span class="gradient-text">12k</span></span>
+      </a>
+
+      <nav>
+        <ul class="nav-menu">
+          <li><a href="#ecosystem" class="nav-link">О симуляторе</a></li>
+          <li><a href="#modes" class="nav-link">Режимы</a></li>
+          <li><a href="#heart3d" class="nav-link">3D-Сердце</a></li>
+          <li><a href="#builders" class="nav-link">Конструкторы</a></li>
+          <li><a href="#anti-ai" class="nav-link">Анти-ИИ</a></li>
+          <li><a href="#pricing" class="nav-link">Комплектации</a></li>
+          <li><a href="#faq" class="nav-link">FAQ</a></li>
+        </ul>
+      </nav>
+
+      <div class="header-actions">
+        <button id="theme-toggle" class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Переключить тему" title="Переключить тему (Светлая / Темная)">
+          <svg class="sun-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="5"></circle>
+            <line x1="12" y1="1" x2="12" y2="3"></line>
+            <line x1="12" y1="21" x2="12" y2="23"></line>
+            <line x1="4.22" y1="4.22" x2="5.64" y2="5.64"></line>
+            <line x1="18.36" y1="18.36" x2="19.78" y2="19.78"></line>
+            <line x1="1" y1="12" x2="3" y2="12"></line>
+            <line x1="21" y1="12" x2="23" y2="12"></line>
+            <line x1="4.22" y1="19.78" x2="5.64" y2="18.36"></line>
+            <line x1="18.36" y1="5.64" x2="19.78" y2="4.22"></line>
+          </svg>
+          <svg class="moon-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+          </svg>
+          <span class="theme-toggle-text">Тема</span>
+        </button>
+        <button class="btn btn-primary" onclick="openModal()">Запросить КП</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==========================================
+       HERO SECTION
+       ========================================== -->
+  <section class="hero-section">
+    <div class="hero-bg-glow"></div>
+    <div class="container">
+      <div class="hero-content">
+        <div class="hero-badge">
+          <span>⚡ VLN — Advanced Health Simulations • 2026</span>
+        </div>
+        <h1 class="hero-title">
+          12-канальный Симулятор ЭКГ <br>
+          <span class="gradient-text">нового поколения</span>
+        </h1>
+        <p class="hero-subtitle">
+          Универсальный аппаратно-программный комплекс для обучения, симуляции и объективной аттестации в кардиологии с инновационной системой анти-ИИ тестирования знаний.
+        </p>
+
+        <div class="hero-ctas">
+          <button class="btn btn-primary" onclick="openModal()">
+            <span>Запросить КП и Демо</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>
+          </button>
+          <a href="#modes" class="btn btn-secondary">
+            <span>Обзор 5 клинических режимов</span>
+          </a>
+        </div>
+
+        <!-- Key Stats Grid -->
+        <div class="stats-grid">
+          <div class="glass-card stat-card">
+            <div class="stat-value">5</div>
+            <div class="stat-label">Клинических режимов</div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-value">12</div>
+            <div class="stat-label">Отведений в реальном времени</div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-value">40 000+</div>
+            <div class="stat-label">ЭКГ в базе патологий</div>
+          </div>
+          <div class="glass-card stat-card">
+            <div class="stat-value">∞</div>
+            <div class="stat-label">Курсов & тестов в конструкторе</div>
+          </div>
+        </div>
+
+        <!-- Hero Mockup Frame -->
+        <div class="mockup-frame">
+          <img src="img/hero.png" alt="ECG Master 12k & CardioSimulator Hero preview" class="mockup-img">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       ECOSYSTEM & HARDWARE SECTION
+       ========================================== -->
+  <section id="ecosystem">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Экосистема Hardware + Software</span>
+        <h2 class="section-title">Два компонента идеального обучения</h2>
+        <p class="section-desc">
+          Аппаратный торс-манекен и мультиплатформенное программное обеспечение CardioSimulator, работающие как единый организм.
+        </p>
+      </div>
+
+      <div class="ecosystem-grid">
+        <div class="glass-card eco-card">
+          <div>
+            <div class="eco-icon">🫀</div>
+            <h3 class="eco-title">Торс-манекен ECG Master</h3>
+            <p class="eco-text">
+              Реалистичная анатомия человека для наложения 10 электродов (4 на конечности, 6 грудных). Мгновенное переключение патологий по Wi-Fi за доли секунды.
+            </p>
+            <ul class="feature-list">
+              <li class="feature-item"><span class="feature-check">✓</span> Совместимость со ВСЕМ реальным медицинским оборудованием</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Вывод ЭКГ-сигнала на клинические кардиографы и дефибрилляторы</li>
+              <li class="feature-item"><span class="feature-check">✓</span> 3 удобных форм-фактора (полуторс, полноростовой манекен, жилет)</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="glass-card eco-card">
+          <div>
+            <div class="eco-icon">💻</div>
+            <h3 class="eco-title">ПО CardioSimulator</h3>
+            <p class="eco-text">
+              Высокоскоростной ЭКГ-движок с библиотекой из 40 000+ ритмов, встроенными конструкторами курсов/тестов и модулем 3D-электрофизиологии.
+            </p>
+            <ul class="feature-list">
+              <li class="feature-item"><span class="feature-check">✓</span> Кроссплатформенность: Windows, Android, macOS</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Интерактивные лекции с вызовом живой ЭКГ в 1 клик</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Модуль виртуального купирования острых состояний</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Target Audience Cards -->
+      <div style="text-align: center; margin-top: 4rem;">
+        <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 1.5rem;">🎯 Для кого создан комплекс:</h3>
+        <div class="target-grid">
+          <div class="target-card">
+            <div class="target-icon">🎓</div>
+            <div class="target-title">Мед. университеты & колледжи</div>
+          </div>
+          <div class="target-card">
+            <div class="target-icon">🏥</div>
+            <div class="target-title">Симуляционные центры (ОСКЭ)</div>
+          </div>
+          <div class="target-card">
+            <div class="target-icon">👨‍⚕️</div>
+            <div class="target-title">Курсы повышения квалификации</div>
+          </div>
+          <div class="target-card">
+            <div class="target-icon">🚑</div>
+            <div class="target-title">Службы Скорой Медицинской Помощи</div>
+          </div>
+          <div class="target-card">
+            <div class="target-icon">📚</div>
+            <div class="target-title">Методисты & преподаватели</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       5 CLINICAL MODES SHOWCASE
+       ========================================== -->
+  <section id="modes" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Функционал ПО</span>
+        <h2 class="section-title">5 Клинических Режимов Работы</h2>
+        <p class="section-desc">
+          Все необходимые сценарии — от проведения интерактивных лекций до проведения объективного экзамена и станций ОСКЭ.
+        </p>
+      </div>
+
+      <!-- Tabs Navigation -->
+      <div class="modes-tabs">
+        <button class="mode-tab-btn active" onclick="switchTab(0)">
+          <span>📖 1. Обучение</span>
+        </button>
+        <button class="mode-tab-btn" onclick="switchTab(1)">
+          <span>💊 2. Лечение</span>
+        </button>
+        <button class="mode-tab-btn" onclick="switchTab(2)">
+          <span>🔍 3. Сравнение</span>
+        </button>
+        <button class="mode-tab-btn" onclick="switchTab(3)">
+          <span>🫀 4. 3D-Сердце</span>
+        </button>
+        <button class="mode-tab-btn" onclick="switchTab(4)">
+          <span>🛡️ 5. Оценка & ОСКЭ</span>
+        </button>
+      </div>
+
+      <!-- Mode 1: Learn -->
+      <div class="glass-card mode-content-card active">
+        <div>
+          <h3 class="mode-info-title">Режим «Обучение»</h3>
+          <p class="mode-info-text">
+            Интерактивные лекции со встроенными кликабельными гиперссылками: при нажатии на клинический термин ЭКГ нужной патологии мгновенно выводится на монитор и транслируется на кардиограф.
+          </p>
+          <ul class="feature-list">
+            <li class="feature-item"><span class="feature-check">✓</span> Живой 12-канальный монитор патологии с регулировкой скорости и амплитуды</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Выдвижной структурированный каталог ритмов</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Теория и подсказки по зубцам P-QRS-T</li>
+          </ul>
+        </div>
+        <div class="mode-preview-box">
+          <img src="img/learn.png" alt="Режим Обучение">
+        </div>
+      </div>
+
+      <!-- Mode 2: Treatment -->
+      <div class="glass-card mode-content-card">
+        <div>
+          <h3 class="mode-info-title">Режим «Лечение»</h3>
+          <p class="mode-info-text">
+            Симуляция неотложных состояний. Отработка алгоритмов оказания экстренной кардиологической помощи и купирования аритмий в безопасной цифровой среде.
+          </p>
+          <ul class="feature-list">
+            <li class="feature-item"><span class="feature-check">✓</span> Применение фармпрепаратов с откликом динамики ЭКГ</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Настройка временной электрокардиостимуляции (ВЭКС)</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Протоколы дефибрилляции и кардиоверсии</li>
+          </ul>
+        </div>
+        <div class="mode-preview-box">
+          <img src="img/treatment.png" alt="Режим Лечение">
+        </div>
+      </div>
+
+      <!-- Mode 3: Compare -->
+      <div class="glass-card mode-content-card">
+        <div>
+          <h3 class="mode-info-title">Режим «Сравнение»</h3>
+          <p class="mode-info-text">
+            Детальный сопоставительный анализ нескольких кардиограмм на одном экране для глубокого усвоения дифференциальной диагностики.
+          </p>
+          <ul class="feature-list">
+            <li class="feature-item"><span class="feature-check">✓</span> Одновременный вызов до 12 отведений разных патологий</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Наглядный поиск отличий между нормой и патологией</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Попиксельное совпадение зубцов для выявления тонких паттернов</li>
+          </ul>
+        </div>
+        <div class="mode-preview-box">
+          <img src="img/compare.png" alt="Режим Сравнение">
+        </div>
+      </div>
+
+      <!-- Mode 4: 3D Heart -->
+      <div class="glass-card mode-content-card">
+        <div>
+          <h3 class="mode-info-title">Режим «3D-Сердце»</h3>
+          <p class="mode-info-text">
+            Объемная анатомическая модель миокарда, визуализирующая деполяризацию, зоны ишемии и перфузию коронарных артерий синхронно с ЭКГ.
+          </p>
+          <ul class="feature-list">
+            <li class="feature-item"><span class="feature-check">✓</span> Анимированная волна возбуждения проводящей системы</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Локализация зон инфаркта и коронарной перфузии</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Послойный разрез, вращение и регулировка прозрачности</li>
+          </ul>
+        </div>
+        <div class="mode-preview-box">
+          <img src="img/heart3d.png" alt="Режим 3D-Сердце">
+        </div>
+      </div>
+
+      <!-- Mode 5: OSCE -->
+      <div class="glass-card mode-content-card">
+        <div>
+          <h3 class="mode-info-title">Режим «Оценка знаний & ОСКЭ»</h3>
+          <p class="mode-info-text">
+            Полный инструментарий для проведения автоматизированного тестирования, промежуточной аттестации и аккредитационных станций ОСКЭ.
+          </p>
+          <ul class="feature-list">
+            <li class="feature-item"><span class="feature-check">✓</span> «Чистый» монитор станции ОСКЭ без подсказок и диагнозов</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Автоматическое формирование индивидуальных билетов</li>
+            <li class="feature-item"><span class="feature-check">✓</span> Строгий таймер и объективный протокол оценивания</li>
+          </ul>
+        </div>
+        <div class="mode-preview-box">
+          <img src="img/osce.png" alt="Режим ОСКЭ">
+        </div>
+      </div>
+
+      <!-- Monitor Banner -->
+      <div class="monitor-callout">
+        <div>
+          <span class="builder-badge">Реализм медицинского уровня</span>
+          <h3 style="font-size: 1.75rem; font-weight: 700; margin-bottom: 1rem;">Клинический Монитор CardioSimulator</h3>
+          <p style="color: var(--text-muted); margin-bottom: 1.25rem;">
+            Точная имитация профессионального диагностического оборудования: скорость протяжки 25/50 мм/с, расчет ЭОС, фильтры сетевых наводок, мышечный тремор и артефакты дрейфа изолинии.
+          </p>
+          <div style="display: flex; gap: 1rem; flex-wrap: wrap;">
+            <span class="badge-pill">12 отведений</span>
+            <span class="badge-pill">Увеличение до 500%</span>
+            <span class="badge-pill">Звук пульса</span>
+            <span class="badge-pill">Измерительный циркуль</span>
+          </div>
+        </div>
+        <div>
+          <img src="img/monitor.png" alt="Монитор CardioSimulator" style="border-radius: var(--radius-md); border: 1px solid var(--border-glow);">
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       3D HEART & ELECTROPHYSIOLOGY
+       ========================================== -->
+  <section id="heart3d">
+    <div class="container">
+      <div class="heart-grid">
+        <div>
+          <span class="section-tag">Интерактивная Анатомия</span>
+          <h2 class="section-title">3D-Сердце и Наглядная Электрофизиология</h2>
+          <p class="section-desc">
+            Превратите абстрактную теорию в наглядный объёмный процесс. Студенты видят взаимосвязь между электрическими импульсами миокарда и графиком на ЭКГ-ленте.
+          </p>
+
+          <div class="heart-feature-grid">
+            <div class="heart-feature-card">
+              <div class="heart-feature-icon">⚡</div>
+              <div class="heart-feature-title">Волна возбуждения</div>
+              <div class="heart-feature-desc">Распространение импульса по синусовому узлу и ножкам Гиса.</div>
+            </div>
+            <div class="heart-feature-card">
+              <div class="heart-feature-icon">💔</div>
+              <div class="heart-feature-title">Зоны инфаркта</div>
+              <div class="heart-feature-desc">Точная локализация трансмурального и субэндокардиального некроза.</div>
+            </div>
+            <div class="heart-feature-card">
+              <div class="heart-feature-icon">🩸</div>
+              <div class="heart-feature-title">Коронарный кровоток</div>
+              <div class="heart-feature-desc">Перфузия ПКА, ЛКА и огибающей артерии.</div>
+            </div>
+            <div class="heart-feature-card">
+              <div class="heart-feature-icon">🔄</div>
+              <div class="heart-feature-title">Свободный разрез</div>
+              <div class="heart-feature-desc">Послойное сечение камер и клапанного аппарата.</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="mockup-frame">
+            <img src="img/app3d.png" alt="3D модель сердца в CardioSimulator" class="mockup-img">
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       BUILDERS SECTION
+       ========================================== -->
+  <section id="builders" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Персонализация</span>
+        <h2 class="section-title">Авторский Контент Без Ограничений</h2>
+        <p class="section-desc">
+          Преподаватели больше не ограничены базовым набором. Создавайте личные интерактивные курсы и оцифровывайте реальные ЭКГ из клинической практики.
+        </p>
+      </div>
+
+      <div class="builders-grid">
+        <!-- Builder 1 -->
+        <div class="glass-card builder-card">
+          <div class="builder-header">
+            <span class="builder-badge">Конструктор Курсов</span>
+            <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.75rem;">Notion-Style Редактор Лекций</h3>
+            <p style="color: var(--text-muted); font-size: 0.95rem;">
+              Удобный блочный редактор с поддержкой форматирования текста, формул KaTeX, таблиц и встраиванием интерактивных ссылок на живые ЭКГ.
+            </p>
+          </div>
+          <img src="img/courses.png" alt="Конструктор курсов" style="border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+        </div>
+
+        <!-- Builder 2 -->
+        <div class="glass-card builder-card">
+          <div class="builder-header">
+            <span class="builder-badge">Конструктор Патологий</span>
+            <h3 style="font-size: 1.5rem; font-weight: 700; margin-bottom: 0.75rem;">Оцифровка Бумажных ЭКГ</h3>
+            <p style="color: var(--text-muted); font-size: 0.95rem;">
+              Загружайте фото реальных бумажных пленок, используйте авто-оцифровку или ручную трассировку, с автоматическим расчетом производных отведений (aVR, aVL, aVF).
+            </p>
+          </div>
+          <img src="img/pathology.png" alt="Конструктор патологий" style="border-radius: var(--radius-md); border: 1px solid var(--border-color);">
+        </div>
+      </div>
+
+      <!-- Adaptive Plan Callout -->
+      <div class="glass-card" style="padding: 2rem; display: flex; align-items: center; justify-content: space-between; gap: 2rem; flex-wrap: wrap;">
+        <div>
+          <h4 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">📊 Адаптивный План Обучения</h4>
+          <p style="color: var(--text-muted); max-width: 600px;">
+            Отслеживайте успеваемость студентов в реальном времени, выявляйте сложные темы и автоматически формируйте повторные материалы.
+          </p>
+        </div>
+        <img src="img/adaptive.png" alt="Адаптивный план" style="height: 90px; border-radius: var(--radius-sm); border: 1px solid var(--border-color);">
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       ANTI-AI SECURITY SECTION
+       ========================================== -->
+  <section id="anti-ai" class="anti-ai-section">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Защита Аттестации</span>
+        <h2 class="section-title">Инновационная Система «Анти-ИИ»</h2>
+        <p class="section-desc">
+          Экзамен сдаёт студент, а не нейросеть. В эпоху генеративного ИИ мы переходим к аутентичной оценке клинического мышления и практических навыков.
+        </p>
+      </div>
+
+      <div class="anti-ai-grid">
+        <div class="glass-card anti-card">
+          <div class="anti-num">1</div>
+          <h4 class="anti-card-title">Техническая Изоляция</h4>
+          <p class="anti-card-text">Полный запрет скриншотов, захвата экрана и копирования текста во время экзамена.</p>
+        </div>
+
+        <div class="glass-card anti-card">
+          <div class="anti-num">2</div>
+          <h4 class="anti-card-title">Хронометрический Контроль</h4>
+          <p class="anti-card-text">Жесткие временные лимиты принятие решений, исключающие сторонний поиск.</p>
+        </div>
+
+        <div class="glass-card anti-card">
+          <div class="anti-num">3</div>
+          <h4 class="anti-card-title">Графо-Практика</h4>
+          <p class="anti-card-text">Задания на интерактивное рисование графиков ЭКГ и разметку интервалов.</p>
+        </div>
+
+        <div class="glass-card anti-card">
+          <div class="anti-num">4</div>
+          <h4 class="anti-card-title">Персонализация</h4>
+          <p class="anti-card-text">Автоматическая генерация уникальных вариантов параметров ЭКГ «на лету».</p>
+        </div>
+
+        <div class="glass-card anti-card">
+          <div class="anti-num">5</div>
+          <h4 class="anti-card-title">Поливариантные Кейсы</h4>
+          <p class="anti-card-text">Клинические задачи без единственного шаблонного ответа.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       PRICING & PACKAGES
+       ========================================== -->
+  <section id="pricing">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Комплектации & Оборудование</span>
+        <h2 class="section-title">Форм-Факторы и Варианты Поставки</h2>
+        <p class="section-desc">
+          Выберите оптимальный набор под задачи вашего учебного заведения или аккредитационного центра.
+        </p>
+      </div>
+
+      <!-- Form Factors Grid -->
+      <div class="form-factors-grid">
+        <div class="glass-card ff-card">
+          <img src="img/torso.png" alt="Полуторс" class="ff-img">
+          <h4 class="ff-title">1. Полуторс на подставке</h4>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">Компактный мобильный вариант для учебных аудиторий.</p>
+        </div>
+
+        <div class="glass-card ff-card">
+          <img src="img/manikin.png" alt="Полноростовой манекен" class="ff-img">
+          <h4 class="ff-title">2. Полноростовой Манекен</h4>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">Полное клиническое погружение для симуляционных центров.</p>
+        </div>
+
+        <div class="glass-card ff-card">
+          <img src="img/vest.png" alt="Универсальный жилет" class="ff-img">
+          <h4 class="ff-title">3. Универсальный Жилет</h4>
+          <p style="color: var(--text-muted); font-size: 0.9rem;">Надевается на стандартизированного пациента или любой манекен.</p>
+        </div>
+      </div>
+
+      <!-- Pricing Tiers -->
+      <div class="pricing-grid">
+        <!-- Tier 1 -->
+        <div class="glass-card pricing-card">
+          <div>
+            <h3 class="package-name">Базовый</h3>
+            <div class="package-target">Медицинский колледж</div>
+            <div class="package-ecg-count">5 000 <span style="font-size: 1rem; color: var(--text-muted);">ЭКГ</span></div>
+            <ul class="package-features">
+              <li class="feature-item"><span class="feature-check">✓</span> Торс-манекен (Компакт)</li>
+              <li class="feature-item"><span class="feature-check">✓</span> ПО CardioSimulator (Лицензия)</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Планшет управления по Wi-Fi</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Базовые ритмы и нормы</li>
+            </ul>
+          </div>
+          <button class="btn btn-secondary" onclick="openModal('Пакет Базовый')">Запросить стоимость</button>
+        </div>
+
+        <!-- Tier 2 (Popular) -->
+        <div class="glass-card pricing-card popular">
+          <div class="popular-badge">Самый популярный</div>
+          <div>
+            <h3 class="package-name">Расширенный</h3>
+            <div class="package-target">Медицинский университет</div>
+            <div class="package-ecg-count">20 000 <span style="font-size: 1rem; color: var(--text-muted);">ЭКГ</span></div>
+            <ul class="package-features">
+              <li class="feature-item"><span class="feature-check">✓</span> Полноростовой манекен / Торс</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Расширенная база патологий</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Модуль Оценки & ОСКЭ</li>
+              <li class="feature-item"><span class="feature-check">✓</span> 3D-модель сердца</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Система Анти-ИИ контроля</li>
+            </ul>
+          </div>
+          <button class="btn btn-primary" onclick="openModal('Пакет Расширенный')">Запросить стоимость</button>
+        </div>
+
+        <!-- Tier 3 -->
+        <div class="glass-card pricing-card">
+          <div>
+            <h3 class="package-name">Максимальный</h3>
+            <div class="package-target">Симуляционный центр</div>
+            <div class="package-ecg-count">40 000+ <span style="font-size: 1rem; color: var(--text-muted);">ЭКГ</span></div>
+            <ul class="package-features">
+              <li class="feature-item"><span class="feature-check">✓</span> Торс + Манекен + Жилет</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Полная база 40 000+ ЭКГ</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Все конструкторы (Курсы & ЭКГ)</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Неограниченные лицензии ПО</li>
+              <li class="feature-item"><span class="feature-check">✓</span> Персональное методическое сопровождение</li>
+            </ul>
+          </div>
+          <button class="btn btn-secondary" onclick="openModal('Пакет Максимальный')">Запросить стоимость</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       FAQ ACCORDION
+       ========================================== -->
+  <section id="faq" style="background: rgba(255,255,255,0.01);">
+    <div class="container">
+      <div class="section-header">
+        <span class="section-tag">Часто задаваемые вопросы</span>
+        <h2 class="section-title">Вопросы и ответы</h2>
+      </div>
+
+      <div class="faq-container">
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>Совместим ли манекен с имеющимися в нашей клинике электрокардиографами?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            Да! ECG Master 12k генерирует аутентичный физический ЭКГ-сигнал. Вы можете подключать любые реальные клинические 12-канальные электрокардиографы, прикроватные мониторы и дефибрилляторы без адаптеров.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>Каковы системные требования для ПО CardioSimulator?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            ПО CardioSimulator кроссплатформенно и оптимизировано для работы на Windows (10/11), Android (планшеты от 10") и macOS. Движок не требует дискретной видеокарты и работает плавно даже на бюджетных устройствах.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>Можем ли мы загружать свои редкие клинические случаи ЭКГ?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            Да. Встроенный «Конструктор патологий» позволяет загрузить фотографию или скан любой бумажной ЭКГ-плёнки, оцифровать её или разгрузить вручную с помощью 20-уровневого редактора.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>Как организовано проведение аккредитации по станциям ОСКЭ?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            В режиме ОСКЭ экран симулятора превращается в стандартную клиентскую станцию без названий ритмов и подсказок. Экзаменатор может запускать случайную генерацию сценариев и фиксировать результаты в автоматический чек-лист.
+          </div>
+        </div>
+
+        <div class="faq-item">
+          <button class="faq-question" onclick="toggleFaq(this)">
+            <span>Предусмотрено ли обучение и методическая поддержка?</span>
+            <span class="faq-icon">+</span>
+          </button>
+          <div class="faq-answer">
+            В комплект поставки входит полный пакет методических материалов, видеоуроков и инструкций. Для расширенных и максимальных комплектаций проводится онлайн/очное обучение преподавательского состава.
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==========================================
+       FINAL CTA & FOOTER
+       ========================================== -->
+  <section>
+    <div class="container">
+      <div class="cta-banner">
+        <h2 style="font-size: 2.5rem; font-weight: 800; margin-bottom: 1rem;">Готовы вывести обучение на новый уровень?</h2>
+        <p style="color: var(--text-muted); font-size: 1.15rem; max-width: 680px; margin: 0 auto 2rem auto;">
+          Запросите коммерческое предложение или согласуйте онлайн-демонстрацию работы CardioSimulator для вашей кафедры или симуляционного центра.
+        </p>
+        <div style="display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap;">
+          <button class="btn btn-emerald" onclick="openModal()">Запросить коммерческое предложение</button>
+          <a href="mailto:zakaz@vlnsim.ru" class="btn btn-secondary">Написать на почту zakaz@vlnsim.ru</a>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-grid">
+        <div>
+          <a href="#" class="logo-box">
+            <img src="vln_logo.svg" alt="VLN Logo" class="logo-img">
+            <span>ECG Master 12k</span>
+          </a>
+          <p class="footer-desc">
+            Передовые медицинские симуляции и программно-аппаратные комплексы для подготовки кардиологов и терапевтов.
+          </p>
+          <div class="platform-badges">
+            <span class="badge-pill">Windows</span>
+            <span class="badge-pill">Android</span>
+            <span class="badge-pill">macOS</span>
+            <span class="badge-pill">Web</span>
+          </div>
+        </div>
+
+        <div>
+          <h4 style="font-weight: 700; margin-bottom: 1rem;">Навигация</h4>
+          <ul class="footer-contacts">
+            <li><a href="#ecosystem">О симуляторе</a></li>
+            <li><a href="#modes">Клинические режимы</a></li>
+            <li><a href="#heart3d">3D-Сердце</a></li>
+            <li><a href="#builders">Конструкторы</a></li>
+            <li><a href="#pricing">Комплектации</a></li>
+          </ul>
+        </div>
+
+        <div>
+          <h4 style="font-weight: 700; margin-bottom: 1rem;">Контакты</h4>
+          <ul class="footer-contacts">
+            <li>📧 <a href="mailto:zakaz@vlnsim.ru">zakaz@vlnsim.ru</a></li>
+            <li>📞 <a href="tel:+79871729113">+7 987 17-29-113</a></li>
+            <li>🌐 <a href="https://vlnsim.ru" target="_blank">vlnsim.ru</a></li>
+            <li>👤 Николай Юрьевич</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="footer-bottom">
+        <p>© 2026 VLN — Advanced Health Simulations. Все права защищены.</p>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ==========================================
+       MODAL DIALOG
+       ========================================== -->
+  <div class="modal-overlay" id="demoModal">
+    <div class="glass-card modal-box">
+      <button class="modal-close" onclick="closeModal()">✕</button>
+      <h3 style="font-size: 1.75rem; font-weight: 700; margin-bottom: 0.5rem;" id="modalTitle">Запросить КП / Демо</h3>
+      <p style="color: var(--text-muted); font-size: 0.9rem; margin-bottom: 1.5rem;">
+        Заполните форму, и наш специалист свяжется с вами для предоставления спецификации и настройки онлайн-демо.
+      </p>
+
+      <form id="leadForm" onsubmit="handleFormSubmit(event)">
+        <div class="form-group">
+          <label class="form-label" for="userName">Ваше имя *</label>
+          <input type="text" id="userName" class="form-input" placeholder="Иван Иванов" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="userOrg">Учебное заведение / Организация *</label>
+          <input type="text" id="userOrg" class="form-input" placeholder="КГМУ / Медколледж №1" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="userContact">Телефон или Email *</label>
+          <input type="text" id="userContact" class="form-input" placeholder="+7 (999) 000-00-00 / mail@edu.ru" required>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label" for="userComment">Комментарий / Выбранный пакет</label>
+          <textarea id="userComment" class="form-textarea" rows="3" placeholder="Укажите нужный форм-фактор или вопрос..."></textarea>
+        </div>
+
+        <button type="submit" class="btn btn-primary" style="width: 100%;">Отправить заявку</button>
+      </form>
+
+      <div id="formSuccess" style="display: none; text-align: center; padding: 1.5rem 0;">
+        <div style="font-size: 3rem; margin-bottom: 0.5rem;">✅</div>
+        <h4 style="font-size: 1.25rem; font-weight: 700; margin-bottom: 0.5rem;">Заявка успешно отправлена!</h4>
+        <p style="color: var(--text-muted); font-size: 0.9rem;">Наш менеджер (Николай Юрьевич) свяжется с вами в ближайшее время.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==========================================
+       INTERACTIVE JAVASCRIPT
+       ========================================== -->
+  <script>
+    // Theme Switcher & Persistence Logic
+    function initTheme() {
+      const savedTheme = localStorage.getItem('vln_spa_theme') || 'dark';
+      if (savedTheme === 'light') {
+        document.documentElement.setAttribute('data-theme', 'light');
+        updateThemeBtnText('Светлая');
+      } else {
+        document.documentElement.removeAttribute('data-theme');
+        updateThemeBtnText('Темная');
+      }
+    }
+
+    function toggleTheme() {
+      const currentTheme = document.documentElement.getAttribute('data-theme');
+      if (currentTheme === 'light') {
+        document.documentElement.removeAttribute('data-theme');
+        localStorage.setItem('vln_spa_theme', 'dark');
+        updateThemeBtnText('Темная');
+      } else {
+        document.documentElement.setAttribute('data-theme', 'light');
+        localStorage.setItem('vln_spa_theme', 'light');
+        updateThemeBtnText('Светлая');
+      }
+    }
+
+    function updateThemeBtnText(themeName) {
+      const textSpan = document.querySelector('.theme-toggle-text');
+      if (textSpan) {
+        textSpan.innerText = themeName;
+      }
+    }
+
+    // Initialize Theme immediately on load
+    initTheme();
+
+    // Tab switching for 5 Clinical Modes
+    function switchTab(index) {
+      const tabs = document.querySelectorAll('.mode-tab-btn');
+      const cards = document.querySelectorAll('.mode-content-card');
+
+      tabs.forEach((tab, i) => {
+        if (i === index) {
+          tab.classList.add('active');
+        } else {
+          tab.classList.remove('active');
+        }
+      });
+
+      cards.forEach((card, i) => {
+        if (i === index) {
+          card.classList.add('active');
+        } else {
+          card.classList.remove('active');
+        }
+      });
+    }
+
+    // FAQ Accordion Toggle
+    function toggleFaq(button) {
+      const item = button.parentElement;
+      const isActive = item.classList.contains('active');
+
+      document.querySelectorAll('.faq-item').forEach(el => {
+        el.classList.remove('active');
+      });
+
+      if (!isActive) {
+        item.classList.add('active');
+      }
+    }
+
+    // Modal Dialog Controls
+    function openModal(packageName = '') {
+      const modal = document.getElementById('demoModal');
+      const commentInput = document.getElementById('userComment');
+      const title = document.getElementById('modalTitle');
+      
+      if (packageName) {
+        title.innerText = `Запрос: ${packageName}`;
+        commentInput.value = `Интересует ${packageName}`;
+      } else {
+        title.innerText = 'Запросить КП / Демо';
+      }
+
+      modal.classList.add('active');
+    }
+
+    function closeModal() {
+      const modal = document.getElementById('demoModal');
+      modal.classList.remove('active');
+      setTimeout(() => {
+        document.getElementById('leadForm').style.display = 'block';
+        document.getElementById('formSuccess').style.display = 'none';
+        document.getElementById('leadForm').reset();
+      }, 300);
+    }
+
+    // Lead Form Handler
+    function handleFormSubmit(event) {
+      event.preventDefault();
+      document.getElementById('leadForm').style.display = 'none';
+      document.getElementById('formSuccess').style.display = 'block';
+    }
+
+    // Smooth Scroll Active Link Highlight
+    window.addEventListener('scroll', () => {
+      const sections = document.querySelectorAll('section[id]');
+      const scrollPos = window.scrollY + 200;
+
+      sections.forEach(sec => {
+        const top = sec.offsetTop;
+        const height = sec.offsetHeight;
+        const id = sec.getAttribute('id');
+        const link = document.querySelector(`.nav-link[href="#${id}"]`);
+
+        if (link) {
+          if (scrollPos >= top && scrollPos < top + height) {
+            document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+            link.classList.add('active');
+          }
+        }
+      });
+    });
+  </script>
+</body>
+</html>

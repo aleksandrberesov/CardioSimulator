@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4.3. Остановка (отказ) синоатриального узла (sinus arrest)</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #b03a2e;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #fadbd8;
+            color: #b03a2e;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-green {
+            background: #c8e6e0;
+            color: #0f6b5c;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 4 · Нарушения проводимости → <span>4.3. Остановка (отказ) синоатриального узла (sinus arrest)</span></div>
+            <h1>📖 4.3. Остановка (отказ) синоатриального узла (sinus arrest)</h1>
+            <div class="subtitle">Временное прекращение генерации импульсов СА-узлом — причины, ЭКГ-критерии, клиника, лечение</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Sinus arrest (остановка синоатриального узла)</strong> — это временное <strong>прекращение генерации импульсов</strong> синоатриальным узлом, в результате чего на ЭКГ регистрируется <strong>пауза</strong>, во время которой отсутствуют зубцы P и комплексы QRS.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>Ключевые отличия sinus arrest от СА-блокады:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>При sinus arrest</strong> — <strong>СА-узел не генерирует</strong> электрический импульс (пауза не кратна предыдущим интервалам PP)</li>
+            <li><strong>При СА-блокаде</strong> — импульс <strong>генерируется</strong>, но <strong>не проводится</strong> к предсердиям (пауза кратна предыдущим интервалам PP или имеет периодику Венкебаха)</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Sinus arrest — это <strong>дисфункция генерации</strong> импульса, а не нарушения его проведения. Это ключевое отличие от СА-блокады.
+        </div>
+    </div>
+
+    <!-- ====== 2. ЭТИОЛОГИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Причины sinus arrest</span>
+            <span class="badge">Этиология</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Сердечные</text>
+                    <rect x="30" y="35" width="120" height="65" rx="4" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                    <text x="90" y="58" text-anchor="middle" font-size="8" fill="#2c3e50">СССУ, ИБС</text>
+                    <text x="90" y="75" text-anchor="middle" font-size="8" fill="#2c3e50">миокардит</text>
+                    <text x="90" y="92" text-anchor="middle" font-size="8" fill="#2c3e50">кардиомиопатии</text>
+                </svg>
+                <div class="caption">Сердечные причины</div>
+                <div class="sub-caption">СССУ, ИБС, миокардит</div>
+                <span class="path-mark">Основные</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Лекарственные</text>
+                    <rect x="30" y="35" width="120" height="65" rx="4" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                    <text x="90" y="58" text-anchor="middle" font-size="8" fill="#2c3e50">β-блокаторы</text>
+                    <text x="90" y="75" text-anchor="middle" font-size="8" fill="#2c3e50">верапамил</text>
+                    <text x="90" y="92" text-anchor="middle" font-size="8" fill="#2c3e50">дигоксин, амиодарон</text>
+                </svg>
+                <div class="caption">Лекарственные</div>
+                <div class="sub-caption">β-блокаторы, верапамил, дигоксин</div>
+                <span class="path-mark">Частые</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#8e44ad" font-weight="600">Другие</text>
+                    <rect x="30" y="35" width="120" height="65" rx="4" fill="#e4d5f0" stroke="#8e44ad" stroke-width="1.5"/>
+                    <text x="90" y="58" text-anchor="middle" font-size="8" fill="#2c3e50">Гиперваготония</text>
+                    <text x="90" y="75" text-anchor="middle" font-size="8" fill="#2c3e50">гиперкалиемия</text>
+                    <text x="90" y="92" text-anchor="middle" font-size="8" fill="#2c3e50">гипотиреоз</text>
+                </svg>
+                <div class="caption">Другие причины</div>
+                <div class="sub-caption">Гиперваготония, гиперкалиемия</div>
+                <span class="path-mark">Менее частые</span>
+            </div>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Основные причины sinus arrest:</strong>
+            <br>• <strong>Синдром слабости синусового узла (СССУ)</strong> — наиболее частая причина
+            <br>• <strong>Ишемическая болезнь сердца</strong> (особенно инфаркт нижней стенки)
+            <br>• <strong>Лекарственные средства</strong>: β-блокаторы, верапамил, дигоксин, амиодарон
+            <br>• <strong>Гиперваготония</strong> — выраженное влияние блуждающего нерва
+            <br>• <strong>Электролитные нарушения</strong> — гиперкалиемия
+            <br>• <strong>Миокардит</strong>, <strong>кардиомиопатии</strong>
+            <br>• <strong>Гипотиреоз</strong>
+            <br>• <strong>Инфильтративные заболевания</strong>: амилоидоз, саркоидоз
+        </div>
+    </div>
+
+    <!-- ====== 3. ЭКГ-КРИТЕРИИ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>ЭКГ-критерии sinus arrest</span>
+            <span class="badge">Диагностика</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="240" viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">ЭКГ-проявления sinus arrest</text>
+
+                <!-- Нормальный ритм -->
+                <rect x="30" y="45" width="150" height="50" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="105" y="68" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Синусовый ритм</text>
+                <text x="105" y="85" text-anchor="middle" font-size="8" fill="#27ae60">нормальные PP</text>
+
+                <!-- Стрелка -->
+                <line x1="180" y1="70" x2="210" y2="70" stroke="#2c3e50" stroke-width="2"/>
+                <text x="195" y="65" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Пауза -->
+                <rect x="210" y="45" width="150" height="50" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="285" y="68" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Пауза > 3 с</text>
+                <text x="285" y="85" text-anchor="middle" font-size="8" fill="#e74c3c">отсутствие P и QRS</text>
+
+                <!-- Стрелка -->
+                <line x1="360" y1="70" x2="390" y2="70" stroke="#2c3e50" stroke-width="2"/>
+                <text x="375" y="65" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Замещающий ритм -->
+                <rect x="390" y="45" width="150" height="50" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="465" y="68" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Замещающий ритм</text>
+                <text x="465" y="85" text-anchor="middle" font-size="8" fill="#f39c12">АВ-узловой</text>
+
+                <!-- Пример на ЭКГ -->
+                <text x="350" y="125" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Пример sinus arrest на ЭКГ</text>
+
+                <line x1="60" y1="150" x2="640" y2="150" stroke="#b0c4de" stroke-width="1.5"/>
+                <text x="60" y="170" text-anchor="start" font-size="9" fill="#7f8c8d">изолиния</text>
+
+                <!-- PQRST -->
+                <path d="M80,150 L90,130 L100,110 L110,110 L120,130 L130,150" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                <text x="105" y="103" text-anchor="middle" font-size="8" fill="#2980b9">P</text>
+                <path d="M140,150 L148,135 L155,120 L162,120 L170,135 L180,150" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="160" y="112" text-anchor="middle" font-size="8" fill="#27ae60">QRS</text>
+                <path d="M200,150 L215,130 L230,115 L245,130 L260,150" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+                <text x="230" y="108" text-anchor="middle" font-size="8" fill="#f39c12">T</text>
+
+                <!-- Пауза -->
+                <line x1="260" y1="150" x2="420" y2="150" stroke="#e74c3c" stroke-width="3" stroke-dasharray="6,4"/>
+                <text x="340" y="170" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">ПАУЗА > 3 с</text>
+                <text x="340" y="190" text-anchor="middle" font-size="8" fill="#e74c3c">отсутствие P, QRS, T</text>
+
+                <!-- Замещающий ритм -->
+                <path d="M420,150 L430,135 L440,120 L450,120 L460,135 L470,150" fill="none" stroke="#8e44ad" stroke-width="2.5"/>
+                <text x="445" y="112" text-anchor="middle" font-size="8" fill="#8e44ad">QRS (замещающий)</text>
+                <path d="M490,150 L505,135 L520,120 L535,135 L550,150" fill="none" stroke="#8e44ad" stroke-width="2.5"/>
+                <text x="520" y="112" text-anchor="middle" font-size="8" fill="#8e44ad">QRS</text>
+
+                <!-- Пояснение -->
+                <text x="350" y="225" text-anchor="middle" font-size="9" fill="#2c3e50">Пауза не кратна предыдущим интервалам PP</text>
+            </svg>
+            <div class="caption">📌 Sinus arrest: пауза > 3 с, отсутствие P и QRS, пауза не кратна предыдущим PP</div>
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Критерии sinus arrest:</strong>
+            <br>• <span class="cross">⚠️</span> <strong>Пауза > 3 с</strong> (в дневное время) — отсутствие зубцов P и комплексов QRS
+            <br>• <span class="cross">⚠️</span> Пауза <strong>не кратна</strong> предыдущим интервалам PP
+            <br>• <span class="cross">⚠️</span> После паузы — <strong>восстановление синусового ритма</strong> (или замещающий ритм)
+            <br>• <span class="cross">⚠️</span> <strong>Отсутствие связи</strong> с дыханием (в отличие от синусовой аритмии)
+            <br>• <span class="cross">⚠️</span> Часто сочетается с <strong>брадикардией</strong> и <strong>СССУ</strong>
+        </div>
+    </div>
+
+    <!-- ====== 4. ОТЛИЧИЯ ОТ СА-БЛОКАДЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Дифференциальная диагностика: sinus arrest vs. СА-блокада</span>
+            <span class="badge">Ключевые отличия</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="20" y1="100" x2="200" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Sinus arrest</text>
+                        <path d="M30,100 L40,80 L50,60 L60,60 L70,80 L80,100" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <text x="55" y="55" text-anchor="middle" font-size="7" fill="#2980b9">P</text>
+                        <path d="M80,100 L88,85 L95,70 L102,70 L110,85 L120,100" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <text x="100" y="65" text-anchor="middle" font-size="7" fill="#27ae60">QRS</text>
+                        <line x1="120" y1="100" x2="195" y2="100" stroke="#e74c3c" stroke-width="2" stroke-dasharray="6,4"/>
+                        <text x="155" y="115" text-anchor="middle" font-size="7" fill="#e74c3c">пауза</text>
+                        <text x="110" y="135" text-anchor="middle" font-size="7" fill="#e74c3c">не кратна PP</text>
+                    </svg>
+                    <div class="caption">Sinus arrest</div>
+                    <div class="sub-caption">Пауза не кратна PP</div>
+                    <span class="path-mark">Дисфункция генерации</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="20" y1="100" x2="200" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">СА-блокада II</text>
+                        <path d="M30,100 L40,80 L50,60 L60,60 L70,80 L80,100" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <text x="55" y="55" text-anchor="middle" font-size="7" fill="#2980b9">P</text>
+                        <path d="M80,100 L88,85 L95,70 L102,70 L110,85 L120,100" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <text x="100" y="65" text-anchor="middle" font-size="7" fill="#27ae60">QRS</text>
+                        <path d="M130,100 L140,80 L150,60 L160,60 L170,80 L180,100" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <text x="155" y="55" text-anchor="middle" font-size="7" fill="#2980b9">P</text>
+                        <path d="M180,100 L188,85 L195,70 L202,70 L210,85 L220,100" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <text x="200" y="65" text-anchor="middle" font-size="7" fill="#27ae60">QRS</text>
+                        <text x="110" y="135" text-anchor="middle" font-size="7" fill="#f39c12">выпадение PQRST</text>
+                    </svg>
+                    <div class="caption">СА-блокада II степени</div>
+                    <div class="sub-caption">Выпадение PQRST</div>
+                    <span class="path-mark">Нарушение проводимости</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Сравнительная характеристика:</strong>
+            <br><br>
+            <strong>Sinus arrest:</strong>
+            <br>• <strong>Механизм:</strong> СА-узел <span class="path">не генерирует</span> импульс
+            <br>• <strong>Пауза:</strong> <span class="path">не кратна</span> предыдущим PP
+            <br>• <strong>ЭКГ:</strong> внезапное исчезновение P и QRS
+            <br>• <strong>Причины:</strong> СССУ, лекарства, гиперваготония
+            <br>• <strong>Лечение:</strong> кардиостимуляция (при симптомах)
+            <br><br>
+            <strong>СА-блокада II степени:</strong>
+            <br>• <strong>Механизм:</strong> импульс <span class="path">генерируется</span>, но <span class="path">не проводится</span>
+            <br>• <strong>Пауза:</strong> <span class="path">кратна</span> предыдущим PP (тип II) или имеет периодику Венкебаха (тип I)
+            <br>• <strong>ЭКГ:</strong> периодическое выпадение PQRST
+            <br>• <strong>Причины:</strong> те же, что и при sinus arrest
+            <br>• <strong>Лечение:</strong> кардиостимуляция (тип II — всегда, тип I — при симптомах)
+        </div>
+    </div>
+
+    <!-- ====== 5. КЛИНИЧЕСКОЕ ЗНАЧЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Клиническое значение sinus arrest</span>
+            <span class="badge">Прогноз и лечение</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Клинические проявления</text>
+                        <rect x="30" y="35" width="160" height="70" rx="4" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="110" y="58" text-anchor="middle" font-size="8" fill="#2c3e50">• Синкопе</text>
+                        <text x="110" y="75" text-anchor="middle" font-size="8" fill="#2c3e50">• Головокружение</text>
+                        <text x="110" y="92" text-anchor="middle" font-size="8" fill="#2c3e50">• Приступы МАС</text>
+                    </svg>
+                    <div class="caption">Клинические проявления</div>
+                    <div class="sub-caption">Синкопе, головокружение, приступы МАС</div>
+                    <span class="path-mark">Симптомы</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Клиническое значение:</strong>
+                    <br>• <span class="cross">⚠️</span> <strong>Паузы > 3 с</strong> с клиническими симптомами — <span class="path">абсолютное показание к кардиостимуляции</span>
+                    <br>• <span class="cross">⚠️</span> <strong>Паузы > 5 с</strong> — даже без симптомов требуют <span class="path">немедленной госпитализации</span>
+                    <br>• <span class="cross">⚠️</span> <strong>Приступы Морганьи–Адамса–Стокса</strong> — жизнеугрожающее состояние
+                    <br>• <span class="cross">⚠️</span> <strong>Риск внезапной смерти</strong> при длительной асистолии
+                    <br><br>
+                    <strong>Лечение:</strong>
+                    <br>• <span class="path">Имплантация кардиостимулятора</span> (при симптомах)
+                    <br>• Отмена проаритмогенных препаратов
+                    <br>• Лечение основного заболевания
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>Пауза > 5 с</strong> — требует немедленной оценки и решения о стимуляции
+            <br>• <strong>Приступы МАС</strong> — неотложное состояние, требующее временной кардиостимуляции
+            <br>• <strong>Сочетание с фибрилляцией предсердий</strong> — синдром «брадикардии-тахикардии»
+        </div>
+    </div>
+
+    <!-- ====== 6. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица sinus arrest</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Остановка синоатриального узла (sinus arrest) — резюме:</strong>
+            <br><br>
+            <strong>Определение:</strong> временное прекращение генерации импульсов СА-узлом
+            <br><br>
+            <strong>ЭКГ-критерии:</strong>
+            <br>• Пауза > 3 с (отсутствие P и QRS)
+            <br>• Пауза <span class="path">не кратна</span> предыдущим PP
+            <br>• Восстановление синусового ритма или замещающий ритм
+            <br><br>
+            <strong>Отличие от СА-блокады:</strong>
+            <br>• Sinus arrest — <strong>дисфункция генерации</strong> импульса
+            <br>• СА-блокада — <strong>нарушение проведения</strong> импульса
+            <br><br>
+            <strong>Причины:</strong> СССУ, ИБС, лекарства, гиперваготония, гиперкалиемия
+            <br><br>
+            <strong>Клиника:</strong> синкопе, головокружение, приступы МАС
+            <br><br>
+            <strong>Лечение:</strong> <span class="path">имплантация кардиостимулятора</span> (при симптомах)
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

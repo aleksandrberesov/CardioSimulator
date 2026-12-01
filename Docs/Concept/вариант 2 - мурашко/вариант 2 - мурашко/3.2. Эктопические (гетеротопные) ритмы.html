@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3.2. Эктопические (гетеротопные) ритмы</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #b03a2e;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #fadbd8;
+            color: #b03a2e;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-green {
+            background: #c8e6e0;
+            color: #0f6b5c;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 3 · Нарушения ритма сердца → <span>3.2. Эктопические (гетеротопные) ритмы</span></div>
+            <h1>📖 3.2. Эктопические (гетеротопные) ритмы</h1>
+            <div class="subtitle">Медленные (замещающие) ритмы, ускоренные эктопические ритмы, миграция водителя ритма</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Эктопические (гетеротопные) ритмы</strong> — это нарушения ритма, при которых <strong>источником возбуждения становится не СА-узел</strong>, а другие участки проводящей системы сердца (предсердия, АВ-узел, пучок Гиса, волокна Пуркинье).
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>К гетеротопным ритмам относятся:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>3.2.1</strong> Медленные (замещающие) выскальзывающие ритмы и комплексы</li>
+            <li><strong>3.2.2</strong> Ускоренные эктопические ритмы, или непароксизмальная тахикардия</li>
+            <li><strong>3.2.3</strong> Миграция суправентрикулярного водителя ритма</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Гетеротопные ритмы возникают, когда <strong>СА-узел по какой-то причине не может выполнять свою функцию</strong> (брадикардия, остановка, СА-блокада) или когда эктопический центр становится более активным (ускоренные ритмы).
+        </div>
+    </div>
+
+    <!-- ====== 2. ЗАМЕЩАЮЩИЕ РИТМЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.2.1 Медленные (замещающие) выскальзывающие ритмы и комплексы</span>
+            <span class="badge">Эскап-ритмы</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="240" viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Замещающие (выскальзывающие) ритмы и комплексы</text>
+
+                <!-- Пауза -->
+                <rect x="30" y="45" width="190" height="170" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="125" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Пауза > 1,5–2 с</text>
+                <line x1="50" y1="95" x2="200" y2="95" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,95 L70,75 L80,55 L90,55 L100,75 L110,95" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <line x1="110" y1="95" x2="190" y2="95" stroke="#b0c4de" stroke-width="1" stroke-dasharray="4,3"/>
+                <text x="125" y="125" text-anchor="middle" font-size="8" fill="#2980b9">пауза</text>
+                <text x="125" y="145" text-anchor="middle" font-size="8" fill="#2980b9">(sinus arrest</text>
+                <text x="125" y="160" text-anchor="middle" font-size="8" fill="#2980b9">или СА-блокада)</text>
+
+                <!-- Замещающий комплекс -->
+                <rect x="245" y="45" width="190" height="170" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="340" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Замещающий комплекс</text>
+                <line x1="265" y1="95" x2="415" y2="95" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M275,95 L285,75 L295,55 L305,55 L315,75 L325,95" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <line x1="325" y1="95" x2="345" y2="95" stroke="#b0c4de" stroke-width="1" stroke-dasharray="4,3"/>
+                <!-- Эктопический комплекс -->
+                <path d="M345,95 L355,75 L365,55 L375,55 L385,75 L395,95" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="340" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">эктопический</text>
+                <text x="340" y="145" text-anchor="middle" font-size="8" fill="#e74c3c">комплекс</text>
+                <text x="340" y="165" text-anchor="middle" font-size="8" fill="#e74c3c">(АВ-узловой</text>
+                <text x="340" y="180" text-anchor="middle" font-size="8" fill="#e74c3c">или желудочковый)</text>
+
+                <!-- Замещающий ритм -->
+                <rect x="460" y="45" width="210" height="170" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="565" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Замещающий ритм</text>
+                <line x1="480" y1="95" x2="650" y2="95" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M490,95 L500,75 L510,55 L520,55 L530,75 L540,95" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M550,95 L560,75 L570,55 L580,55 L590,75 L600,95" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M610,95 L620,75 L630,55 L640,55 L650,75 L660,95" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="565" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">ЧСС 40–60</text>
+                <text x="565" y="145" text-anchor="middle" font-size="8" fill="#e74c3c">(АВ-узловой)</text>
+                <text x="565" y="165" text-anchor="middle" font-size="8" fill="#e74c3c">или 20–40</text>
+                <text x="565" y="180" text-anchor="middle" font-size="8" fill="#e74c3c">(желудочковый)</text>
+            </svg>
+            <div class="caption">📌 Механизм замещающих ритмов: при паузе > 1,5–2 с активируется эктопический центр</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Замещающие (выскальзывающие) ритмы и комплексы</strong> — это пассивные эктопические ритмы, которые возникают <strong>при угнетении СА-узла</strong> (синусовая брадикардия, остановка СА-узла, СА-блокада).
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Характеристика замещающих ритмов:</strong>
+            <br>• <strong>Механизм:</strong> при паузе > 1,5–2 с «включается» эктопический центр
+            <br>• <strong>ЧСС:</strong> зависит от уровня эктопического центра
+            <br>&nbsp;&nbsp;— <strong>Предсердный ритм:</strong> 50–70 уд/мин
+            <br>&nbsp;&nbsp;— <strong>АВ-узловой ритм:</strong> 40–60 уд/мин
+            <br>&nbsp;&nbsp;— <strong>Идиовентрикулярный ритм:</strong> 20–40 уд/мин
+            <br>• <strong>Одиночные комплексы:</strong> могут быть преждевременными или выскальзывающими
+            <br>• <strong>Важно:</strong> замещающие ритмы — <strong>защитный механизм</strong>, предотвращающий асистолию
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">АВ-узловой ритм</text>
+                        <path d="M40,80 L50,60 L60,40 L70,40 L80,60 L90,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                        <text x="65" y="35" text-anchor="middle" font-size="7" fill="#f39c12">P</text>
+                        <path d="M110,80 L120,65 L130,50 L140,50 L150,65 L160,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                        <text x="135" y="45" text-anchor="middle" font-size="7" fill="#f39c12">QRS</text>
+                        <text x="100" y="100" text-anchor="middle" font-size="7" fill="#f39c12">P отрицательный в II, III, aVF</text>
+                    </svg>
+                    <div class="caption">АВ-узловой замещающий ритм</div>
+                    <div class="sub-caption">ЧСС 40–60, P ретроградный</div>
+                    <span class="path-mark">Эктопия</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Идиовентрикулярный</text>
+                        <path d="M40,80 L50,65 L60,50 L70,50 L80,65 L90,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="65" y="45" text-anchor="middle" font-size="7" fill="#e74c3c">QRS</text>
+                        <path d="M110,80 L120,65 L130,50 L140,50 L150,65 L160,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="135" y="45" text-anchor="middle" font-size="7" fill="#e74c3c">QRS</text>
+                        <text x="100" y="100" text-anchor="middle" font-size="7" fill="#e74c3c">ЧСС 20–40, QRS широкий</text>
+                    </svg>
+                    <div class="caption">Идиовентрикулярный ритм</div>
+                    <div class="sub-caption">ЧСС 20–40, широкий QRS, АВ-диссоциация</div>
+                    <span class="path-mark">Критический</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• <strong>Идиовентрикулярный ритм</strong> (ЧСС < 40) — преасистолическое состояние
+            <br>• При наличии симптомов (головокружение, синкопе) — <strong>показание к кардиостимуляции</strong>
+            <br>• Замещающие ритмы требуют выявления причины дисфункции СА-узла
+        </div>
+    </div>
+
+    <!-- ====== 3. УСКОРЕННЫЕ ЭКТОПИЧЕСКИЕ РИТМЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.2.2 Ускоренные эктопические ритмы</span>
+            <span class="badge">Непароксизмальная тахикардия</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Ускоренные эктопические ритмы (непароксизмальная тахикардия)</text>
+
+                <!-- Предсердный -->
+                <rect x="30" y="45" width="190" height="135" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="125" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Предсердный</text>
+                <line x1="50" y1="90" x2="200" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,90 L70,70 L80,50 L90,50 L100,70 L110,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <path d="M90,90 L100,70 L110,50 L120,50 L130,70 L140,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <path d="M120,90 L130,70 L140,50 L150,50 L160,70 L170,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="125" y="120" text-anchor="middle" font-size="8" fill="#27ae60">ЧСС 70–100</text>
+                <text x="125" y="135" text-anchor="middle" font-size="8" fill="#27ae60">P изменён</text>
+
+                <!-- АВ-узловой -->
+                <rect x="245" y="45" width="190" height="135" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="340" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">АВ-узловой</text>
+                <line x1="265" y1="90" x2="415" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M275,90 L285,70 L295,50 L305,50 L315,70 L325,90" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <path d="M305,90 L315,70 L325,50 L335,50 L345,70 L355,90" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <path d="M335,90 L345,70 L355,50 L365,50 L375,70 L385,90" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <text x="340" y="120" text-anchor="middle" font-size="8" fill="#f39c12">ЧСС 70–100</text>
+                <text x="340" y="135" text-anchor="middle" font-size="8" fill="#f39c12">P ретроградный</text>
+
+                <!-- Желудочковый -->
+                <rect x="460" y="45" width="210" height="135" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="565" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Желудочковый</text>
+                <line x1="480" y1="90" x2="650" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M490,90 L500,70 L510,50 L520,50 L530,70 L540,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M520,90 L530,70 L540,50 L550,50 L560,70 L570,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M550,90 L560,70 L570,50 L580,50 L590,70 L600,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="565" y="120" text-anchor="middle" font-size="8" fill="#e74c3c">ЧСС 70–100</text>
+                <text x="565" y="135" text-anchor="middle" font-size="8" fill="#e74c3c">QRS широкий</text>
+            </svg>
+            <div class="caption">📌 Ускоренные эктопические ритмы: предсердный, АВ-узловой и желудочковый</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Ускоренные эктопические ритмы (непароксизмальная тахикардия)</strong> — это ритмы, при которых эктопический центр генерирует импульсы с частотой, <strong>превышающей нормальный синусовый ритм</strong>, но не достигающей пароксизмальной тахикардии (> 100–120 уд/мин).
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Критерии ускоренных эктопических ритмов:</strong>
+            <br>• <strong>ЧСС:</strong> <span class="highlight">70–100 уд/мин</span> (иногда до 120)
+            <br>• <strong>Начало и окончание:</strong> постепенные (не внезапные, как при пароксизмальной тахикардии)
+            <br>• <strong>Эктопический источник:</strong> предсердия, АВ-узел, желудочки
+            <br>• <strong>Конкуренция с синусовым ритмом:</strong> возможна АВ-диссоциация
+            <br>• <strong>Клиническое значение:</strong> часто доброкачественные, но требуют наблюдения
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Локализация ускоренных эктопических ритмов:</strong>
+            <br>• <strong>Предсердный:</strong> P изменён (отрицательный в II, III, aVF), QRS узкий
+            <br>• <strong>АВ-узловой:</strong> P ретроградный (отрицательный в II, III, aVF), QRS узкий, может быть P после QRS
+            <br>• <strong>Желудочковый:</strong> QRS широкий (> 0,12 с), АВ-диссоциация, P отсутствует или не связан с QRS
+            <br>• <strong>Причины:</strong> интоксикация сердечными гликозидами, ИБС, миокардит, электролитные нарушения
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Ускоренный АВ-узловой ритм (ЧСС 70–100) часто встречается при <strong>интоксикации сердечными гликозидами</strong>. Сочетание с «корытообразной» депрессией ST подтверждает диагноз.
+        </div>
+    </div>
+
+    <!-- ====== 4. МИГРАЦИЯ ВОДИТЕЛЯ РИТМА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.2.3 Миграция суправентрикулярного водителя ритма</span>
+            <span class="badge">Блуждающий водитель</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Миграция суправентрикулярного водителя ритма</text>
+
+                <!-- СА-узел -->
+                <rect x="30" y="45" width="150" height="135" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="105" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">СА-узел</text>
+                <line x1="50" y1="90" x2="160" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,90 L70,70 L80,50 L90,50 L100,70 L110,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="105" y="115" text-anchor="middle" font-size="8" fill="#27ae60">P синусовый</text>
+                <text x="105" y="130" text-anchor="middle" font-size="8" fill="#27ae60">(+, II, III, aVF)</text>
+
+                <!-- Стрелка -->
+                <line x1="180" y1="110" x2="210" y2="110" stroke="#2c3e50" stroke-width="2"/>
+                <text x="195" y="105" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Предсердие -->
+                <rect x="210" y="45" width="150" height="135" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="285" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Предсердие</text>
+                <line x1="230" y1="90" x2="340" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M240,90 L250,75 L260,60 L270,60 L280,75 L290,90" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <text x="285" y="115" text-anchor="middle" font-size="8" fill="#f39c12">P изменён</text>
+                <text x="285" y="130" text-anchor="middle" font-size="8" fill="#f39c12">(отрицательный</text>
+                <text x="285" y="145" text-anchor="middle" font-size="8" fill="#f39c12">в II, III, aVF)</text>
+
+                <!-- Стрелка -->
+                <line x1="360" y1="110" x2="390" y2="110" stroke="#2c3e50" stroke-width="2"/>
+                <text x="375" y="105" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- АВ-узел -->
+                <rect x="390" y="45" width="150" height="135" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="465" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">АВ-узел</text>
+                <line x1="410" y1="90" x2="520" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M420,90 L430,75 L440,60 L450,60 L460,75 L470,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="465" y="115" text-anchor="middle" font-size="8" fill="#e74c3c">P ретроградный</text>
+                <text x="465" y="130" text-anchor="middle" font-size="8" fill="#e74c3c">или отсутствует</text>
+            </svg>
+            <div class="caption">📌 Миграция водителя ритма: постепенное перемещение источника возбуждения от СА-узла к АВ-узлу</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Миграция суправентрикулярного водителя ритма</strong> — это состояние, при котором <strong>водитель ритма постепенно перемещается</strong> от СА-узла к нижележащим отделам проводящей системы (предсердия, АВ-узел) и обратно.
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Критерии миграции водителя ритма:</strong>
+            <br>• <strong>Изменение морфологии P</strong> от комплекса к комплексу
+            <br>• <strong>Изменение интервала P–Q(R)</strong> (от нормального до укороченного)
+            <br>• <strong>Изменение ЧСС</strong> (небольшие колебания)
+            <br>• <strong>Отсутствие связи</strong> с дыханием (в отличие от синусовой аритмии)
+            <br>• <strong>Доброкачественное состояние</strong>, часто у молодых, при ваготонии
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Характеристика миграции водителя ритма:</strong>
+            <br>• <strong>СА-узел:</strong> P положительный в I, II, aVF, P–Q 0,12–0,20 с
+            <br>• <strong>Предсердие:</strong> P отрицательный или изменённый, P–Q 0,12–0,20 с
+            <br>• <strong>АВ-узел:</strong> P ретроградный (отрицательный в II, III, aVF) или отсутствует, P–Q < 0,12 с
+            <br>• <strong>Переход</strong> от одного типа к другому происходит плавно, без резких скачков
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Миграцию водителя ритма часто путают с синусовой аритмией. Отличие: при миграции <strong>меняется форма зубца P</strong>, а не только интервалы R–R.
+        </div>
+    </div>
+
+    <!-- ====== 5. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица эктопических (гетеротопных) ритмов</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Эктопические (гетеротопные) ритмы — резюме:</strong>
+            <br><br>
+            <strong>Замещающие (выскальзывающие) ритмы:</strong>
+            <br>• Возникают при паузе > 1,5–2 с (брадикардия, СА-блокада, sinus arrest)
+            <br>• <strong>Предсердный:</strong> 50–70, P изменён
+            <br>• <strong>АВ-узловой:</strong> 40–60, P ретроградный или отсутствует
+            <br>• <strong>Идиовентрикулярный:</strong> 20–40, QRS широкий — <span class="path">критическая брадикардия</span>
+            <br><br>
+            <strong>Ускоренные эктопические ритмы (непароксизмальная тахикардия):</strong>
+            <br>• ЧСС 70–100, начало и окончание постепенные
+            <br>• <strong>Предсердный:</strong> P изменён, QRS узкий
+            <br>• <strong>АВ-узловой:</strong> P ретроградный, QRS узкий
+            <br>• <strong>Желудочковый:</strong> QRS широкий, АВ-диссоциация
+            <br><br>
+            <strong>Миграция водителя ритма:</strong>
+            <br>• Постепенное изменение морфологии P, P–Q и ЧСС
+            <br>• Перемещение от СА-узла → предсердия → АВ-узел и обратно
+            <br>• <strong>Доброкачественное состояние</strong>, требует дифференцировки с синусовой аритмией
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

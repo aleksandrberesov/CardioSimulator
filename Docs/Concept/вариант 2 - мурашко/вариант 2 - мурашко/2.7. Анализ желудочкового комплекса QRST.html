@@ -1,0 +1,938 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.7. Анализ желудочкового комплекса QRST</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .four-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .four-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.7. Анализ желудочкового комплекса QRST</span></div>
+            <h1>📖 2.7. Анализ желудочкового комплекса QRST</h1>
+            <div class="subtitle">Детальная оценка QRS, сегмента ST, зубца T и интервала QT</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Анализ желудочкового комплекса QRST</strong> — это комплексная оценка всех компонентов, отражающих электрическую активность желудочков сердца:
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>Комплекс QRS</strong> — деполяризация (возбуждение) желудочков</li>
+            <li><strong>Сегмент ST</strong> — период между деполяризацией и реполяризацией</li>
+            <li><strong>Зубец T</strong> — реполяризация (восстановление) желудочков</li>
+            <li><strong>Интервал QT</strong> — полный цикл де- и реполяризации желудочков</li>
+        </ul>
+        <div class="desc-text">
+            <strong>Клиническое значение анализа QRST:</strong>
+            <br>• Диагностика <strong>внутрижелудочковых блокад</strong> (ширина QRS)
+            <br>• Выявление <strong>гипертрофии миокарда</strong> (амплитуда зубцов)
+            <br>• Обнаружение <strong>некроза</strong> (патологический Q) и <strong>ишемии</strong> (изменения ST–T)
+            <br>• Оценка <strong>реполяризации</strong> и риска <strong>аритмий</strong> (интервал QT)
+            <br>• Дифференциальная диагностика <strong>инфаркта миокарда</strong> и <strong>перикардита</strong>
+        </div>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Анализ QRST должен проводиться <strong>во всех 12 отведениях</strong> с оценкой каждого компонента в отдельности и в совокупности.
+        </div>
+    </div>
+
+    <!-- ====== 2. АНАЛИЗ КОМПЛЕКСА QRS ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.7.1 Анализ комплекса QRS</span>
+            <span class="badge">Деполяризация желудочков</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="240" viewBox="0 0 700 240" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Анализ комплекса QRS — схематическое изображение</text>
+
+                <!-- Изолиния -->
+                <line x1="60" y1="140" x2="640" y2="140" stroke="#b0c4de" stroke-width="1.5"/>
+                <text x="60" y="160" text-anchor="start" font-size="9" fill="#7f8c8d">изолиния</text>
+
+                <!-- Q -->
+                <path d="M100,140 L110,115 L120,140" fill="none" stroke="#2980b9" stroke-width="3"/>
+                <text x="110" y="108" text-anchor="middle" font-size="12" fill="#2980b9" font-weight="600">Q</text>
+
+                <!-- R -->
+                <path d="M120,140 L135,80 L150,140" fill="none" stroke="#27ae60" stroke-width="3"/>
+                <text x="135" y="70" text-anchor="middle" font-size="12" fill="#27ae60" font-weight="600">R</text>
+
+                <!-- S -->
+                <path d="M150,140 L165,115 L175,140" fill="none" stroke="#f39c12" stroke-width="3"/>
+                <text x="165" y="108" text-anchor="middle" font-size="12" fill="#f39c12" font-weight="600">S</text>
+
+                <!-- Длительность QRS -->
+                <line x1="100" y1="170" x2="175" y2="170" stroke="#e74c3c" stroke-width="2.5"/>
+                <text x="137" y="190" text-anchor="middle" font-size="10" fill="#e74c3c" font-weight="600">QRS = 0,06–0,10 с</text>
+
+                <!-- Размеры -->
+                <line x1="100" y1="140" x2="100" y2="115" stroke="#e74c3c" stroke-width="1" stroke-dasharray="3,3"/>
+                <text x="90" y="128" text-anchor="end" font-size="7" fill="#e74c3c">≤ 1/4 R</text>
+                <line x1="100" y1="145" x2="120" y2="145" stroke="#2980b9" stroke-width="1" stroke-dasharray="3,3"/>
+                <text x="110" y="158" text-anchor="middle" font-size="7" fill="#2980b9">≤ 0,03 с</text>
+
+                <!-- QRS в грудных отведениях -->
+                <text x="350" y="220" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="500">Прогрессия R в грудных отведениях: V1 (rS) → V3–V4 (переход) → V6 (Rs)</text>
+            </svg>
+            <div class="caption">📌 Схематическое изображение комплекса QRS с указанием параметров для оценки</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Анализ комплекса QRS включает:</strong>
+        </div>
+
+        <!-- ====== 2.7.1.1 Амплитуда ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:0.5rem;">
+            <span>2.7.1.1 Оценка амплитуды зубцов QRS</span>
+            <span class="badge">Вольтаж</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">Нормальный вольтаж</text>
+                        <path d="M50,80 L60,60 L70,35 L80,35 L90,60 L100,80" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                        <text x="75" y="28" text-anchor="middle" font-size="9" fill="#27ae60">R</text>
+
+                        <line x1="70" y1="80" x2="70" y2="35" stroke="#e74c3c" stroke-width="1" stroke-dasharray="3,3"/>
+                        <text x="55" y="58" text-anchor="end" font-size="7" fill="#e74c3c">норма</text>
+                    </svg>
+                    <div class="caption">Нормальный вольтаж</div>
+                    <div class="sub-caption">Амплитуда в пределах нормы</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#e67e22" font-weight="600">Высокий вольтаж</text>
+                        <path d="M50,80 L60,60 L70,15 L80,15 L90,60 L100,80" fill="none" stroke="#e67e22" stroke-width="2.5"/>
+                        <text x="75" y="10" text-anchor="middle" font-size="9" fill="#e67e22">R</text>
+
+                        <line x1="70" y1="80" x2="70" y2="15" stroke="#e74c3c" stroke-width="1" stroke-dasharray="3,3"/>
+                        <text x="55" y="48" text-anchor="end" font-size="7" fill="#e74c3c">&gt; норма</text>
+                        <text x="100" y="100" text-anchor="middle" font-size="7" fill="#e67e22">гипертрофия</text>
+                    </svg>
+                    <div class="caption">Высокий вольтаж</div>
+                    <div class="sub-caption">Увеличение амплитуды R</div>
+                    <span class="path-mark">Гипертрофия</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка амплитуды QRS:</strong>
+            <br>• <strong>Норма:</strong> амплитуда зубцов в пределах возрастных норм
+            <br>• <strong>Высокий вольтаж:</strong> увеличение амплитуды R — может указывать на <span style="color:#e67e22;font-weight:600;">гипертрофию миокарда</span>
+            <br>• <strong>Низкий вольтаж:</strong> уменьшение амплитуды всех зубцов — <span style="color:#7f8c8d;font-weight:600;">перикардит</span>, <span style="color:#7f8c8d;font-weight:600;">ожирение</span>, <span style="color:#7f8c8d;font-weight:600;">эмфизема</span>
+            <br>• <strong>Индекс Соколова–Лайона:</strong> S V1 + R V5/V6 ≤ 35 мм (норма)
+            <br>• <strong>Корнельский индекс:</strong> R aVL + S V3 ≤ 28 мм (муж.) / ≤ 20 мм (жен.)
+        </div>
+
+        <!-- ====== 2.7.1.2 Длительность QRS ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:1.5rem;">
+            <span>2.7.1.2 Оценка длительности QRS</span>
+            <span class="badge">Ширина комплекса</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">Нормальная ширина</text>
+                        <path d="M50,80 L60,60 L70,35 L80,35 L90,60 L100,80" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+
+                        <line x1="50" y1="85" x2="100" y2="85" stroke="#2980b9" stroke-width="1.5"/>
+                        <text x="75" y="98" text-anchor="middle" font-size="7" fill="#2980b9">0,06–0,10 с</text>
+                    </svg>
+                    <div class="caption">Нормальная ширина QRS</div>
+                    <div class="sub-caption">0,06–0,10 с</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Уширенный QRS</text>
+                        <path d="M40,80 L50,60 L60,35 L70,35 L80,60 L90,80" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <path d="M90,80 L100,60 L110,35 L120,35 L130,60 L140,80" fill="none" stroke="#e74c3c" stroke-width="1.5" opacity="0.6"/>
+
+                        <line x1="40" y1="85" x2="140" y2="85" stroke="#e74c3c" stroke-width="1.5"/>
+                        <text x="90" y="98" text-anchor="middle" font-size="7" fill="#e74c3c">&gt; 0,12 с</text>
+                        <text x="100" y="108" text-anchor="middle" font-size="7" fill="#e74c3c">блокада</text>
+                    </svg>
+                    <div class="caption">Уширенный QRS</div>
+                    <div class="sub-caption">&gt; 0,12 с — блокада ножек</div>
+                    <span class="path-mark">Блокада</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка длительности QRS:</strong>
+            <br>• <strong>Норма:</strong> <span class="highlight">0,06–0,10 с</span> (1,5–2,5 клетки при 25 мм/с)
+            <br>• <strong>Уширение 0,10–0,11 с:</strong> <span style="color:#f39c12;font-weight:600;">неполная блокада ножек пучка Гиса</span>
+            <br>• <strong>Уширение > 0,12 с:</strong> <span style="color:#e74c3c;font-weight:600;">полная блокада ножек пучка Гиса</span>
+            <br>• <strong>Измерение:</strong> от начала зубца Q (или R) до конца зубца S
+            <br>• <strong>В отведении</strong> с максимальной длительностью QRS
+        </div>
+
+        <!-- ====== 2.7.1.3 Патологический Q ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:1.5rem;">
+            <span>2.7.1.3 Выявление патологических зубцов Q</span>
+            <span class="badge-red">Признак некроза</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">Нормальный Q</text>
+                        <path d="M50,80 L60,60 L70,80" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                        <path d="M70,80 L80,40 L90,80" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+
+                        <text x="60" y="55" text-anchor="middle" font-size="7" fill="#27ae60">Q</text>
+                        <text x="80" y="35" text-anchor="middle" font-size="7" fill="#27ae60">R</text>
+                        <text x="100" y="95" text-anchor="middle" font-size="6" fill="#27ae60">≤ 1/4 R, ≤ 0,03 с</text>
+                    </svg>
+                    <div class="caption">Нормальный Q</div>
+                    <div class="sub-caption">≤ 1/4 R, ≤ 0,03 с</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="30" y1="80" x2="170" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Патологический Q</text>
+                        <path d="M45,80 L55,40 L65,80" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <path d="M65,80 L75,45 L85,80" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+
+                        <text x="55" y="35" text-anchor="middle" font-size="7" fill="#e74c3c">Q</text>
+                        <text x="75" y="40" text-anchor="middle" font-size="7" fill="#e74c3c">R</text>
+                        <text x="100" y="95" text-anchor="middle" font-size="6" fill="#e74c3c">&gt; 1/4 R, &gt; 0,03 с</text>
+                        <text x="100" y="105" text-anchor="middle" font-size="6" fill="#e74c3c">некроз</text>
+                    </svg>
+                    <div class="caption">Патологический Q</div>
+                    <div class="sub-caption">&gt; 1/4 R, &gt; 0,03 с</div>
+                    <span class="path-mark">Инфаркт миокарда</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка зубца Q:</strong>
+            <br>• <strong>Нормальные Q:</strong> физиологические в I, aVL, V5–V6 (перегородочные)
+            <br>• <strong>Патологический Q:</strong> <span class="highlight">глубина > 1/4 R</span> и <span class="highlight">ширина > 0,03 с</span>
+            <br>• <strong>В V1–V3:</strong> Q <span class="path">не должно быть</span> (появление — патология)
+            <br>• <strong>Причины патологического Q:</strong> <span style="color:#e74c3c;font-weight:600;">инфаркт миокарда</span>, <span style="color:#e74c3c;font-weight:600;">кардиомиопатии</span>, <span style="color:#e74c3c;font-weight:600;">миокардит</span>
+            <br>• <strong>Сохраняется</strong> в течение всей жизни после инфаркта (рубцовая стадия)
+        </div>
+
+        <!-- ====== 2.7.1.4 Переходная зона ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:1.5rem;">
+            <span>2.7.1.4 Оценка переходной зоны в грудных отведениях</span>
+            <span class="badge">Ротация сердца</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="180" viewBox="0 0 700 180" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="20" text-anchor="middle" font-size="12" fill="#1a5276" font-weight="600">Переходная зона в грудных отведениях</text>
+
+                <!-- Изолиния -->
+                <line x1="40" y1="110" x2="660" y2="110" stroke="#b0c4de" stroke-width="1"/>
+
+                <!-- V1 -->
+                <rect x="45" y="85" width="55" height="75" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="72" y="152" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">V1</text>
+                <path d="M55,110 L65,95 L72,70 L78,70 L88,110" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <text x="72" y="95" text-anchor="middle" font-size="7" fill="#2980b9">rS</text>
+
+                <!-- V2 -->
+                <rect x="130" y="85" width="55" height="75" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="157" y="152" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">V2</text>
+                <path d="M140,110 L150,95 L157,65 L163,65 L173,110" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <text x="157" y="90" text-anchor="middle" font-size="7" fill="#2980b9">rS</text>
+
+                <!-- V3 -->
+                <rect x="215" y="85" width="55" height="75" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="242" y="152" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">V3</text>
+                <path d="M225,110 L232,95 L240,60 L247,60 L255,95 L265,110" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="242" y="85" text-anchor="middle" font-size="7" fill="#27ae60">RS</text>
+
+                <!-- V4 -->
+                <rect x="300" y="85" width="55" height="75" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="327" y="152" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">V4</text>
+                <path d="M310,110 L318,95 L325,50 L332,50 L340,95 L350,110" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="327" y="75" text-anchor="middle" font-size="7" fill="#27ae60">Rs</text>
+
+                <!-- V5 -->
+                <rect x="385" y="85" width="55" height="75" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="412" y="152" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">V5</text>
+                <path d="M395,110 L403,95 L410,60 L417,60 L425,95 L435,110" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="412" y="85" text-anchor="middle" font-size="7" fill="#27ae60">Rs</text>
+
+                <!-- V6 -->
+                <rect x="470" y="85" width="55" height="75" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="497" y="152" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">V6</text>
+                <path d="M480,110 L488,95 L495,65 L502,65 L510,95 L520,110" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="497" y="90" text-anchor="middle" font-size="7" fill="#27ae60">Rs</text>
+
+                <!-- Переходная зона -->
+                <line x1="280" y1="60" x2="280" y2="165" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <text x="280" y="172" text-anchor="middle" font-size="8" fill="#e74c3c" font-weight="500">↕ переходная зона</text>
+
+                <text x="350" y="178" text-anchor="middle" font-size="8" fill="#2c3e50">V1–V2: rS · V3: RS · V4–V6: Rs</text>
+            </svg>
+            <div class="caption">📊 Переходная зона в грудных отведениях: в норме в V3–V4</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка переходной зоны:</strong>
+            <br>• <strong>Норма:</strong> переходная зона в <span class="highlight">V3–V4</span> (R = S)
+            <br>• <strong>Смещение влево:</strong> переход в V5–V6 — <span style="color:#f39c12;font-weight:600;">поворот по часовой стрелке</span> (ГПЖ)
+            <br>• <strong>Смещение вправо:</strong> переход в V1–V2 — <span style="color:#f39c12;font-weight:600;">поворот против часовой стрелки</span> (ГЛЖ)
+            <br>• <strong>Отсутствие переходной зоны:</strong> может быть при блокадах ножек
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Критерии оценки QRS:</strong>
+            <br>• <strong>Амплитуда:</strong> в пределах возрастных норм
+            <br>• <strong>Длительность:</strong> 0,06–0,10 с (норма)
+            <br>• <strong>Патологический Q:</strong> глубина > 1/4 R, ширина > 0,03 с
+            <br>• <strong>Переходная зона:</strong> V3–V4 (норма)
+            <br>• <strong>Прогрессия R:</strong> нарастание от V1 к V4, убывание к V6
+        </div>
+    </div>
+
+    <!-- ====== 3. АНАЛИЗ СЕГМЕНТА ST ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.7.2 Анализ сегмента RS–T (ST)</span>
+            <span class="badge">Период реполяризации</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="220" viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Сегмент ST — норма и патология</text>
+
+                <!-- Изолиния -->
+                <line x1="40" y1="150" x2="660" y2="150" stroke="#b0c4de" stroke-width="1.5"/>
+                <text x="40" y="170" text-anchor="start" font-size="9" fill="#7f8c8d">изолиния</text>
+
+                <!-- Норма -->
+                <rect x="45" y="125" width="160" height="80" rx="6" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="125" y="150" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Норма</text>
+                <text x="125" y="170" text-anchor="middle" font-size="9" fill="#2c3e50">изоэлектрический</text>
+                <text x="125" y="185" text-anchor="middle" font-size="8" fill="#27ae60">элевация ≤ 1 мм</text>
+                <path d="M55,150 L65,150 L70,150 L80,150" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <path d="M120,150 L130,150 L135,150 L145,150" fill="none" stroke="#27ae60" stroke-width="2"/>
+
+                <!-- Элевация -->
+                <rect x="235" y="105" width="180" height="100" rx="6" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="325" y="130" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Элевация ST</text>
+                <text x="325" y="150" text-anchor="middle" font-size="9" fill="#2c3e50">подъём ST выше</text>
+                <text x="325" y="165" text-anchor="middle" font-size="9" fill="#2c3e50">изолинии</text>
+                <text x="325" y="185" text-anchor="middle" font-size="8" fill="#e74c3c">трансмуральное</text>
+                <text x="325" y="198" text-anchor="middle" font-size="8" fill="#e74c3c">повреждение</text>
+                <path d="M245,150 L255,150 L260,120 L270,150" fill="none" stroke="#e74c3c" stroke-width="2"/>
+
+                <!-- Депрессия -->
+                <rect x="445" y="135" width="180" height="70" rx="6" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="535" y="160" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Депрессия ST</text>
+                <text x="535" y="180" text-anchor="middle" font-size="9" fill="#2c3e50">смещение ST</text>
+                <text x="535" y="195" text-anchor="middle" font-size="9" fill="#2c3e50">ниже изолинии</text>
+                <path d="M455,150 L465,150 L470,175 L480,150" fill="none" stroke="#e74c3c" stroke-width="2"/>
+            </svg>
+            <div class="caption">📊 Сегмент ST: норма, элевация и депрессия</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка сегмента ST:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.2.1 Определение уровня изолинии:</strong>
+            <br>• <strong>Изолиния</strong> определяется по <span class="highlight">сегменту TP</span> (от конца T до начала P)
+            <br>• В норме сегмент ST находится на уровне изолинии
+            <br>• <strong>Допустимые отклонения:</strong>
+            <br>&nbsp;&nbsp;— <strong>Элевация:</strong> до 1 мм в конечностях, до 2 мм в грудных
+            <br>&nbsp;&nbsp;— <strong>Депрессия:</strong> до 0,5 мм (в некоторых случаях до 1 мм)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.2.2 Оценка элевации и депрессии ST:</strong>
+            <br>• <strong>Элевация ST > 2 мм</strong> в двух смежных грудных отведениях — <span class="path">острый инфаркт миокарда</span>
+            <br>• <strong>Депрессия ST > 1 мм</strong> в двух смежных отведениях — <span class="path">ишемия миокарда</span>
+            <br>• <strong>Диффузная элевация ST</strong> — <span style="color:#f39c12;font-weight:600;">перикардит</span>
+            <br>• <strong>Косонисходящая депрессия ST</strong> — <span style="color:#f39c12;font-weight:600;">гипертрофия</span>, <span style="color:#f39c12;font-weight:600;">гликозиды</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.2.3 Оценка формы ST:</strong>
+            <br>• <strong>Горизонтальная</strong> — часто при ишемии
+            <br>• <strong>Косонисходящая</strong> — гипертрофия, гликозиды
+            <br>• <strong>Косовосходящая</strong> — может быть вариантом нормы (ранняя реполяризация)
+            <br>• <strong>Вогнутая элевация</strong> — перикардит
+            <br>• <strong>Выпуклая элевация</strong> — инфаркт миокарда
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>Элевация ST > 2 мм в двух смежных грудных отведениях</strong> — критерий <strong>острого инфаркта миокарда</strong>
+            <br>• <strong>Депрессия ST > 1 мм</strong> в двух смежных отведениях — <strong>ишемия миокарда</strong>
+            <br>• Требуют немедленной оценки тропонина и решения о реперфузионной терапии
+        </div>
+    </div>
+
+    <!-- ====== 4. АНАЛИЗ ЗУБЦА T ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.7.3 Анализ зубца T</span>
+            <span class="badge">Реполяризация желудочков</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">Нормальный T</text>
+                        <path d="M60,100 L80,60 L100,40 L120,60 L140,100" fill="none" stroke="#27ae60" stroke-width="3"/>
+                        <text x="100" y="35" text-anchor="middle" font-size="9" fill="#27ae60">T</text>
+                        <text x="110" y="120" text-anchor="middle" font-size="7" fill="#27ae60">асимметричный</text>
+                    </svg>
+                    <div class="caption">Нормальный зубец T</div>
+                    <div class="sub-caption">Асимметричный, положительный в I, II, V3–V6</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="7" fill="#7f8c8d">Изолиния</text>
+
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Отрицательный T</text>
+                        <path d="M60,100 L80,140 L100,160 L120,140 L140,100" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                        <text x="100" y="165" text-anchor="middle" font-size="9" fill="#e74c3c">T</text>
+                        <text x="110" y="120" text-anchor="middle" font-size="7" fill="#e74c3c">отрицательный</text>
+                    </svg>
+                    <div class="caption">Отрицательный T</div>
+                    <div class="sub-caption">Признак ишемии, гипертрофии</div>
+                    <span class="path-mark">Патология</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка зубца T включает:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.3.1 Оценка полярности T:</strong>
+            <br>• <strong>Норма:</strong> положительный в <span class="highlight">I, II, V3–V6</span>; отрицательный в <span class="highlight">aVR</span>
+            <br>• <strong>В III, aVL, V1–V2:</strong> может быть положительным, отрицательным или двухфазным
+            <br>• <strong>Отрицательный T в V1–V2</strong> у молодых — вариант нормы
+            <br>• <strong>Отрицательный T в V3–V6</strong> — <span class="path">всегда патология</span> (ишемия, гипертрофия)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.3.2 Оценка амплитуды T:</strong>
+            <br>• <strong>Норма:</strong> до 10 мм в грудных, до 5 мм в конечностях
+            <br>• <strong>Высокий заострённый T</strong> — <span style="color:#e67e22;font-weight:600;">гиперкалиемия</span>, острейшая стадия инфаркта
+            <br>• <strong>Низкий T</strong> (< 1/8 R) — может указывать на <span style="color:#7f8c8d;font-weight:600;">ишемию</span>, <span style="color:#7f8c8d;font-weight:600;">гипокалиемию</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.3.3 Оценка формы T:</strong>
+            <br>• <strong>Норма:</strong> <span class="highlight">асимметричный</span> — восходящее колено пологое, нисходящее крутое
+            <br>• <strong>Симметричный отрицательный T</strong> — «коронарный T» (ишемия)
+            <br>• <strong>Двухфазный T</strong> — ишемия, реполяризационные нарушения
+            <br>• <strong>Высокий заострённый T</strong> — гиперкалиемия, острейшая стадия
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.3.4 Соотношение T/R в грудных отведениях:</strong>
+            <br>• <strong>Норма:</strong> T ≥ 1/8 R в V3–V6
+            <br>• <strong>Уменьшение T/R</strong> (< 1/8) — может указывать на <span style="color:#f39c12;font-weight:600;">ишемию</span>
+            <br>• <strong>Увеличение T/R</strong> > 1 — может быть при <span style="color:#f39c12;font-weight:600;">гиперкалиемии</span>
+            <br>• <strong>В V1–V3:</strong> T/R может быть любым (вариант нормы)
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Отрицательные зубцы T в V3–V6 всегда требуют исключения ишемической болезни сердца и гипертрофии левого желудочка.
+        </div>
+    </div>
+
+    <!-- ====== 5. АНАЛИЗ ИНТЕРВАЛА QT ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.7.4 Анализ интервала Q–T</span>
+            <span class="badge">Электрическая систола</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">Интервал QT</text>
+                        <path d="M50,100 L60,80 L70,60 L80,60 L90,80 L100,100" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <path d="M140,100 L160,70 L180,50 L200,70 L210,100" fill="none" stroke="#f39c12" stroke-width="2"/>
+
+                        <line x1="50" y1="110" x2="210" y2="110" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="130" y="125" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">QT</text>
+
+                        <text x="75" y="50" text-anchor="middle" font-size="7" fill="#27ae60">QRS</text>
+                        <text x="180" y="45" text-anchor="middle" font-size="7" fill="#f39c12">T</text>
+                    </svg>
+                    <div class="caption">Интервал QT</div>
+                    <div class="sub-caption">От начала QRS до конца T</div>
+                    <span class="norm-mark">Измерение</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#1a5276" font-weight="600">Формула Базетта</text>
+                        <text x="120" y="40" text-anchor="middle" font-size="10" fill="#2c3e50" font-weight="600">QTc = QT / √RR</text>
+
+                        <rect x="50" y="55" width="140" height="70" rx="6" fill="#f0f7fc" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="78" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">Норма QTc</text>
+                        <text x="120" y="98" text-anchor="middle" font-size="8" fill="#2c3e50">♂ ≤ 440 мс</text>
+                        <text x="120" y="115" text-anchor="middle" font-size="8" fill="#2c3e50">♀ ≤ 460 мс</text>
+                    </svg>
+                    <div class="caption">Корригированный QTc</div>
+                    <div class="sub-caption">Формула Базетта, нормы по полу</div>
+                    <span class="norm-mark">Расчёт</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Оценка интервала QT:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.4.1 Измерение QT:</strong>
+            <br>• <strong>Определение:</strong> от начала комплекса QRS до конца зубца T
+            <br>• <strong>Измерение:</strong> в отведении с наибольшей длительностью QT (обычно V2–V3)
+            <br>• <strong>Значение:</strong> отражает <span class="highlight">электрическую систолу желудочков</span>
+            <br>• <strong>Зависимость от ЧСС:</strong> обратно пропорционален
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.4.2 Расчёт QTc (коррекция по ЧСС):</strong>
+            <br>• <strong>Формула Базетта:</strong> QTc = QT / √RR (RR в секундах)
+            <br>• <strong>Норма QTc:</strong> <span class="highlight">≤ 440 мс</span> (мужчины), <span class="highlight">≤ 460 мс</span> (женщины)
+            <br>• <strong>Пограничные значения:</strong> 440–460 мс (требуют наблюдения)
+            <br>• <strong>Патологическое удлинение:</strong> QTc > 460–500 мс
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 2.7.4.3 Нормы и клиническое значение:</strong>
+            <br>• <strong>Удлинение QT (LQTS):</strong> QTc > 440–460 мс
+            <br>&nbsp;&nbsp;— Риск <span style="color:#e74c3c;font-weight:600;">Torsades de pointes</span> и внезапной смерти
+            <br>&nbsp;&nbsp;— Причины: врождённые каналопатии, гипокалиемия, гипомагниемия, антиаритмики
+            <br>• <strong>Укорочение QT (SQTS):</strong> QTc < 340 мс
+            <br>&nbsp;&nbsp;— Риск фибрилляции предсердий и желудочков
+            <br>&nbsp;&nbsp;— Причины: гиперкальциемия, врождённые каналопатии
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические значения:</strong>
+            <br>• <strong>QTc > 500 мс</strong> — высокий риск <strong>злокачественных желудочковых аритмий</strong>
+            <br>• <strong>QTc < 320 мс</strong> — подозрение на <strong>синдром укороченного QT</strong>
+            <br>• При выявлении требует электролитного контроля и коррекции факторов риска
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> При оценке QT всегда рассчитывайте QTc по формуле Базетта. Удлинение QT > 500 мс требует немедленной коррекции электролитов и отмены проаритмогенных препаратов.
+        </div>
+    </div>
+
+    <!-- ====== 6. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица анализа желудочкового комплекса QRST</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Анализ желудочкового комплекса QRST — резюме:</strong>
+            <br><br>
+            <strong>Комплекс QRS:</strong>
+            <br>• <strong>Амплитуда:</strong> в пределах возрастных норм
+            <br>• <strong>Длительность:</strong> 0,06–0,10 с (норма) · 0,10–0,11 с (неполная блокада) · > 0,12 с (полная блокада)
+            <br>• <strong>Патологический Q:</strong> глубина > 1/4 R, ширина > 0,03 с → <span class="path">некроз</span>
+            <br>• <strong>Переходная зона:</strong> V3–V4 (норма)
+            <br><br>
+            <strong>Сегмент ST:</strong>
+            <br>• <strong>Норма:</strong> изоэлектрический · элевация ≤ 1–2 мм
+            <br>• <strong>Патология:</strong> элевация > 2 мм → <span class="path">трансмуральное повреждение</span> · депрессия → <span class="path">ишемия</span>
+            <br><br>
+            <strong>Зубец T:</strong>
+            <br>• <strong>Норма:</strong> асимметричный, положительный в I, II, V3–V6
+            <br>• <strong>Патология:</strong> отрицательный → <span class="path">ишемия</span>, высокий заострённый → <span class="path">гиперкалиемия</span>
+            <br><br>
+            <strong>Интервал QT:</strong>
+            <br>• <strong>Норма QTc:</strong> ♂ ≤ 440 мс · ♀ ≤ 460 мс
+            <br>• <strong>Патология:</strong> удлинение → <span class="path">риск Torsades</span>, укорочение → <span class="path">риск ФП</span>
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

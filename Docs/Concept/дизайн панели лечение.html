@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Лечение — Симулятор ЭКГ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  
+  html, body {
+    height: 100%;
+    overflow: hidden;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+    background: #f2f2f7;
+    color: #1c1c1e;
+  }
+  
+  .app {
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    padding: 12px;
+    gap: 10px;
+  }
+  
+  /* Header */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 4px;
+    flex-shrink: 0;
+  }
+  .header h1 {
+    font-size: 20px;
+    font-weight: 600;
+    color: #000;
+  }
+  .header-buttons {
+    display: flex;
+    gap: 8px;
+  }
+  .btn-ios {
+    padding: 6px 14px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: opacity 0.15s;
+  }
+  .btn-ios:hover { opacity: 0.8; }
+  .btn-cancel { background: #e5e5ea; color: #000; }
+  .btn-apply { background: #34c759; color: #fff; }
+  
+  /* Main grid */
+  .main {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 10px;
+    flex: 1;
+    min-height: 0;
+  }
+  
+  .column {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-height: 0;
+  }
+  
+  .section-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: #636366;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 0 4px;
+    flex-shrink: 0;
+  }
+  
+  /* Actions grid */
+  .actions-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: repeat(4, 1fr);
+    gap: 8px;
+    flex: 1;
+    min-height: 0;
+  }
+  
+  .card {
+    border-radius: 14px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+    position: relative;
+    overflow: hidden;
+  }
+  
+  .card-header {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 6px;
+  }
+  .card-icon {
+    font-size: 18px;
+  }
+  
+  .card-body {
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex: 1;
+  }
+  
+  /* Colors */
+  .bg-green { background: linear-gradient(135deg, #34c759, #248a3d); }
+  .bg-red { background: linear-gradient(135deg, #ff3b30, #c41e16); }
+  .bg-blue { background: linear-gradient(135deg, #007aff, #0051d5); }
+  .bg-orange { background: linear-gradient(135deg, #ff9500, #c97600); }
+  .bg-yellow { background: linear-gradient(135deg, #ffcc00, #c9a200); color: #1c1c1e; }
+  .bg-cyan { background: linear-gradient(135deg, #5ac8fa, #32a8d8); }
+  .bg-pink { background: linear-gradient(135deg, #ff2d55, #c41e3a); }
+  
+  .card-wide {
+    grid-column: span 2;
+  }
+  
+  /* Drug buttons grid */
+  .drug-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    flex: 1;
+  }
+  
+  .drug-btn {
+    background: rgba(255,255,255,0.2);
+    border: 2px solid transparent;
+    color: #fff;
+    padding: 5px 6px;
+    border-radius: 7px;
+    font-size: 10px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.15s;
+    text-align: center;
+    line-height: 1.2;
+  }
+  .drug-btn:hover { background: rgba(255,255,255,0.3); }
+  .drug-btn.active {
+    background: rgba(255,255,255,0.35);
+    border-color: #fff;
+    font-weight: 700;
+  }
+  .bg-yellow .drug-btn {
+    background: rgba(0,0,0,0.1);
+    color: #1c1c1e;
+  }
+  .bg-yellow .drug-btn:hover { background: rgba(0,0,0,0.18); }
+  .bg-yellow .drug-btn.active {
+    background: rgba(0,0,0,0.25);
+    border-color: #1c1c1e;
+  }
+  
+  .dose-row {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+    margin-top: 4px;
+  }
+  .dose-row input[type="number"] {
+    background: rgba(255,255,255,0.2);
+    border: none;
+    color: #fff;
+    padding: 4px 6px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-family: inherit;
+    outline: none;
+    width: 50px;
+  }
+  .bg-yellow .dose-row input[type="number"] {
+    background: rgba(0,0,0,0.1);
+    color: #1c1c1e;
+  }
+  .dose-row span { font-size: 10px; }
+  
+  .btn-card {
+    background: rgba(255,255,255,0.25);
+    border: none;
+    color: inherit;
+    padding: 4px 8px;
+    border-radius: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+    margin-left: auto;
+  }
+  .btn-card:hover { background: rgba(255,255,255,0.35); }
+  .bg-yellow .btn-card { background: rgba(0,0,0,0.15); }
+  .bg-yellow .btn-card:hover { background: rgba(0,0,0,0.25); }
+  
+  .btn-defib {
+    background: #fff;
+    color: #ff3b30;
+    border: none;
+    padding: 6px;
+    border-radius: 8px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+    letter-spacing: 0.5px;
+  }
+  .btn-defib:hover { background: #ffe5e3; }
+  
+  /* Slider */
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+  }
+  .slider-wrap label {
+    white-space: nowrap;
+    min-width: 60px;
+  }
+  .slider-wrap span {
+    font-weight: 600;
+    min-width: 32px;
+    text-align: right;
+  }
+  input[type="range"] {
+    flex: 1;
+    height: 4px;
+    -webkit-appearance: none;
+    appearance: none;
+    background: rgba(255,255,255,0.3);
+    border-radius: 2px;
+    outline: none;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    cursor: pointer;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  }
+  .bg-yellow input[type="range"] { background: rgba(0,0,0,0.15); }
+  
+  /* iOS Toggle */
+  .toggle-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+  }
+  .toggle {
+    position: relative;
+    width: 42px;
+    height: 24px;
+    flex-shrink: 0;
+  }
+  .toggle input { opacity: 0; width: 0; height: 0; }
+  .toggle-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background: #e9e9eb;
+    border-radius: 24px;
+    transition: 0.25s;
+  }
+  .toggle-slider:before {
+    content: "";
+    position: absolute;
+    height: 20px;
+    width: 20px;
+    left: 2px;
+    top: 2px;
+    background: #fff;
+    border-radius: 50%;
+    transition: 0.25s;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+  }
+  .toggle input:checked + .toggle-slider { background: #34c759; }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(18px); }
+  
+  /* Right column */
+  .rhythm-card, .log-card {
+    background: #fff;
+    border-radius: 14px;
+    padding: 12px;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .rhythm-card { flex: 0 0 auto; }
+  .log-card { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  
+  .rhythm-card h3, .log-card h3 {
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    color: #1c1c1e;
+  }
+  
+  .rhythm-select {
+    width: 100%;
+    background: #f2f2f7;
+    color: #000;
+    border: none;
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-family: inherit;
+    margin-bottom: 8px;
+  }
+  
+  .btn-set-rhythm {
+    width: 100%;
+    background: #007aff;
+    color: #fff;
+    border: none;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .btn-set-rhythm:hover { background: #0051d5; }
+  
+  .ecg-strip {
+    margin-top: 8px;
+    background: #000;
+    border-radius: 8px;
+    padding: 6px 8px;
+    height: 36px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: "SF Mono", Menlo, monospace;
+    color: #34c759;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  
+  .log-list {
+    flex: 1;
+    overflow-y: auto;
+    font-size: 11px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+  .log-list::-webkit-scrollbar { width: 4px; }
+  .log-list::-webkit-scrollbar-thumb { background: #c7c7cc; border-radius: 2px; }
+  
+  .log-entry {
+    padding: 4px 6px;
+    background: #f2f2f7;
+    border-radius: 6px;
+    color: #3a3a3c;
+    line-height: 1.3;
+  }
+  .log-entry .time {
+    color: #8e8e93;
+    font-weight: 500;
+    margin-right: 4px;
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+  
+  <!-- Header -->
+  <div class="header">
+    <h1>Лечение</h1>
+    <div class="header-buttons">
+      <button class="btn-ios btn-cancel" onclick="resetAll()">Отмена</button>
+      <button class="btn-ios btn-apply" onclick="applyAll()">Применить</button>
+    </div>
+  </div>
+  
+  <!-- Main -->
+  <div class="main">
+    
+    <!-- Left: Actions -->
+    <div class="column">
+      <div class="section-title">Действия</div>
+      
+      <div class="actions-grid">
+        
+        <!-- В/В лекарства -->
+        <div class="card bg-green">
+          <div class="card-header"><span class="card-icon">💉</span>В/В лекарство</div>
+          <div class="card-body">
+            <div class="drug-grid">
+              <button class="drug-btn" onclick="selectDrug(this, 'Адреналин')">Адреналин</button>
+              <button class="drug-btn" onclick="selectDrug(this, 'Амиодарон')">Амиодарон</button>
+              <button class="drug-btn" onclick="selectDrug(this, 'Атропин')">Атропин</button>
+              <button class="drug-btn" onclick="selectDrug(this, 'Магния сульфат')">Магния сульфат</button>
+              <button class="drug-btn" onclick="selectDrug(this, 'Кальция хлорид')">Кальция хлорид</button>
+            </div>
+            <div class="dose-row">
+              <input type="number" id="medDose" placeholder="0" step="0.1">
+              <span>мг</span>
+              <button class="btn-card" onclick="addMedication()">Ввести</button>
+            </div>
+          </div>
+        </div>
+        
+        <!-- ДФБ -->
+        <div class="card bg-red">
+          <div class="card-header"><span class="card-icon">⚡</span>Разряд ДФБ</div>
+          <div class="card-body">
+            <div class="slider-wrap">
+              <label>Энергия</label>
+              <input type="range" id="energy" min="50" max="360" step="50" value="200" oninput="updateEnergy(this.value)">
+              <span id="energyValue">200 Дж</span>
+            </div>
+            <button class="btn-defib" onclick="defibrillate()">РАЗРЯД</button>
+          </div>
+        </div>
+        
+        <!-- Таблетка -->
+        <div class="card bg-blue">
+          <div class="card-header"><span class="card-icon">💊</span>Таблетка</div>
+          <div class="card-body">
+            <div class="drug-grid" style="grid-template-columns: 1fr 1fr 1fr;">
+              <button class="drug-btn" onclick="selectPill(this, 'Нитроглицерин')">Нитро</button>
+              <button class="drug-btn" onclick="selectPill(this, 'Аспирин')">Аспирин</button>
+              <button class="drug-btn" onclick="selectPill(this, 'Метопролол')">Метопролол</button>
+            </div>
+            <button class="btn-card" onclick="givePill()" style="align-self:flex-start; margin-top:4px;">Применить</button>
+          </div>
+        </div>
+        
+        <!-- ЭКС -->
+        <div class="card bg-orange">
+          <div class="card-header"><span class="card-icon">🫀</span>ЭКС</div>
+          <div class="card-body">
+            <div class="slider-wrap">
+              <label>Частота</label>
+              <input type="range" id="paceRate" min="40" max="120" value="70" oninput="document.getElementById('paceRateVal').textContent=this.value+' уд/м'">
+              <span id="paceRateVal">70 уд/м</span>
+            </div>
+            <div class="slider-wrap">
+              <label>Ток</label>
+              <input type="range" id="paceCurrent" min="0" max="200" value="50" oninput="document.getElementById('paceCurrentVal').textContent=this.value+' мА'">
+              <span id="paceCurrentVal">50 мА</span>
+            </div>
+            <button class="btn-card" onclick="startPacing()" style="align-self:flex-start;">▶ Старт</button>
+          </div>
+        </div>
+        
+        <!-- Вагусные пробы -->
+        <div class="card bg-yellow">
+          <div class="card-header"><span class="card-icon">〰️</span>Вагусные пробы</div>
+          <div class="card-body">
+            <div class="drug-grid" style="grid-template-columns: 1fr 1fr;">
+              <button class="drug-btn" onclick="selectVagal(this, 'Вальсальва')">Вальсальва</button>
+              <button class="drug-btn" onclick="selectVagal(this, 'Массаж каротидного синуса')">Массаж каротидного с.</button>
+            </div>
+            <button class="btn-card" onclick="performVagal()" style="align-self:flex-start; margin-top:4px;">Выполнить</button>
+          </div>
+        </div>
+        
+        <!-- Кислород -->
+        <div class="card bg-cyan">
+          <div class="card-header"><span class="card-icon">🌬️</span>Кислород / ИВЛ</div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <span id="oxygenLabel">Выключено</span>
+              <label class="toggle">
+                <input type="checkbox" id="oxygenToggle" onchange="toggleOxygen()">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+        
+        <!-- СЛР -->
+        <div class="card bg-pink card-wide">
+          <div class="card-header"><span class="card-icon">🫁</span>СЛР — непрямой массаж сердца</div>
+          <div class="card-body">
+            <div class="toggle-row">
+              <span id="cprLabel">Остановлено</span>
+              <label class="toggle">
+                <input type="checkbox" id="cprToggle" onchange="toggleCPR()">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+        </div>
+        
+      </div>
+    </div>
+    
+    <!-- Right: Rhythm + Log -->
+    <div class="column">
+      <div class="section-title">Ритм и журнал</div>
+      
+      <div class="rhythm-card">
+        <h3>Смена ритма</h3>
+        <select class="rhythm-select" id="rhythm">
+          <option>Синусовый ритм</option>
+          <option>Фибрилляция предсердий</option>
+          <option>Желудочковая тахикардия</option>
+          <option>Фибрилляция желудочков</option>
+          <option>Асистолия</option>
+          <option>АВ-блокада III степени</option>
+        </select>
+        <button class="btn-set-rhythm" onclick="setRhythm()">Установить ритм</button>
+        <div class="ecg-strip" id="ecgPreview">─┬─┬─┬─┬─┬──┬──</div>
+      </div>
+      
+      <div class="log-card">
+        <h3>Журнал событий</h3>
+        <div class="log-list" id="eventLog">
+          <div class="log-entry"><span class="time">—</span>Система готова</div>
+        </div>
+      </div>
+    </div>
+    
+  </div>
+</div>
+
+<script>
+  let selectedDrug = null;
+  let selectedPill = null;
+  let selectedVagal = null;
+  
+  function getTime() {
+    const n = new Date();
+    return n.toTimeString().slice(0,5);
+  }
+  
+  function addLog(msg) {
+    const log = document.getElementById('eventLog');
+    const e = document.createElement('div');
+    e.className = 'log-entry';
+    e.innerHTML = `<span class="time">${getTime()}</span>${msg}`;
+    log.insertBefore(e, log.firstChild);
+  }
+  
+  function selectDrug(btn, name) {
+    document.querySelectorAll('.bg-green .drug-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedDrug = name;
+  }
+  
+  function selectPill(btn, name) {
+    document.querySelectorAll('.bg-blue .drug-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedPill = name;
+  }
+  
+  function selectVagal(btn, name) {
+    document.querySelectorAll('.bg-yellow .drug-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedVagal = name;
+  }
+  
+  function updateEnergy(v) {
+    document.getElementById('energyValue').textContent = v + ' Дж';
+  }
+  
+  function addMedication() {
+    const d = document.getElementById('medDose').value;
+    if (!selectedDrug) { alert('Выберите препарат'); return; }
+    if (!d) { alert('Введите дозу'); return; }
+    addLog(`Введён ${selectedDrug} ${d} мг в/в`);
+    document.getElementById('medDose').value = '';
+  }
+  
+  function defibrillate() {
+    const e = document.getElementById('energy').value;
+    if (confirm(`Нанести разряд ${e} Дж?`)) {
+      addLog(`Разряд ДФБ ${e} Дж`);
+    }
+  }
+  
+  function givePill() {
+    if (!selectedPill) { alert('Выберите препарат'); return; }
+    addLog(`Дана таблетка: ${selectedPill}`);
+  }
+  
+  function startPacing() {
+    const r = document.getElementById('paceRateVal').textContent;
+    const c = document.getElementById('paceCurrentVal').textContent;
+    addLog(`ЭКС запущена: ${r}, ${c}`);
+  }
+  
+  function performVagal() {
+    if (!selectedVagal) { alert('Выберите пробу'); return; }
+    addLog(`Выполнена: ${selectedVagal}`);
+  }
+  
+  function toggleOxygen() {
+    const on = document.getElementById('oxygenToggle').checked;
+    document.getElementById('oxygenLabel').textContent = on ? 'Подача O₂' : 'Выключено';
+    addLog(on ? 'Кислород/ИВЛ включены' : 'Кислород/ИВЛ выключены');
+  }
+  
+  function toggleCPR() {
+    const on = document.getElementById('cprToggle').checked;
+    document.getElementById('cprLabel').textContent = on ? 'Компрессии активны' : 'Остановлено';
+    addLog(on ? 'СЛР начата' : 'СЛР остановлена');
+  }
+  
+  function setRhythm() {
+    const r = document.getElementById('rhythm').value;
+    addLog(`Ритм: ${r}`);
+    const patterns = {
+      'Синусовый ритм': '─┬─┬─┬─┬─┬─┬─┬─┬─',
+      'Фибрилляция предсердий': '~~~┬~~┬~~~~┬~~',
+      'Желудочковая тахикардия': '▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲▲',
+      'Фибрилляция желудочков': '∿∿∿∿∿∿∿∿∿∿∿',
+      'Асистолия': '──────────────────',
+      'АВ-блокада III степени': '──┬──┬────┬────┬─'
+    };
+    document.getElementById('ecgPreview').textContent = patterns[r] || '──┬──┬──┬────┬──';
+  }
+  
+  function resetAll() {
+    if (!confirm('Сбросить все действия?')) return;
+    document.querySelectorAll('.drug-btn').forEach(b => b.classList.remove('active'));
+    selectedDrug = null;
+    selectedPill = null;
+    selectedVagal = null;
+    document.getElementById('medDose').value = '';
+    document.getElementById('energy').value = 200;
+    updateEnergy(200);
+    document.getElementById('paceRate').value = 70;
+    document.getElementById('paceRateVal').textContent = '70 уд/м';
+    document.getElementById('paceCurrent').value = 50;
+    document.getElementById('paceCurrentVal').textContent = '50 мА';
+    document.getElementById('oxygenToggle').checked = false;
+    toggleOxygen();
+    document.getElementById('cprToggle').checked = false;
+    toggleCPR();
+    document.getElementById('rhythm').selectedIndex = 0;
+    setRhythm();
+    document.getElementById('eventLog').innerHTML = '<div class="log-entry"><span class="time">—</span>Сброшено</div>';
+  }
+  
+  function applyAll() {
+    addLog('✅ Все действия применены');
+  }
+</script>
+
+</body>
+</html>

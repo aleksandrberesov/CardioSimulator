@@ -1,0 +1,747 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3.1. Нарушения автоматизма синоатриального узла</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #b03a2e;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #fadbd8;
+            color: #b03a2e;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-green {
+            background: #c8e6e0;
+            color: #0f6b5c;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 3 · Нарушения ритма сердца → <span>3.1. Нарушения автоматизма синоатриального узла</span></div>
+            <h1>📖 3.1. Нарушения автоматизма синоатриального узла</h1>
+            <div class="subtitle">Номотопные аритмии: тахикардия, брадикардия, аритмия, СССУ, СА-блокады</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Нарушения автоматизма синоатриального узла (СА-узла)</strong> — это группа аритмий, при которых <strong>источником ритма остаётся СА-узел</strong> (водитель I порядка), но изменяется <strong>частота, регулярность или способность</strong> генерировать импульсы.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>К номотопным аритмиям относятся:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>3.1.1</strong> Синусовая тахикардия — ЧСС > 90 уд/мин</li>
+            <li><strong>3.1.2</strong> Синусовая брадикардия — ЧСС < 60 уд/мин</li>
+            <li><strong>3.1.3</strong> Синусовая аритмия — вариабельность R–R > 10%</li>
+            <li><strong>Синдром слабости синусового узла (СССУ)</strong> — дисфункция СА-узла</li>
+            <li><strong>Синоатриальные (СА) блокады</strong> — нарушение выхода импульса из СА-узла</li>
+            <li><strong>Синдром «брадикардии-тахикардии»</strong> — чередование бради- и тахиаритмий</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> При всех номотопных аритмиях <strong>зубец P сохраняет правильную морфологию</strong> (положительный в I, II, aVF; отрицательный в aVR), так как источник ритма — СА-узел.
+        </div>
+    </div>
+
+    <!-- ====== 2. СИНУСОВАЯ ТАХИКАРДИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.1.1 Синусовая тахикардия</span>
+            <span class="badge">ЧСС > 90 уд/мин</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="120" viewBox="0 0 240 120">
+                        <line x1="20" y1="80" x2="220" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#e67e22" font-weight="600">Синусовая тахикардия</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <path d="M60,80 L70,60 L80,40 L90,40 L100,60 L110,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <path d="M120,80 L130,60 L140,40 L150,40 L160,60 L170,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <path d="M150,80 L160,60 L170,40 L180,40 L190,60 L200,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <text x="120" y="100" text-anchor="middle" font-size="8" fill="#e67e22">ЧСС > 90 уд/мин</text>
+                    </svg>
+                    <div class="caption">Синусовая тахикардия</div>
+                    <div class="sub-caption">ЧСС > 90 уд/мин, P сохранён</div>
+                    <span class="path-mark">Тахикардия</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии синусовой тахикардии:</strong>
+                    <br>• <strong>Ритм:</strong> синусовый (P положителен в I, II, aVF)
+                    <br>• <strong>ЧСС:</strong> <span class="path">> 90 уд/мин</span> (у взрослых)
+                    <br>• <strong>Интервалы R–R:</strong> равномерно укорочены
+                    <br>• <strong>P–Q(R):</strong> может быть укорочен (но остаётся в норме 0,12–0,20 с)
+                    <br>• <strong>Причины:</strong> физическая нагрузка, стресс, лихорадка, анемия, гипоксия, тиреотоксикоз, лекарства
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Дифференциальная диагностика синусовой тахикардии:</strong>
+            <br>• <strong>От наджелудочковой тахикардии:</strong> при синусовой тахикардии P сохраняет нормальную морфологию и предшествует каждому QRS
+            <br>• <strong>От трепетания предсердий:</strong> при трепетании — регулярные волны F, отсутствие изолинии
+            <br>• <strong>От фибрилляции предсердий:</strong> при фибрилляции — отсутствие P, нерегулярный ритм
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Синусовая тахикардия — это <strong>компенсаторная реакция</strong>. Всегда ищите причину, а не просто констатируйте тахикардию.
+        </div>
+    </div>
+
+    <!-- ====== 3. СИНУСОВАЯ БРАДИКАРДИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.1.2 Синусовая брадикардия</span>
+            <span class="badge">ЧСС < 60 уд/мин</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="120" viewBox="0 0 240 120">
+                        <line x1="20" y1="80" x2="220" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#2980b9" font-weight="600">Синусовая брадикардия</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <line x1="80" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <path d="M160,80 L170,60 L180,40 L190,40 L200,60 L210,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <text x="120" y="100" text-anchor="middle" font-size="8" fill="#2980b9">ЧСС < 60 уд/мин</text>
+                    </svg>
+                    <div class="caption">Синусовая брадикардия</div>
+                    <div class="sub-caption">ЧСС < 60 уд/мин, P сохранён</div>
+                    <span class="norm-mark">Вариант нормы/патология</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии синусовой брадикардии:</strong>
+                    <br>• <strong>Ритм:</strong> синусовый (P положителен в I, II, aVF)
+                    <br>• <strong>ЧСС:</strong> <span class="highlight">< 60 уд/мин</span> (у взрослых)
+                    <br>• <strong>Интервалы R–R:</strong> равномерно удлинены
+                    <br>• <strong>P–Q(R):</strong> может быть удлинён (но остаётся в норме ≤ 0,20 с)
+                    <br>• <strong>Физиологическая брадикардия:</strong> у спортсменов, во сне
+                    <br>• <strong>Патологическая брадикардия:</strong> гипотиреоз, гипоксия, гиперкалиемия, лекарства (β-блокаторы, сердечные гликозиды)
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• <strong>Брадикардия < 45 уд/мин</strong> с клиническими симптомами (головокружение, синкопе) — показание к кардиостимуляции
+            <br>• <strong>Брадикардия + нерегулярный ритм</strong> — требует исключения СССУ и АВ-блокад
+        </div>
+    </div>
+
+    <!-- ====== 4. СИНУСОВАЯ АРИТМИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.1.3 Синусовая аритмия</span>
+            <span class="badge">Вариабельность R–R > 10%</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="120" viewBox="0 0 240 120">
+                        <line x1="20" y1="80" x2="220" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Синусовая аритмия</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                        <path d="M70,80 L80,65 L90,50 L100,50 L110,65 L120,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                        <path d="M110,80 L120,60 L130,40 L140,40 L150,60 L160,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                        <path d="M150,80 L160,70 L170,60 L180,60 L190,70 L200,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                        <text x="120" y="100" text-anchor="middle" font-size="8" fill="#f39c12">R–R отличаются > 10%</text>
+                    </svg>
+                    <div class="caption">Синусовая аритмия</div>
+                    <div class="sub-caption">Вариабельность интервалов R–R > 10%</div>
+                    <span class="norm-mark">Вариант нормы</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии синусовой аритмии:</strong>
+                    <br>• <strong>Ритм:</strong> синусовый (P сохранён, правильной морфологии)
+                    <br>• <strong>ЧСС:</strong> вариабельная (обычно в пределах нормы)
+                    <br>• <strong>Интервалы R–R:</strong> различаются <span class="highlight">> 10%</span> (или > 0,12 с)
+                    <br>• <strong>Дыхательная аритмия:</strong> учащение на вдохе, урежение на выдохе
+                    <br>• <strong>Недеятельная аритмия:</strong> не связана с дыханием
+                    <br>• <strong>Часто:</strong> у детей, молодых, вегетососудистая дистония
+                </div>
+            </div>
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Синусовая аритмия — <strong>доброкачественное состояние</strong>. Однако при её выявлении убедитесь, что все зубцы P имеют одинаковую морфологию (чтобы исключить миграцию водителя ритма).
+        </div>
+    </div>
+
+    <!-- ====== 5. СИНДРОМ СЛАБОСТИ СИНУСОВОГО УЗЛА (СССУ) ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Синдром слабости синусового узла (СССУ)</span>
+            <span class="badge">Дисфункция СА-узла</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Синдром слабости синусового узла (СССУ) — ЭКГ-проявления</text>
+
+                <!-- Брадикардия -->
+                <rect x="30" y="45" width="190" height="135" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="125" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Стойкая брадикардия</text>
+                <line x1="50" y1="90" x2="200" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,90 L70,70 L80,50 L90,50 L100,70 L110,90" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <line x1="110" y1="90" x2="180" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <text x="125" y="120" text-anchor="middle" font-size="8" fill="#2c3e50">ЧСС < 50 уд/мин</text>
+                <text x="125" y="135" text-anchor="middle" font-size="8" fill="#2c3e50">неадекватная</text>
+                <text x="125" y="150" text-anchor="middle" font-size="8" fill="#2c3e50">физической нагрузке</text>
+
+                <!-- Паузы -->
+                <rect x="245" y="45" width="190" height="135" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="340" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Паузы > 3 с</text>
+                <line x1="265" y1="90" x2="415" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M275,90 L285,70 L295,50 L305,50 L315,70 L325,90" fill="none" stroke="#f39c12" stroke-width="2"/>
+                <line x1="325" y1="90" x2="405" y2="90" stroke="#b0c4de" stroke-width="1" stroke-dasharray="4,3"/>
+                <text x="340" y="120" text-anchor="middle" font-size="8" fill="#f39c12">пауза > 3 с</text>
+                <text x="340" y="140" text-anchor="middle" font-size="8" fill="#f39c12">sinus arrest</text>
+
+                <!-- СА-блокада -->
+                <rect x="460" y="45" width="210" height="135" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="565" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">СА-блокада II степени</text>
+                <line x1="480" y1="90" x2="650" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M490,90 L500,70 L510,50 L520,50 L530,70 L540,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M540,90 L550,70 L560,50 L570,50 L580,70 L590,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <line x1="590" y1="90" x2="640" y2="90" stroke="#b0c4de" stroke-width="1" stroke-dasharray="4,3"/>
+                <text x="565" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">выпадение</text>
+                <text x="565" y="140" text-anchor="middle" font-size="8" fill="#e74c3c">комплекса PQRST</text>
+            </svg>
+            <div class="caption">📌 ЭКГ-проявления синдрома слабости синусового узла (СССУ)</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Синдром слабости синусового узла (СССУ)</strong> — это клинико-электрофизиологический синдром, характеризующийся неспособностью СА-узла генерировать импульсы с адекватной частотой или обеспечивать нормальную проводимость.
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 ЭКГ-критерии СССУ:</strong>
+            <br>• <span class="check">✓</span> <strong>Стойкая синусовая брадикардия</strong> (ЧСС < 50 уд/мин) — неадекватная нагрузке
+            <br>• <span class="check">✓</strong> <strong>Паузы > 3 с</strong> (sinus arrest) — остановка СА-узла
+            <br>• <span class="check">✓</span> <strong>Синоатриальная блокада</strong> II степени (выпадение комплексов)
+            <br>• <span class="check">✓</span> <strong>Синдром «брадикардии-тахикардии»</strong> — чередование бради- и тахиаритмий
+            <br>• <span class="check">✓</span> <strong>Ускользающие ритмы</strong> (АВ-узловые, желудочковые) при остановке СА-узла
+            <br>• <span class="check">✓</span> <strong>Отсутствие адекватного учащения ЧСС</strong> при нагрузке (хронотропная недостаточность)
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• СССУ — <strong>показание к имплантации кардиостимулятора</strong> при наличии клинических симптомов
+            <br>• Наиболее частая причина — <strong>идиопатический фиброз</strong> СА-узла
+            <br>• Также: ИБС, амилоидоз, саркоидоз, послеоперационные повреждения
+        </div>
+    </div>
+
+    <!-- ====== 6. СИНУСОВАЯ ОСТАНОВКА (SINUS ARREST) ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Остановка (отказ) синоатриального узла</span>
+            <span class="badge">Sinus arrest</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <line x1="20" y1="80" x2="200" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Sinus arrest</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <line x1="80" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="95" text-anchor="middle" font-size="8" fill="#e74c3c">пауза</text>
+                        <path d="M160,80 L170,60 L180,40 L190,40 L200,60 L210,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="110" y="108" text-anchor="middle" font-size="7" fill="#e74c3c">отсутствие P и QRS</text>
+                    </svg>
+                    <div class="caption">Sinus arrest</div>
+                    <div class="sub-caption">Пауза > 3 с (отсутствие P и QRS)</div>
+                    <span class="path-mark">Остановка СА-узла</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии sinus arrest:</strong>
+                    <br>• <strong>Отсутствие</strong> зубца P и следующего за ним QRS в течение > 3 с
+                    <br>• <strong>Пауза</strong> не кратна предыдущему интервалу R–R (в отличие от СА-блокады)
+                    <br>• <strong>Замещающий ритм</strong> — может возникнуть АВ-узловой или желудочковый ритм
+                    <br>• <strong>Причины:</strong> СССУ, гиперваготония, лекарства, ИБС
+                    <br>• <strong>Клиника:</strong> головокружение, синкопе, обмороки
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== 7. СИНОАТРИАЛЬНАЯ БЛОКАДА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Синоатриальные (СА) блокады</span>
+            <span class="badge">Нарушение выхода импульса</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">СА-блокада I</text>
+                    <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#27ae60">замедление</text>
+                    <text x="90" y="112" text-anchor="middle" font-size="7" fill="#27ae60">выхода импульса</text>
+                </svg>
+                <div class="caption">СА-блокада I степени</div>
+                <div class="sub-caption">Замедление выхода импульса</div>
+                <span class="norm-mark">Невидима на ЭКГ</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">СА-блокада II</text>
+                    <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <line x1="140" y1="80" x2="155" y2="80" stroke="#b0c4de" stroke-width="1" stroke-dasharray="3,3"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#f39c12">выпадение</text>
+                    <text x="90" y="112" text-anchor="middle" font-size="7" fill="#f39c12">комплекса PQRST</text>
+                </svg>
+                <div class="caption">СА-блокада II степени</div>
+                <div class="sub-caption">Периодическое выпадение комплексов</div>
+                <span class="path-mark">Патология</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">СА-блокада III</text>
+                    <line x1="30" y1="80" x2="155" y2="80" stroke="#b0c4de" stroke-width="1" stroke-dasharray="3,3"/>
+                    <path d="M160,80 L170,60 L180,40 L190,40 L200,60 L210,80" fill="none" stroke="#e74c3c" stroke-width="2" opacity="0.5"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#e74c3c">полное отсутствие</text>
+                    <text x="90" y="112" text-anchor="middle" font-size="7" fill="#e74c3c">синусовых импульсов</text>
+                </svg>
+                <div class="caption">СА-блокада III степени</div>
+                <div class="sub-caption">Полное отсутствие синусовых импульсов</div>
+                <span class="path-mark">Критическая</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Синоатриальная блокада</strong> — это нарушение проведения импульса от СА-узла к миокарду предсердий.
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Классификация СА-блокад:</strong>
+            <br>• <strong>I степень:</strong> замедление выхода импульса из СА-узла — <span style="color:#7f8c8d;">не видна на ЭКГ</span>
+            <br>• <strong>II степень:</strong> периодическое выпадение одного или нескольких комплексов PQRST
+            <br>&nbsp;&nbsp;— <strong>Тип I (Венкебаха):</strong> прогрессирующее укорочение интервалов PP с последующим выпадением
+            <br>&nbsp;&nbsp;— <strong>Тип II:</strong> внезапное выпадение комплекса без изменения PP
+            <br>• <strong>III степень:</strong> полное отсутствие синусовых импульсов → замещающий ритм
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• СА-блокада II степени типа II — <strong>предвестник полной остановки СА-узла</strong>
+            <br>• При наличии симптомов — <strong>показание к кардиостимуляции</strong>
+        </div>
+    </div>
+
+    <!-- ====== 8. СИНДРОМ "БРАДИКАРДИИ-ТАХИКАРДИИ" ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Синдром «брадикардии-тахикардии»</span>
+            <span class="badge">Чередование</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="180" viewBox="0 0 700 180" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Синдром «брадикардии-тахикардии»</text>
+
+                <!-- Брадикардия -->
+                <rect x="30" y="40" width="150" height="120" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="105" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Брадикардия</text>
+                <line x1="50" y1="85" x2="160" y2="85" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,85 L70,65 L80,45 L90,45 L100,65 L110,85" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <line x1="110" y1="85" x2="150" y2="85" stroke="#b0c4de" stroke-width="1"/>
+                <text x="105" y="110" text-anchor="middle" font-size="8" fill="#2980b9">ЧСС < 50</text>
+                <text x="105" y="125" text-anchor="middle" font-size="8" fill="#2980b9">длительная пауза</text>
+
+                <!-- Стрелка -->
+                <line x1="180" y1="100" x2="220" y2="100" stroke="#2c3e50" stroke-width="2"/>
+                <text x="200" y="95" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Тахикардия -->
+                <rect x="220" y="40" width="150" height="120" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="295" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Тахикардия</text>
+                <line x1="240" y1="85" x2="350" y2="85" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M250,85 L260,65 L270,45 L280,45 L290,65 L300,85" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M280,85 L290,65 L300,45 L310,45 L320,65 L330,85" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="295" y="110" text-anchor="middle" font-size="8" fill="#e74c3c">ЧСС > 100</text>
+                <text x="295" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">фибрилляция</text>
+
+                <!-- Стрелка -->
+                <line x1="370" y1="100" x2="410" y2="100" stroke="#2c3e50" stroke-width="2"/>
+                <text x="390" y="95" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- СССУ -->
+                <rect x="410" y="40" width="150" height="120" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="485" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">СССУ</text>
+                <text x="485" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">Паузы</text>
+                <text x="485" y="115" text-anchor="middle" font-size="8" fill="#2c3e50">замещающие</text>
+                <text x="485" y="135" text-anchor="middle" font-size="8" fill="#2c3e50">ритмы</text>
+            </svg>
+            <div class="caption">📌 Синдром «брадикардии-тахикардии» — чередование бради- и тахиаритмий при СССУ</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Синдром «брадикардии-тахикардии»</strong> — это вариант СССУ, характеризующийся чередованием эпизодов брадикардии (или пауз) и тахиаритмий (чаще фибрилляции или трепетания предсердий).
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Клиническое значение:</strong>
+            <br>• Часто встречается при <strong>СССУ</strong>
+            <br>• <strong>Риск:</strong> тромбоэмболические осложнения (особенно при фибрилляции предсердий)
+            <br>• <strong>Лечение:</strong> кардиостимуляция + антиаритмики/антикоагулянты
+            <br>• <strong>Прогноз:</strong> требует динамического наблюдения
+        </div>
+    </div>
+
+    <!-- ====== 9. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица нарушений автоматизма СА-узла</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Нарушения автоматизма СА-узла — резюме:</strong>
+            <br><br>
+            <strong>Синусовая тахикардия:</strong>
+            <br>• ЧСС > 90 уд/мин, P сохранён, причины: нагрузка, стресс, анемия, тиреотоксикоз
+            <br><br>
+            <strong>Синусовая брадикардия:</strong>
+            <br>• ЧСС < 60 уд/мин, P сохранён, причины: спортсмены, гипотиреоз, лекарства
+            <br><br>
+            <strong>Синусовая аритмия:</strong>
+            <br>• Вариабельность R–R > 10%, P сохранён, доброкачественное состояние
+            <br><br>
+            <strong>СССУ:</strong>
+            <br>• Брадикардия < 50, паузы > 3 с, СА-блокады, синдром «брадикардии-тахикардии»
+            <br><br>
+            <strong>СА-блокады:</strong>
+            <br>• I степень — не видна на ЭКГ; II степень — выпадение комплексов; III степень — полное отсутствие импульсов
+            <br><br>
+            <strong>Sinus arrest:</strong>
+            <br>• Пауза > 3 с, отсутствие P и QRS, замещающий ритм
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

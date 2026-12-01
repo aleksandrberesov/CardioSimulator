@@ -1,0 +1,19 @@
+# CardioSimulator
+
+Shared project material for CardioSimulator, the ECG simulator. The app code is in separate repositories, one per platform.
+
+| Folder | Contents |
+| --- | --- |
+| [Docs](Docs) | Concept, user manual, data structure, TCP protocol, 3D heart asset spec, plans |
+| [Implementation](Implementation) | Functional spec, architecture, UX/UI schema, gap analyses, implementation plans |
+| [Marketing](Marketing) | Booklet, promo material, SPA landing page, marketing reports |
+| [Tools](Tools) | Content-packing, pathology, course, taxonomy, and dataset scripts |
+
+## Platform repositories
+
+- [CardioSimulatorWin](https://github.com/aleksandrberesov/CardioSimulatorWin)
+- [CardioSimulatorAndroid](https://github.com/aleksandrberesov/CardioSimulatorAndroid)
+- [CardioSimulatorMac](https://github.com/aleksandrberesov/CardioSimulatorMac)
+- [CardioSimulatorWeb](https://github.com/aleksandrberesov/CardioSimulatorWeb)
+
+On a dev machine, these repositories sit next to the folders above, inside the same `CardioSimulator` folder. This repository's `.gitignore` excludes them.

@@ -1,0 +1,748 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>3.3. Патологический автоматизм, триггерная активность и re-entry</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #b03a2e;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #fadbd8;
+            color: #b03a2e;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-green {
+            background: #c8e6e0;
+            color: #0f6b5c;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 3 · Нарушения ритма сердца → <span>3.3. Эктопические ритмы: патологический автоматизм, триггерная активность, re-entry</span></div>
+            <h1>📖 3.3. Эктопические ритмы, обусловленные патологическим автоматизмом, триггерной активностью и re-entry</h1>
+            <div class="subtitle">Экстрасистолия, пароксизмальная тахикардия, трепетание и фибрилляция предсердий и желудочков</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Эктопические ритмы, обусловленные патологическим автоматизмом, триггерной активностью и re-entry</strong> — это наиболее клинически значимая группа аритмий, включающая:
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>3.3.1</strong> Экстрасистолия (преждевременные сокращения)</li>
+            <li><strong>3.3.2</strong> Пароксизмальная тахикардия (внезапные приступы учащённого сердцебиения)</li>
+            <li><strong>3.3.3</strong> Трепетание предсердий (регулярные волны F)</li>
+            <li><strong>3.3.4</strong> Фибрилляция (мерцание) предсердий (хаотичные волны f)</li>
+            <li><strong>3.3.5</strong> Трепетание и фибрилляция желудочков (жизнеугрожающие состояния)</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Данные аритмии обусловлены <strong>тремя основными электрофизиологическими механизмами</strong>:
+            <br>• <strong>Патологический автоматизм</strong> — эктопический центр генерирует импульсы с повышенной частотой
+            <br>• <strong>Триггерная активность</strong> — импульсы возникают вслед за предшествующей деполяризацией
+            <br>• <strong>Re-entry (повторный вход)</strong> — циркуляция волны возбуждения по замкнутому контуру
+        </div>
+    </div>
+
+    <!-- ====== 2. МЕХАНИЗМЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Электрофизиологические механизмы аритмий</span>
+            <span class="badge">Патогенез</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="140" viewBox="0 0 180 140">
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">Патологический</text>
+                    <text x="90" y="35" text-anchor="middle" font-size="9" fill="#27ae60" font-weight="600">автоматизм</text>
+                    <rect x="30" y="45" width="120" height="70" rx="4" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                    <text x="90" y="65" text-anchor="middle" font-size="8" fill="#2c3e50">Эктопический</text>
+                    <text x="90" y="80" text-anchor="middle" font-size="8" fill="#2c3e50">центр ↑</text>
+                    <text x="90" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">автоматизм</text>
+                    <text x="90" y="125" text-anchor="middle" font-size="7" fill="#27ae60">экстрасистолы</text>
+                </svg>
+                <div class="caption">Патологический автоматизм</div>
+                <div class="sub-caption">Эктопический центр генерирует импульсы</div>
+                <span class="path-mark">Механизм</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="140" viewBox="0 0 180 140">
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Триггерная</text>
+                    <text x="90" y="35" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">активность</text>
+                    <rect x="30" y="45" width="120" height="70" rx="4" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                    <text x="90" y="62" text-anchor="middle" font-size="8" fill="#2c3e50">После</text>
+                    <text x="90" y="77" text-anchor="middle" font-size="8" fill="#2c3e50">деполяризации</text>
+                    <text x="90" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">→ импульс</text>
+                    <text x="90" y="125" text-anchor="middle" font-size="7" fill="#f39c12">Torsades, ЖТ</text>
+                </svg>
+                <div class="caption">Триггерная активность</div>
+                <div class="sub-caption">Импульс после предшествующей деполяризации</div>
+                <span class="path-mark">Механизм</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="140" viewBox="0 0 180 140">
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Re-entry</text>
+                    <rect x="30" y="45" width="120" height="70" rx="4" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                    <text x="90" y="65" text-anchor="middle" font-size="8" fill="#2c3e50">Циркуляция</text>
+                    <text x="90" y="80" text-anchor="middle" font-size="8" fill="#2c3e50">волны по</text>
+                    <text x="90" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">замкнутому</text>
+                    <text x="90" y="110" text-anchor="middle" font-size="8" fill="#2c3e50">контуру</text>
+                    <text x="90" y="125" text-anchor="middle" font-size="7" fill="#e74c3c">ФП, ТП, ЖТ</text>
+                </svg>
+                <div class="caption">Re-entry (повторный вход)</div>
+                <div class="sub-caption">Циркуляция волны возбуждения</div>
+                <span class="path-mark">Механизм</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== 3. ЭКСТРАСИСТОЛИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.3.1 Экстрасистолия</span>
+            <span class="badge">Преждевременные сокращения</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Виды экстрасистолии</text>
+
+                <!-- Предсердная -->
+                <rect x="30" y="45" width="190" height="135" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="125" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Предсердная</text>
+                <line x1="50" y1="90" x2="200" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,90 L70,70 L80,50 L90,50 L100,70 L110,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <path d="M110,90 L120,60 L130,40 L140,40 L150,60 L160,90" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                <text x="125" y="118" text-anchor="middle" font-size="8" fill="#e74c3c">P' изменён</text>
+                <text x="125" y="135" text-anchor="middle" font-size="8" fill="#e74c3c">QRS узкий</text>
+            </svg>
+            <div class="caption">📌 Предсердная экстрасистолия: преждевременный изменённый P', узкий QRS</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Экстрасистолия</strong> — это преждевременное внеочередное возбуждение и сокращение сердца, возникающее в результате патологического автоматизма, триггерной активности или re-entry.
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Классификация экстрасистол:</strong>
+            <br>• <strong>По локализации:</strong>
+            <br>&nbsp;&nbsp;— <span class="check">✓</span> <strong>Предсердные</strong> — P' изменён, QRS узкий (или аберрантный)
+            <br>&nbsp;&nbsp;— <span class="check">✓</span> <strong>АВ-узловые</strong> — P' ретроградный (отрицательный в II, III, aVF), QRS узкий
+            <br>&nbsp;&nbsp;— <span class="check">✓</span> <strong>Желудочковые</strong> — QRS широкий (> 0,12 с), дискордантное ST–T
+            <br>• <strong>По частоте:</strong>
+            <br>&nbsp;&nbsp;— <strong>Редкие</strong> — < 5 за минуту
+            <br>&nbsp;&nbsp;— <strong>Частые</strong> — > 5 за минуту
+            <br>&nbsp;&nbsp;— <strong>Групповые</strong> — 2–3 подряд (би- и тригеминия)
+            <br>&nbsp;&nbsp;— <strong>Ранние</strong> — R на T (феномен R на T)
+            <br>• <strong>По морфологии:</strong>
+            <br>&nbsp;&nbsp;— <strong>Мономорфные</strong> — одинаковая форма
+            <br>&nbsp;&nbsp;— <strong>Полиморфные</strong> — разная форма (из разных очагов)
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Желудочковая</text>
+                        <path d="M40,80 L50,60 L60,40 L70,40 L80,60 L90,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <path d="M110,80 L120,55 L130,30 L140,30 L150,55 L160,80" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="100" y="100" text-anchor="middle" font-size="8" fill="#e74c3c">QRS широкий > 0,12 с</text>
+                    </svg>
+                    <div class="caption">Желудочковая экстрасистолия</div>
+                    <div class="sub-caption">Широкий QRS, дискордантное ST–T</div>
+                    <span class="path-mark">Патология</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Групповая</text>
+                        <path d="M40,80 L50,60 L60,40 L70,40 L80,60 L90,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                        <path d="M100,80 L110,55 L120,30 L130,30 L140,55 L150,80" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <path d="M140,80 L150,55 L160,30 L170,30 L180,55 L190,80" fill="none" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="100" y="100" text-anchor="middle" font-size="8" fill="#e74c3c">2–3 экстрасистолы подряд</text>
+                    </svg>
+                    <div class="caption">Групповая экстрасистолия</div>
+                    <div class="sub-caption">2–3 последовательные экстрасистолы</div>
+                    <span class="path-mark">Риск ЖТ</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• <strong>Частые желудочковые экстрасистолы (> 1000/сут)</strong> — требуют обследования
+            <br>• <strong>Групповые экстрасистолы, R на T</strong> — риск желудочковой тахикардии
+            <br>• <strong>Полиморфные экстрасистолы</strong> — могут указывать на электролитное нарушение или ишемию
+        </div>
+    </div>
+
+    <!-- ====== 4. ПАРОКСИЗМАЛЬНАЯ ТАХИКАРДИЯ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.3.2 Пароксизмальная тахикардия</span>
+            <span class="badge">Внезапное учащение</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Пароксизмальная тахикардия — внезапное начало и окончание</text>
+
+                <!-- Нормальный ритм -->
+                <rect x="30" y="45" width="120" height="135" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="90" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Норма</text>
+                <line x1="50" y1="90" x2="130" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,90 L70,70 L80,50 L90,50 L100,70 L110,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="90" y="125" text-anchor="middle" font-size="8" fill="#27ae60">ЧСС 60–90</text>
+
+                <!-- Стрелка -->
+                <line x1="150" y1="110" x2="180" y2="110" stroke="#2c3e50" stroke-width="2"/>
+                <text x="165" y="105" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Пароксизм -->
+                <rect x="180" y="45" width="180" height="135" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="270" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Пароксизм</text>
+                <line x1="200" y1="90" x2="340" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M210,90 L220,70 L230,50 L240,50 L250,70 L260,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M240,90 L250,70 L260,50 L270,50 L280,70 L290,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M270,90 L280,70 L290,50 L300,50 L310,70 L320,90" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="270" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">ЧСС 150–250</text>
+                <text x="270" y="142" text-anchor="middle" font-size="8" fill="#e74c3c">внезапное начало</text>
+
+                <!-- Стрелка -->
+                <line x1="360" y1="110" x2="390" y2="110" stroke="#2c3e50" stroke-width="2"/>
+                <text x="375" y="105" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Окончание -->
+                <rect x="390" y="45" width="120" height="135" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="450" y="70" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Восстановление</text>
+                <line x1="410" y1="90" x2="490" y2="90" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M420,90 L430,70 L440,50 L450,50 L460,70 L470,90" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="450" y="125" text-anchor="middle" font-size="8" fill="#27ae60">внезапное</text>
+                <text x="450" y="142" text-anchor="middle" font-size="8" fill="#27ae60">окончание</text>
+            </svg>
+            <div class="caption">📌 Пароксизмальная тахикардия: внезапное начало и окончание, ЧСС 150–250 уд/мин</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Пароксизмальная тахикардия</strong> — это внезапно возникающий и внезапно прекращающийся приступ учащённого сердцебиения с частотой 150–250 уд/мин.
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Классификация пароксизмальных тахикардий:</strong>
+            <br>• <strong>Наджелудочковые (суправентрикулярные):</strong>
+            <br>&nbsp;&nbsp;— <strong>Предсердная</strong> — P' изменён, QRS узкий
+            <br>&nbsp;&nbsp;— <strong>АВ-узловая (АВУРТ)</strong> — P ретроградный, QRS узкий
+            <br>&nbsp;&nbsp;— <strong>WPW-синдром</strong> — широкий QRS, дельта-волна
+            <br>• <strong>Желудочковые:</strong>
+            <br>&nbsp;&nbsp;— <strong>Мономорфная</strong> — регулярная, QRS одинаковой формы
+            <br>&nbsp;&nbsp;— <strong>Полиморфная</strong> — меняющаяся форма QRS
+            <br>&nbsp;&nbsp;— <strong>Torsades de pointes</strong> — полиморфная ЖТ с удлинённым QT
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> При пароксизмальной тахикардии <strong>необходимо дифференцировать наджелудочковую и желудочковую</strong> (ширина QRS > 0,12 с — скорее желудочковая).
+        </div>
+    </div>
+
+    <!-- ====== 5. ТРЕПЕТАНИЕ И ФИБРИЛЛЯЦИЯ ПРЕДСЕРДИЙ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.3.3 Трепетание предсердий</span>
+            <span class="badge">Регулярные волны F</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <line x1="20" y1="80" x2="200" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#e67e22" font-weight="600">Трепетание предсердий</text>
+                        <path d="M30,80 L40,50 L50,80 L60,50 L70,80 L80,50 L90,80 L100,50 L110,80 L120,50 L130,80 L140,50 L150,80 L160,50 L170,80 L180,50 L190,80" fill="none" stroke="#e67e22" stroke-width="2"/>
+                        <text x="110" y="100" text-anchor="middle" font-size="8" fill="#e67e22">волны F (пилообразный)</text>
+                    </svg>
+                    <div class="caption">Трепетание предсердий</div>
+                    <div class="sub-caption">Регулярные волны F, изолиния отсутствует</div>
+                    <span class="path-mark">Аритмия</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии трепетания предсердий:</strong>
+                    <br>• <strong>Волны F</strong> — регулярные, одинаковой формы (пилообразный вид)
+                    <br>• <strong>Частота</strong> волн F — 250–350 в минуту
+                    <br>• <strong>Изолиния</strong> — отсутствует
+                    <br>• <strong>АВ-проводимость</strong> — обычно 2:1, 3:1, 4:1
+                    <br>• <strong>QRS</strong> — узкий (если нет аберрации)
+                    <br>• <strong>Причины:</strong> ИБС, пороки сердца, ХОБЛ, тиреотоксикоз
+                </div>
+            </div>
+        </div>
+
+        <div class="section-title" style="margin-top:1.5rem;">
+            <span>3.3.4 Фибрилляция (мерцание) предсердий</span>
+            <span class="badge">Хаотичные волны f</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <line x1="20" y1="80" x2="200" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Фибрилляция предсердий</text>
+                        <path d="M30,80 L40,60 L50,70 L60,50 L70,65 L80,55 L90,70 L100,50 L110,60 L120,55 L130,70 L140,50 L150,60 L160,55 L170,70 L180,50 L190,60" fill="none" stroke="#e74c3c" stroke-width="1.5"/>
+                        <path d="M40,80 L50,90 L60,85 L70,95 L80,90 L90,100 L100,90 L110,100 L120,90 L130,95 L140,85 L150,90 L160,80" fill="none" stroke="#e74c3c" stroke-width="1.5"/>
+                        <text x="110" y="100" text-anchor="middle" font-size="8" fill="#e74c3c">волны f (хаотичные)</text>
+                    </svg>
+                    <div class="caption">Фибрилляция предсердий</div>
+                    <div class="sub-caption">Хаотичные волны f, нерегулярный ритм</div>
+                    <span class="path-mark">Аритмия</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии фибрилляции предсердий:</strong>
+                    <br>• <strong>Волны f</strong> — хаотичные, разной амплитуды и формы
+                    <br>• <strong>Частота</strong> волн f — 350–700 в минуту
+                    <br>• <strong>Ритм</strong> — абсолютно нерегулярный (R–R разные)
+                    <br>• <strong>Зубец P</strong> — отсутствует
+                    <br>• <strong>QRS</strong> — узкий (если нет аберрации)
+                    <br>• <strong>Формы:</strong> крупноволнистая (> 0,5 мм), мелковолнистая (< 0,5 мм)
+                    <br>• <strong>Классификация по ЧСС:</strong> тахисистолическая (> 90), нормосистолическая (60–90), брадисистолическая (< 60)
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• <strong>Фибрилляция предсердий</strong> — наиболее частая аритмия (особенно у пожилых)
+            <br>• <strong>Риск:</strong> тромбоэмболии (инсульт), сердечная недостаточность
+            <br>• <strong>Тактика:</strong> антикоагуляция, контроль ЧСС, ритм-контроль (кардиоверсия, РЧА)
+            <br>• <strong>Трепетание предсердий</strong> — часто требует кардиоверсии или РЧА
+        </div>
+    </div>
+
+    <!-- ====== 6. ТРЕПЕТАНИЕ И ФИБРИЛЛЯЦИЯ ЖЕЛУДОЧКОВ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>3.3.5 Трепетание и фибрилляция желудочков</span>
+            <span class="badge">Жизнеугрожающие аритмии</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Трепетание</text>
+                    <text x="90" y="35" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">желудочков</text>
+                    <path d="M30,80 L40,60 L50,70 L60,50 L70,65 L80,55 L90,70 L100,50 L110,60 L120,55 L130,70 L140,50 L150,60" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#e74c3c">синусоидальный</text>
+                </svg>
+                <div class="caption">Трепетание желудочков</div>
+                <div class="sub-caption">Регулярная синусоидальная кривая</div>
+                <span class="path-mark">Критическое</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Фибрилляция</text>
+                    <text x="90" y="35" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">желудочков</text>
+                    <path d="M30,80 L40,60 L50,70 L60,50 L70,65 L80,55 L90,70 L100,50 L110,60 L120,55 L130,70 L140,50 L150,60" fill="none" stroke="#e74c3c" stroke-width="1.5"/>
+                    <path d="M40,80 L50,90 L60,85 L70,95 L80,90 L90,100 L100,90 L110,100 L120,90 L130,95 L140,85 L150,90" fill="none" stroke="#e74c3c" stroke-width="1.5"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#e74c3c">хаотичная</text>
+                </svg>
+                <div class="caption">Фибрилляция желудочков</div>
+                <div class="sub-caption">Хаотичные нерегулярные колебания</div>
+                <span class="path-mark">Критическое</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="9" fill="#8e44ad" font-weight="600">Torsades</text>
+                    <text x="90" y="35" text-anchor="middle" font-size="9" fill="#8e44ad" font-weight="600">de pointes</text>
+                    <path d="M30,80 L40,60 L50,50 L60,60 L70,70 L80,60 L90,50 L100,60 L110,70 L120,60 L130,50 L140,60 L150,70" fill="none" stroke="#8e44ad" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#8e44ad">удлинённый QT</text>
+                </svg>
+                <div class="caption">Torsades de pointes</div>
+                <div class="sub-caption">Полиморфная ЖТ с удлинённым QT</div>
+                <span class="path-mark">Критическое</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Трепетание и фибрилляция желудочков</strong> — это жизнеугрожающие аритмии, приводящие к прекращению эффективного кровообращения.
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Критерии желудочковых тахиаритмий:</strong>
+            <br>• <strong>Трепетание желудочков:</strong>
+            <br>&nbsp;&nbsp;— Регулярная синусоидальная кривая
+            <br>&nbsp;&nbsp;— Амплитуда 150–300 в минуту
+            <br>&nbsp;&nbsp;— <span class="cross">⚠️</span> Отсутствие эффективных сокращений → остановка кровообращения
+            <br>• <strong>Фибрилляция желудочков:</strong>
+            <br>&nbsp;&nbsp;— Хаотичные нерегулярные колебания
+            <br>&nbsp;&nbsp;— Амплитуда 300–500 в минуту
+            <br>&nbsp;&nbsp;— <span class="cross">⚠️</span> Отсутствие сокращений → асистолия
+            <br>• <strong>Torsades de pointes:</strong>
+            <br>&nbsp;&nbsp;— Полиморфная желудочковая тахикардия
+            <br>&nbsp;&nbsp;— Характерно веретенообразное изменение амплитуды
+            <br>&nbsp;&nbsp;— Связана с <span class="path">удлинением интервала QT</span>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Неотложная помощь:</strong>
+            <br>• <strong>Фибрилляция желудочков</strong> — немедленная дефибрилляция
+            <br>• <strong>Torsades de pointes</strong> — дефибрилляция, магния сульфат, прекращение приёма проаритмогенных препаратов
+            <br>• <strong>Трепетание желудочков</strong> — дефибрилляция, как при ФЖ
+            <br>• <strong>Прогноз:</strong> выживаемость зависит от времени до дефибрилляции
+        </div>
+    </div>
+
+    <!-- ====== 7. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица эктопических ритмов (патологический автоматизм, триггерная активность, re-entry)</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Эктопические ритмы — резюме:</strong>
+            <br><br>
+            <strong>Экстрасистолия:</strong>
+            <br>• Предсердная: P' изменён, QRS узкий
+            <br>• АВ-узловая: P' ретроградный, QRS узкий
+            <br>• Желудочковая: QRS широкий, дискордантное ST–T
+            <br>• <strong>Риск:</strong> частые, групповые, R на T → ЖТ/ФЖ
+            <br><br>
+            <strong>Пароксизмальная тахикардия:</strong>
+            <br>• Наджелудочковая: QRS узкий (или широкий при WPW)
+            <br>• Желудочковая: QRS широкий (> 0,12 с)
+            <br>• Torsades de pointes: полиморфная, удлинённый QT
+            <br><br>
+            <strong>Трепетание предсердий:</strong>
+            <br>• Волны F регулярные, пилообразные, 250–350/мин, АВ 2:1–4:1
+            <br><br>
+            <strong>Фибрилляция предсердий:</strong>
+            <br>• Волны f хаотичные, 350–700/мин, абсолютно нерегулярный ритм
+            <br>• Формы: крупно- и мелковолнистая, по ЧСС: тахи-, нормо-, брадисистолическая
+            <br><br>
+            <strong>Трепетание/фибрилляция желудочков:</strong>
+            <br>• <span class="path">Жизнеугрожающие</span> — требуют немедленной дефибрилляции
+            <br>• Torsades de pointes: полиморфная ЖТ с удлинённым QT
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

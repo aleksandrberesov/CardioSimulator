@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2.3. Желудочковый комплекс QRST — полное описание со схемами</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #1a5276;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #c8e6e0;
+            color: #0f6b5c;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-red {
+            background: #fadbd8;
+            color: #b03a2e;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .four-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .four-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 2 · Анализ нормальной ЭКГ → <span>2.3. Желудочковый комплекс QRST</span></div>
+            <h1>📖 2.3. Желудочковый комплекс QRST</h1>
+            <div class="subtitle">Деполяризация и реполяризация желудочков — полный разбор</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Желудочковый комплекс QRST</strong> — это совокупность зубцов и сегментов, отражающих электрическую активность желудочков сердца. Он включает:
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>Комплекс QRS</strong> — деполяризация (возбуждение) желудочков</li>
+            <li><strong>Сегмент ST</strong> — период между деполяризацией и реполяризацией</li>
+            <li><strong>Зубец T</strong> — реполяризация (восстановление) желудочков</li>
+            <li><strong>Интервал QT</strong> — полный цикл де- и реполяризации желудочков</li>
+        </ul>
+        <div class="desc-text">
+            <strong>Клиническое значение:</strong>
+            <br>• Оценка <strong>внутрижелудочковой проводимости</strong> (ширина QRS)
+            <br>• Диагностика <strong>гипертрофии миокарда</strong> (амплитуда зубцов)
+            <br>• Выявление <strong>некроза</strong> (патологический Q) и <strong>ишемии</strong> (изменения ST–T)
+            <br>• Оценка <strong>реполяризации</strong> и риска <strong>аритмий</strong> (интервал QT)
+        </div>
+    </div>
+
+    <!-- ====== 2. ОБЩАЯ СХЕМА QRST ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Общая схема желудочкового комплекса QRST</span>
+            <span class="badge">Анатомия ЭКГ</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="750" height="220" viewBox="0 0 750 220" xmlns="http://www.w3.org/2000/svg">
+                <defs>
+                    <marker id="arrowGreen" markerWidth="8" markerHeight="8" refX="8" refY="4" orient="auto">
+                        <path d="M0,0 L8,4 L0,8 Z" fill="#27ae60"/>
+                    </marker>
+                </defs>
+
+                <!-- Изолиния -->
+                <line x1="40" y1="140" x2="710" y2="140" stroke="#b0c4de" stroke-width="1.5"/>
+                <text x="40" y="160" text-anchor="start" font-size="9" fill="#7f8c8d">изолиния</text>
+
+                <!-- Зубец P (для контекста) -->
+                <path d="M50,140 L65,100 L72,85 L80,85 L87,100 L100,140" fill="none" stroke="#2980b9" stroke-width="2" opacity="0.5"/>
+                <text x="75" y="78" text-anchor="middle" font-size="11" fill="#2980b9" opacity="0.7">P</text>
+
+                <!-- Комплекс QRS -->
+                <!-- Q -->
+                <path d="M160,140 L170,120 L180,140" fill="none" stroke="#27ae60" stroke-width="3"/>
+                <text x="170" y="115" text-anchor="middle" font-size="12" fill="#27ae60" font-weight="600">Q</text>
+
+                <!-- R -->
+                <path d="M180,140 L195,80 L210,140" fill="none" stroke="#27ae60" stroke-width="3"/>
+                <text x="195" y="70" text-anchor="middle" font-size="12" fill="#27ae60" font-weight="600">R</text>
+
+                <!-- S -->
+                <path d="M210,140 L225,120 L235,140" fill="none" stroke="#27ae60" stroke-width="3"/>
+                <text x="225" y="115" text-anchor="middle" font-size="12" fill="#27ae60" font-weight="600">S</text>
+
+                <!-- Сегмент ST -->
+                <line x1="235" y1="140" x2="380" y2="140" stroke="#e67e22" stroke-width="3"/>
+                <text x="310" y="158" text-anchor="middle" font-size="11" fill="#e67e22" font-weight="600">ST</text>
+
+                <!-- Зубец T -->
+                <path d="M380,140 L410,100 L430,75 L450,100 L480,140" fill="none" stroke="#f39c12" stroke-width="3"/>
+                <text x="430" y="65" text-anchor="middle" font-size="12" fill="#f39c12" font-weight="600">T</text>
+
+                <!-- Интервал QT -->
+                <line x1="160" y1="175" x2="480" y2="175" stroke="#e74c3c" stroke-width="2.5"/>
+                <text x="320" y="195" text-anchor="middle" font-size="12" fill="#e74c3c" font-weight="600">QT</text>
+
+                <!-- Подписи -->
+                <text x="160" y="210" text-anchor="middle" font-size="9" fill="#27ae60">QRS</text>
+                <text x="430" y="210" text-anchor="middle" font-size="9" fill="#f39c12">T</text>
+
+                <!-- Пояснение снизу -->
+                <text x="370" y="215" text-anchor="middle" font-size="9" fill="#7f8c8d">деполяризация желудочков</text>
+                <text x="600" y="215" text-anchor="middle" font-size="9" fill="#7f8c8d">реполяризация желудочков</text>
+
+                <!-- Желудочки -->
+                <text x="600" y="70" text-anchor="middle" font-size="11" fill="#2c3e50" font-weight="600">Желудочковый комплекс QRST</text>
+            </svg>
+            <div class="caption">📌 Общая схема желудочкового комплекса QRST: QRS (деполяризация), ST (переход), T (реполяризация)</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Компоненты желудочкового комплекса:</strong>
+            <br>• <strong>Комплекс QRS</strong> — отражает <span class="highlight">деполяризацию желудочков</span> (возбуждение)
+            <br>• <strong>Сегмент ST</strong> — период <span class="highlight">между де- и реполяризацией</span> (изоэлектрический в норме)
+            <br>• <strong>Зубец T</strong> — отражает <span class="highlight">реполяризацию желудочков</span> (восстановление)
+            <br>• <strong>Интервал QT</strong> — <span class="highlight">полный цикл</span> де- и реполяризации желудочков
+        </div>
+    </div>
+
+    <!-- ====== 3. ЗУБЕЦ Q ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.3.1 Зубец Q</span>
+            <span class="badge">Первый зубец комплекса</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Q -->
+                        <path d="M60,100 L70,70 L80,100" fill="none" stroke="#27ae60" stroke-width="3"/>
+                        <text x="70" y="60" text-anchor="middle" font-size="14" fill="#27ae60" font-weight="700">Q</text>
+                        <text x="70" y="120" text-anchor="middle" font-size="8" fill="#27ae60">отрицательный</text>
+
+                        <!-- Размеры -->
+                        <line x1="60" y1="100" x2="60" y2="70" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <text x="52" y="85" text-anchor="end" font-size="8" fill="#e74c3c">≤ 1/4 R</text>
+                        <line x1="60" y1="105" x2="80" y2="105" stroke="#2980b9" stroke-width="1.5"/>
+                        <text x="70" y="118" text-anchor="middle" font-size="8" fill="#2980b9">≤ 0,03 с</text>
+                    </svg>
+                    <div class="caption">Нормальный зубец Q</div>
+                    <div class="sub-caption">Глубина ≤ 1/4 R · Длительность ≤ 0,03 с</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Патологический Q -->
+                        <path d="M50,100 L60,50 L70,100" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                        <text x="60" y="40" text-anchor="middle" font-size="12" fill="#e74c3c" font-weight="700">Q</text>
+                        <text x="60" y="120" text-anchor="middle" font-size="8" fill="#e74c3c">глубокий</text>
+
+                        <line x1="50" y1="100" x2="50" y2="50" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                        <text x="42" y="75" text-anchor="end" font-size="8" fill="#e74c3c">&gt; 1/4 R</text>
+                        <line x1="50" y1="105" x2="80" y2="105" stroke="#2980b9" stroke-width="1.5"/>
+                        <text x="65" y="118" text-anchor="middle" font-size="8" fill="#2980b9">&gt; 0,03 с</text>
+                    </svg>
+                    <div class="caption">Патологический зубец Q</div>
+                    <div class="sub-caption">Глубина > 1/4 R · Ширина > 0,03 с</div>
+                    <span class="path-mark">Признак некроза</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Зубец Q:</strong>
+            <br>• <strong>Происхождение:</strong> деполяризация <span class="highlight">межжелудочковой перегородки</span> (первые 0,02 с)
+            <br>• <strong>Нормальная амплитуда:</strong> ≤ <span class="highlight">1/4 R</span> в том же отведении
+            <br>• <strong>Нормальная длительность:</strong> ≤ <span class="highlight">0,03 с</span> (менее 1 клетки при 25 мм/с)
+            <br>• <strong>Физиологические Q:</strong> в отведениях I, aVL, V5–V6 (перегородочные Q)
+            <br>• <strong>Отсутствие Q:</strong> в V1–V3 (Q не должно быть)
+            <br>• <strong>Патологический Q:</strong> глубина > 1/4 R, ширина > 0,03 с — <span style="color:#e74c3c;font-weight:600;">признак некроза миокарда</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Локализация физиологических Q:</strong>
+            <br>• <strong>Перегородочные Q</strong> — в I, aVL, V5–V6 (неглубокие, до 2 мм)
+            <br>• <strong>В III и aVF</strong> — могут быть вариантом нормы (особенно при горизонтальной ЭОС)
+            <br>• <strong>В V1–V3</strong> — Q <span class="path">не должно быть</span> (появление Q — признак патологии)
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>Патологический Q</strong> — основной ЭКГ-признак <strong>инфаркта миокарда</strong> (некроза)
+            <br>• Сохраняется в течение всей жизни после инфаркта (рубцовая стадия)
+            <br>• Требует исключения ИБС и проведения эхокардиографии
+        </div>
+    </div>
+
+    <!-- ====== 4. ЗУБЕЦ R ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.3.2 Зубец R</span>
+            <span class="badge">Основной зубец комплекса</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="220" viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="25" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Зубец R в грудных отведениях (нормальная прогрессия)</text>
+
+                <!-- Изолиния -->
+                <line x1="40" y1="130" x2="660" y2="130" stroke="#b0c4de" stroke-width="1"/>
+
+                <!-- V1 -->
+                <rect x="45" y="100" width="55" height="100" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="72" y="190" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">V1</text>
+                <path d="M55,130 L65,115 L72,90 L78,90 L88,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="72" y="110" text-anchor="middle" font-size="8" fill="#27ae60">rS</text>
+
+                <!-- V2 -->
+                <rect x="130" y="100" width="55" height="100" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="157" y="190" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">V2</text>
+                <path d="M140,130 L150,110 L157,70 L163,70 L173,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="157" y="90" text-anchor="middle" font-size="8" fill="#27ae60">RS</text>
+
+                <!-- V3 -->
+                <rect x="215" y="100" width="55" height="100" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="242" y="190" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">V3</text>
+                <path d="M225,130 L232,110 L240,60 L247,60 L255,110 L265,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="242" y="80" text-anchor="middle" font-size="8" fill="#27ae60">RS</text>
+
+                <!-- V4 -->
+                <rect x="300" y="100" width="55" height="100" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="327" y="190" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">V4</text>
+                <path d="M310,130 L318,110 L325,50 L332,50 L340,110 L350,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="327" y="70" text-anchor="middle" font-size="8" fill="#27ae60">Rs</text>
+
+                <!-- V5 -->
+                <rect x="385" y="100" width="55" height="100" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="412" y="190" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">V5</text>
+                <path d="M395,130 L403,110 L410,60 L417,60 L425,110 L435,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="412" y="80" text-anchor="middle" font-size="8" fill="#27ae60">Rs</text>
+
+                <!-- V6 -->
+                <rect x="470" y="100" width="55" height="100" rx="4" fill="#f8fafc" stroke="#b0c4de" stroke-width="1"/>
+                <text x="497" y="190" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">V6</text>
+                <path d="M480,130 L488,110 L495,65 L502,65 L510,110 L520,130" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                <text x="497" y="85" text-anchor="middle" font-size="8" fill="#27ae60">Rs</text>
+
+                <!-- Переходная зона -->
+                <line x1="280" y1="80" x2="280" y2="180" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="6,4"/>
+                <text x="280" y="195" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="500">↕ переходная зона</text>
+
+                <!-- Пояснение -->
+                <text x="350" y="212" text-anchor="middle" font-size="9" fill="#2c3e50">V1 — rS, V2 — RS, V3–V4 — равные R и S, V5–V6 — Rs (R > S)</text>
+            </svg>
+            <div class="caption">📊 Прогрессия зубца R в грудных отведениях: рост R и убывание S от V1 к V6</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Зубец R:</strong>
+            <br>• <strong>Происхождение:</strong> деполяризация <span class="highlight">основной массы миокарда желудочков</span>
+            <br>• <strong>Нормальная амплитуда:</strong> нарастает от V1 к V4, затем убывает к V6
+            <br>• <strong>Переходная зона:</strong> в норме в <span class="highlight">V3–V4</span> (R = S)
+            <br>• <strong>Индекс Соколова–Лайона:</strong> S V1 + R V5/V6 ≤ <span class="highlight">35 мм</span> (признак нормы)
+            <br>• <strong>Увеличение амплитуды R</strong> — может указывать на <span style="color:#6c3483;font-weight:600;">гипертрофию миокарда</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Нормы амплитуды R в грудных отведениях:</strong>
+            <br>• <strong>V1</strong> — R ≤ 7 мм (часто rS)
+            <br>• <strong>V2</strong> — R обычно меньше S (RS-тип)
+            <br>• <strong>V3–V4</strong> — переходная зона (R ≈ S)
+            <br>• <strong>V5</strong> — R > S (Rs-тип)
+            <br>• <strong>V6</strong> — R максимален, S минимален
+            <br>• <strong>Корнельский индекс</strong> (для ГЛЖ): R aVL + S V3 > 28 мм (муж.) / > 20 мм (жен.)
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> При оценке гипертрофии левого желудочка используйте <strong>индекс Соколова–Лайона</strong>: сумма S в V1 и R в V5/V6 > 35 мм — подозрение на ГЛЖ.
+        </div>
+    </div>
+
+    <!-- ====== 5. ЗУБЕЦ S ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.3.3 Зубец S</span>
+            <span class="badge">Завершающий зубец комплекса</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- S -->
+                        <path d="M60,80 L70,50 L80,80" fill="none" stroke="#27ae60" stroke-width="3"/>
+                        <text x="70" y="40" text-anchor="middle" font-size="14" fill="#27ae60" font-weight="700">S</text>
+                        <text x="70" y="100" text-anchor="middle" font-size="8" fill="#27ae60">отрицательный</text>
+                    </svg>
+                    <div class="caption">Зубец S</div>
+                    <div class="sub-caption">Отрицательный, завершает QRS</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="200" height="120" viewBox="0 0 200 120">
+                        <line x1="20" y1="80" x2="180" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="100" y="115" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Глубокий S -->
+                        <path d="M50,80 L60,20 L70,80" fill="none" stroke="#e67e22" stroke-width="3"/>
+                        <text x="60" y="12" text-anchor="middle" font-size="12" fill="#e67e22" font-weight="700">S</text>
+                        <text x="60" y="100" text-anchor="middle" font-size="8" fill="#e67e22">глубокий</text>
+                    </svg>
+                    <div class="caption">Глубокий S</div>
+                    <div class="sub-caption">Признак гипертрофии или блокады</div>
+                    <span class="path-mark">Патология</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Зубец S:</strong>
+            <br>• <strong>Происхождение:</strong> деполяризация <span class="highlight">базальных отделов желудочков</span> (последние 0,02–0,04 с)
+            <br>• <strong>Норма:</strong> максимален в <span class="highlight">V1–V2</span>, убывает к V6
+            <br>• <strong>В отведениях I, II, III</strong> — может отсутствовать или быть неглубоким
+            <br>• <strong>Глубокий S в V1–V2</strong> — норма (преобладание правожелудочковых потенциалов)
+            <br>• <strong>Глубокий S в V5–V6</strong> — часто указывает на <span style="color:#e67e22;font-weight:600;">гипертрофию правого желудочка</span> или <span style="color:#e67e22;font-weight:600;">блокаду ножек</span>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Нормальная глубина S в грудных отведениях:</strong>
+            <br>• <strong>V1–V2</strong> — максимальная глубина (до 20–25 мм в норме)
+            <br>• <strong>V3</strong> — S уменьшается, R увеличивается
+            <br>• <strong>V4–V6</strong> — S становится минимальным, часто отсутствует
+            <br>• <strong>Увеличение глубины S в левых отведениях</strong> — признак <span class="path">ГПЖ</span> или <span class="path">блокады ПНПГ</span>
+        </div>
+    </div>
+
+    <!-- ====== 6. СЕГМЕНТ ST ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.3.4 Сегмент RS–T (ST)</span>
+            <span class="badge">Изоэлектрический в норме</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="200" viewBox="0 0 700 200" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Сегмент ST — норма и патология</text>
+
+                <!-- Изолиния -->
+                <line x1="40" y1="140" x2="660" y2="140" stroke="#b0c4de" stroke-width="1.5"/>
+                <text x="40" y="160" text-anchor="start" font-size="9" fill="#7f8c8d">изолиния</text>
+
+                <!-- Норма -->
+                <rect x="45" y="115" width="180" height="90" rx="6" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="135" y="140" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Норма</text>
+                <text x="135" y="160" text-anchor="middle" font-size="9" fill="#2c3e50">изоэлектрический</text>
+                <text x="135" y="175" text-anchor="middle" font-size="9" fill="#2c3e50">ST на уровне изолинии</text>
+                <text x="135" y="190" text-anchor="middle" font-size="9" fill="#27ae60">элевация ≤ 1 мм</text>
+
+                <!-- Элевация -->
+                <rect x="255" y="95" width="180" height="110" rx="6" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="345" y="120" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Элевация ST</text>
+                <text x="345" y="140" text-anchor="middle" font-size="9" fill="#2c3e50">подъём ST выше</text>
+                <text x="345" y="155" text-anchor="middle" font-size="9" fill="#2c3e50">изолинии</text>
+                <text x="345" y="175" text-anchor="middle" font-size="9" fill="#e74c3c">трансмуральное</text>
+                <text x="345" y="190" text-anchor="middle" font-size="9" fill="#e74c3c">повреждение</text>
+
+                <!-- Депрессия -->
+                <rect x="465" y="125" width="180" height="80" rx="6" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="555" y="150" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Депрессия ST</text>
+                <text x="555" y="170" text-anchor="middle" font-size="9" fill="#2c3e50">смещение ST</text>
+                <text x="555" y="185" text-anchor="middle" font-size="9" fill="#2c3e50">ниже изолинии</text>
+
+                <!-- Примеры элевации -->
+                <path d="M80,140 L90,140 L95,110 L105,140" fill="none" stroke="#27ae60" stroke-width="2"/>
+                <text x="90" y="105" text-anchor="middle" font-size="7" fill="#27ae60">QRS</text>
+
+                <path d="M290,140 L300,140 L305,90 L315,140" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="300" y="85" text-anchor="middle" font-size="7" fill="#e74c3c">QRS</text>
+
+                <path d="M500,140 L510,140 L515,170 L525,140" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="510" y="175" text-anchor="middle" font-size="7" fill="#e74c3c">QRS</text>
+            </svg>
+            <div class="caption">📊 Сегмент ST: норма (изоэлектрический), элевация и депрессия</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Сегмент ST:</strong>
+            <br>• <strong>Определение:</strong> от конца комплекса QRS (точка J) до начала зубца T
+            <br>• <strong>Норма:</strong> находится на уровне <span class="highlight">изолинии</span> (сегмента TP)
+            <br>• <strong>Допустимые отклонения:</strong>
+            <br>&nbsp;&nbsp;— <span class="highlight">Элевация ST:</span> до 1 мм в отведениях от конечностей, до 2 мм в грудных
+            <br>&nbsp;&nbsp;— <span class="highlight">Депрессия ST:</span> до 0,5 мм (в некоторых случаях до 1 мм)
+            <br>• <strong>Клиническое значение:</strong>
+            <br>&nbsp;&nbsp;— <span style="color:#e74c3c;font-weight:600;">Элевация ST</span> — трансмуральное повреждение (инфаркт, перикардит)
+            <br>&nbsp;&nbsp;— <span style="color:#e74c3c;font-weight:600;">Депрессия ST</span> — субэндокардиальная ишемия, гипокалиемия
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Форма сегмента ST:</strong>
+            <br>• <strong>Горизонтальная</strong> — часто при ишемии
+            <br>• <strong>Косонисходящая</strong> — характерна для гипертрофии, гликозидов
+            <br>• <strong>Косовосходящая</strong> — может быть вариантом нормы (ранняя реполяризация)
+            <br>• <strong>Вогнутая элевация</strong> — характерна для перикардита
+            <br>• <strong>Выпуклая элевация</strong> — характерна для инфаркта миокарда
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические состояния:</strong>
+            <br>• <strong>Элевация ST > 2 мм в двух смежных грудных отведениях</strong> — критерий <strong>острого инфаркта миокарда</strong>
+            <br>• <strong>Депрессия ST > 1 мм</strong> в двух смежных отведениях — <strong>ишемия миокарда</strong>
+            <br>• Требуют немедленной оценки тропонина и решения о реперфузионной терапии
+        </div>
+    </div>
+
+    <!-- ====== 7. ЗУБЕЦ T ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.3.5 Зубец T</span>
+            <span class="badge">Реполяризация желудочков</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Нормальный T -->
+                        <text x="110" y="20" text-anchor="middle" font-size="10" fill="#27ae60" font-weight="600">Нормальный T</text>
+                        <path d="M60,100 L80,60 L100,40 L120,60 L140,100" fill="none" stroke="#27ae60" stroke-width="3"/>
+                        <text x="100" y="35" text-anchor="middle" font-size="10" fill="#27ae60">T</text>
+                        <text x="110" y="120" text-anchor="middle" font-size="8" fill="#27ae60">асимметричный</text>
+                    </svg>
+                    <div class="caption">Нормальный зубец T</div>
+                    <div class="sub-caption">Асимметричный, пологое восхождение, крутое нисхождение</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="140" viewBox="0 0 220 140">
+                        <line x1="30" y1="100" x2="190" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="135" text-anchor="middle" font-size="8" fill="#7f8c8d">Изолиния</text>
+
+                        <!-- Отрицательный T -->
+                        <text x="110" y="20" text-anchor="middle" font-size="10" fill="#e74c3c" font-weight="600">Отрицательный T</text>
+                        <path d="M60,100 L80,140 L100,160 L120,140 L140,100" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                        <text x="100" y="165" text-anchor="middle" font-size="10" fill="#e74c3c">T</text>
+                        <text x="110" y="120" text-anchor="middle" font-size="8" fill="#e74c3c">отрицательный</text>
+                    </svg>
+                    <div class="caption">Отрицательный T</div>
+                    <div class="sub-caption">Признак ишемии, гипертрофии, перикардита</div>
+                    <span class="path-mark">Патология</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Зубец T:</strong>
+            <br>• <strong>Происхождение:</strong> <span class="highlight">реполяризация желудочков</span> (восстановление исходного состояния)
+            <br>• <strong>Нормальная форма:</strong> <span class="highlight">асимметричный</span> — восходящее колено пологое, нисходящее крутое
+            <br>• <strong>Нормальная полярность:</strong>
+            <br>&nbsp;&nbsp;— <span class="highlight">Положительный</span> в I, II, V3–V6
+            <br>&nbsp;&nbsp;— <span class="highlight">Отрицательный</span> в aVR
+            <br>&nbsp;&nbsp;— В III, aVL, V1–V2 — может быть положительным, отрицательным или двухфазным
+            <br>• <strong>Нормальная амплитуда:</strong> до 10 мм в грудных, до 5 мм в конечностях
+            <br>• <strong>Физиологическая инверсия T в V1</strong> — вариант нормы (особенно у молодых)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Патологические изменения зубца T:</strong>
+            <br>• <strong>Отрицательный T</strong> — ишемия, гипертрофия, перикардит, миокардит
+            <br>• <strong>Высокий заострённый T</strong> — гиперкалиемия, острейшая стадия инфаркта
+            <br>• <strong>Двухфазный T</strong> — ишемия, реполяризационные нарушения
+            <br>• <strong>Симметричный отрицательный T</strong> — характерен для ишемии («коронарный T»)
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Отрицательные зубцы T в V1–V2 у детей и молодых взрослых могут быть вариантом нормы. У пожилых — всегда требуют исключения ишемии.
+        </div>
+    </div>
+
+    <!-- ====== 8. ИНТЕРВАЛ QT ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>2.3.6 Интервал Q–T (QRST)</span>
+            <span class="badge">Электрическая систола желудочков</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+
+                        <!-- QRS + T -->
+                        <path d="M60,100 L70,80 L80,60 L90,60 L100,80 L110,100" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                        <path d="M140,100 L160,70 L180,50 L200,70 L210,100" fill="none" stroke="#f39c12" stroke-width="2.5"/>
+
+                        <!-- QT -->
+                        <line x1="60" y1="110" x2="210" y2="110" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="135" y="125" text-anchor="middle" font-size="10" fill="#e74c3c" font-weight="600">QT</text>
+
+                        <text x="85" y="50" text-anchor="middle" font-size="9" fill="#27ae60">QRS</text>
+                        <text x="180" y="45" text-anchor="middle" font-size="9" fill="#f39c12">T</text>
+                    </svg>
+                    <div class="caption">Интервал QT</div>
+                    <div class="sub-caption">От начала QRS до конца T</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+
+                        <!-- Формула Базетта -->
+                        <text x="120" y="25" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">QTc = QT / √RR</text>
+                        <text x="120" y="45" text-anchor="middle" font-size="9" fill="#2c3e50">(формула Базетта)</text>
+
+                        <rect x="50" y="55" width="140" height="70" rx="6" fill="#f0f7fc" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="78" text-anchor="middle" font-size="10" fill="#27ae60" font-weight="600">Норма QTc</text>
+                        <text x="120" y="98" text-anchor="middle" font-size="9" fill="#2c3e50">♂ ≤ 440 мс</text>
+                        <text x="120" y="115" text-anchor="middle" font-size="9" fill="#2c3e50">♀ ≤ 460 мс</text>
+                    </svg>
+                    <div class="caption">Корригированный QTc</div>
+                    <div class="sub-caption">Формула Базетта, нормы по полу</div>
+                    <span class="norm-mark">Норма</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Интервал QT (QRST):</strong>
+            <br>• <strong>Определение:</strong> от начала комплекса QRS до конца зубца T
+            <br>• <strong>Значение:</strong> отражает <span class="highlight">электрическую систолу желудочков</span> (полный цикл де- и реполяризации)
+            <br>• <strong>Зависимость от ЧСС:</strong> обратно пропорционален — укорачивается при тахикардии
+            <br>• <strong>Корригированный QT (QTc):</strong> пересчитан на ЧСС 60 уд/мин
+            <br>&nbsp;&nbsp;— <strong>Формула Базетта:</strong> QTc = QT / √RR (RR в секундах)
+            <br>&nbsp;&nbsp;— <strong>Норма QTc:</strong> <span class="highlight">≤ 440 мс</span> (мужчины), <span class="highlight">≤ 460 мс</span> (женщины)
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Патологические изменения QT:</strong>
+            <br>• <strong>Удлинение QT (LQTS):</strong> QTc > 440–460 мс
+            <br>&nbsp;&nbsp;— Риск <strong>Torsades de pointes</strong> и внезапной смерти
+            <br>&nbsp;&nbsp;— Причины: врождённые каналопатии, гипокалиемия, гипомагниемия, антиаритмики
+            <br>• <strong>Укорочение QT (SQTS):</strong> QTc < 340 мс
+            <br>&nbsp;&nbsp;— Риск фибрилляции предсердий и желудочков
+            <br>&nbsp;&nbsp;— Причины: гиперкальциемия, врождённые каналопатии
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Критические значения:</strong>
+            <br>• <strong>QTc > 500 мс</strong> — высокий риск <strong>злокачественных желудочковых аритмий</strong>
+            <br>• <strong>QTc < 320 мс</strong> — подозрение на <strong>синдром укороченного QT</strong>
+            <br>• При выявлении требует электролитного контроля и коррекции факторов риска
+        </div>
+    </div>
+
+    <!-- ====== 9. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица желудочкового комплекса QRST</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Желудочковый комплекс QRST — норма и патология:</strong>
+            <br><br>
+            <strong>Зубец Q:</strong>
+            <br>• <strong>Норма:</strong> ≤ 1/4 R · ≤ 0,03 с · Физиологический в I, aVL, V5–V6
+            <br>• <strong>Патология:</strong> > 1/4 R · > 0,03 с → <span class="path">некроз</span>
+            <br><br>
+            <strong>Зубец R:</strong>
+            <br>• <strong>Норма:</strong> прогрессия V1→V4, переходная зона V3–V4 · Индекс Соколова ≤ 35 мм
+            <br>• <strong>Патология:</strong> превышение индекса → <span class="path">гипертрофия</span>
+            <br><br>
+            <strong>Зубец S:</strong>
+            <br>• <strong>Норма:</strong> максимален в V1–V2, убывает к V6
+            <br>• <strong>Патология:</strong> глубокий S в V5–V6 → <span class="path">ГПЖ</span> или <span class="path">блокада</span>
+            <br><br>
+            <strong>Сегмент ST:</strong>
+            <br>• <strong>Норма:</strong> изоэлектрический · элевация ≤ 1–2 мм
+            <br>• <strong>Патология:</strong> элевация > 2 мм → <span class="path">трансмуральное повреждение</span> · депрессия → <span class="path">ишемия</span>
+            <br><br>
+            <strong>Зубец T:</strong>
+            <br>• <strong>Норма:</strong> асимметричный, положительный в I, II, V3–V6
+            <br>• <strong>Патология:</strong> отрицательный → <span class="path">ишемия</span>, высокий заострённый → <span class="path">гиперкалиемия</span>
+            <br><br>
+            <strong>Интервал QT:</strong>
+            <br>• <strong>Норма QTc:</strong> ♂ ≤ 440 мс · ♀ ≤ 460 мс
+            <br>• <strong>Патология:</strong> удлинение → <span class="path">риск Torsades</span>, укорочение → <span class="path">риск ФП</span>
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

@@ -1,0 +1,1693 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Банк вопросов</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f0f5fc;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1200px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 28px;
+            padding: 28px 32px 24px;
+            box-shadow: 0 8px 40px rgba(26, 67, 113, 0.08), 0 2px 8px rgba(26, 67, 113, 0.04);
+            border: 1px solid rgba(52, 102, 170, 0.06);
+        }
+
+        /* ===== АНИМАЦИИ ===== */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(12px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .fade-enter {
+            animation: fadeSlideUp 0.3s ease forwards;
+        }
+
+        /* ===== ЗАГОЛОВОК ===== */
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 16px;
+            border-bottom: 2px solid #e8f0f8;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .header .title-block h2 {
+            font-size: 24px;
+            color: #1a3a6a;
+            font-weight: 700;
+        }
+
+        .header .title-block .subtitle {
+            font-size: 14px;
+            color: #4a7a9a;
+            margin-top: 2px;
+        }
+
+        .header .stats {
+            display: flex;
+            gap: 24px;
+            background: #f0f5fc;
+            padding: 6px 24px;
+            border-radius: 40px;
+        }
+
+        .header .stats .stat-item {
+            text-align: center;
+        }
+
+        .header .stats .stat-item .number {
+            font-size: 18px;
+            font-weight: 700;
+            color: #1a3a6a;
+        }
+
+        .header .stats .stat-item .label {
+            font-size: 11px;
+            color: #4a7a9a;
+        }
+
+        /* ===== ПАНЕЛЬ ФИЛЬТРОВ ===== */
+        .filters-panel {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 16px 20px;
+            margin-bottom: 20px;
+            border: 1px solid #e8f0f8;
+        }
+
+        /* Строка 1: Поиск */
+        .filter-row-search {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+
+        .filter-row-search .search-input {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            background: #ffffff;
+            border: 2px solid #dce8f0;
+            border-radius: 10px;
+            transition: border-color 0.3s;
+            min-width: 200px;
+        }
+
+        .filter-row-search .search-input:focus-within {
+            border-color: #2a6a9a;
+        }
+
+        .filter-row-search .search-input input {
+            border: none;
+            padding: 8px 12px;
+            flex: 1;
+            font-size: 14px;
+            color: #1a3a6a;
+            background: transparent;
+        }
+
+        .filter-row-search .search-input input:focus {
+            outline: none;
+        }
+
+        .filter-row-search .search-input .search-icon {
+            padding: 0 12px;
+            color: #8ab0d0;
+            font-size: 18px;
+        }
+
+        .filter-row-search .search-actions {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .btn {
+            padding: 8px 18px;
+            border: none;
+            border-radius: 10px;
+            font-weight: 600;
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            white-space: nowrap;
+        }
+
+        .btn-primary {
+            background: #2a6a9a;
+            color: #ffffff;
+        }
+
+        .btn-primary:hover {
+            background: #1a5a8a;
+            transform: scale(1.02);
+            box-shadow: 0 4px 20px rgba(42, 106, 154, 0.3);
+        }
+
+        .btn-secondary {
+            background: #e8f0f8;
+            color: #1a3a6a;
+        }
+
+        .btn-secondary:hover {
+            background: #d0e0f0;
+            transform: scale(1.02);
+        }
+
+        .btn-danger {
+            background: #c05a5a;
+            color: #fff;
+        }
+
+        .btn-danger:hover {
+            background: #a04a4a;
+            transform: scale(1.02);
+        }
+
+        .btn-sm {
+            padding: 4px 12px;
+            font-size: 11px;
+            border-radius: 8px;
+        }
+
+        /* Строка 2: Раздел + Ритм */
+        .filter-row-main {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+            margin-bottom: 12px;
+        }
+
+        .filter-group {
+            flex: 1;
+            min-width: 160px;
+        }
+
+        .filter-group label {
+            font-size: 11px;
+            color: #4a7a9a;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .filter-group select {
+            width: 100%;
+            padding: 7px 12px;
+            border-radius: 10px;
+            border: 2px solid #dce8f0;
+            background: #ffffff;
+            font-size: 13px;
+            color: #1a3a6a;
+            transition: border-color 0.3s;
+            cursor: pointer;
+        }
+
+        .filter-group select:focus {
+            border-color: #2a6a9a;
+            outline: none;
+        }
+
+        .filter-group select option {
+            padding: 4px 8px;
+        }
+
+        .filter-group select option.section-option {
+            font-weight: 700;
+            color: #1a3a6a;
+            background: #e8f0f8;
+            padding: 6px 8px;
+            border-bottom: 1px solid #dce8f0;
+        }
+
+        .filter-group select option.subtopic-option {
+            padding-left: 24px;
+            font-size: 12.5px;
+            color: #2a4a6a;
+        }
+
+        /* Строка 3: Тип вопроса */
+        .filter-row-types {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: center;
+            padding-top: 10px;
+            border-top: 1px solid #e8f0f8;
+        }
+
+        .filter-row-types .filter-label {
+            font-size: 11px;
+            color: #4a7a9a;
+            font-weight: 500;
+        }
+
+        .question-types {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            flex: 1;
+        }
+
+        .question-types .type-tag {
+            font-size: 11px;
+            padding: 3px 14px;
+            border-radius: 30px;
+            background: #ffffff;
+            color: #4a7a9a;
+            cursor: pointer;
+            transition: all 0.3s;
+            border: 2px solid #dce8f0;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .question-types .type-tag:hover {
+            border-color: #8ab0d0;
+            background: #f0f5fc;
+        }
+
+        .question-types .type-tag.active {
+            background: #2a6a9a;
+            color: #fff;
+            border-color: #2a6a9a;
+        }
+
+        /* ===== СПИСОК ВОПРОСОВ ===== */
+        .questions-list {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 20px;
+            max-height: 520px;
+            overflow-y: auto;
+            padding-right: 4px;
+        }
+
+        .questions-list::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .questions-list::-webkit-scrollbar-track {
+            background: #f0f5fc;
+            border-radius: 10px;
+        }
+
+        .questions-list::-webkit-scrollbar-thumb {
+            background: #b8d0e0;
+            border-radius: 10px;
+        }
+
+        .question-card {
+            background: #ffffff;
+            border-radius: 14px;
+            padding: 14px 18px;
+            border: 2px solid #e8f0f8;
+            transition: all 0.3s;
+            animation: fadeSlideUp 0.3s ease;
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 12px 20px;
+            align-items: start;
+        }
+
+        .question-card:hover {
+            border-color: #c5d8e8;
+            box-shadow: 0 4px 16px rgba(26, 67, 113, 0.04);
+        }
+
+        .question-card .q-main {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .question-card .q-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .question-card .q-header .q-id {
+            font-size: 13px;
+            font-weight: 600;
+            color: #1a3a6a;
+        }
+
+        .question-card .q-header .q-id .id-text {
+            font-weight: 400;
+            color: #8aacb8;
+            font-size: 11px;
+        }
+
+        .question-card .q-header .q-type-badge {
+            font-size: 10px;
+            padding: 2px 10px;
+            border-radius: 30px;
+            background: #dce8f5;
+            color: #1a4a7a;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .question-card .q-header .q-difficulty {
+            font-size: 10px;
+            padding: 2px 10px;
+            border-radius: 30px;
+            background: #fdf4e0;
+            color: #8a7a2a;
+        }
+
+        .question-card .q-header .q-difficulty.hard {
+            background: #fde8e8;
+            color: #b03a3a;
+        }
+
+        .question-card .q-header .q-difficulty.easy {
+            background: #e0f5ee;
+            color: #1a7a6a;
+        }
+
+        .question-card .q-text {
+            font-size: 14px;
+            color: #1a3a6a;
+            line-height: 1.5;
+        }
+
+        .question-card .q-text .ecg-placeholder {
+            margin-top: 6px;
+            background: #f0f5fc;
+            border-radius: 8px;
+            padding: 10px 16px;
+            text-align: center;
+            font-size: 12px;
+            color: #4a7a9a;
+            border: 1px dashed #b8d0e0;
+        }
+
+        .question-card .q-meta {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .question-card .q-meta .meta-tag {
+            font-size: 10px;
+            padding: 2px 10px;
+            border-radius: 30px;
+            background: #e8f0f8;
+            color: #4a7a9a;
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .question-card .q-meta .meta-tag.topic-tag {
+            background: #d8ece8;
+            color: #1a6a5a;
+        }
+
+        .question-card .q-meta .meta-tag.rhythm-tag {
+            background: #e8dce8;
+            color: #6a3a6a;
+        }
+
+        .question-card .q-answers {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 2px 20px;
+            margin-top: 4px;
+        }
+
+        .question-card .q-answers .answer {
+            font-size: 13px;
+            color: #2a4a6a;
+            padding: 2px 0;
+        }
+
+        .question-card .q-answers .answer.correct {
+            color: #1a8a6a;
+            font-weight: 600;
+        }
+
+        .question-card .q-answers .answer.correct::before {
+            content: "✅ ";
+        }
+
+        .question-card .q-answers .answer::before {
+            content: "• ";
+            color: #8ab0d0;
+        }
+
+        .question-card .q-actions {
+            display: flex;
+            gap: 4px;
+            flex-shrink: 0;
+        }
+
+        .question-card .q-actions .btn {
+            padding: 4px 10px;
+            font-size: 11px;
+            border-radius: 8px;
+        }
+
+        /* ===== ПАГИНАЦИЯ ===== */
+        .pagination {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-top: 16px;
+            border-top: 2px solid #e8f0f8;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .pagination .info {
+            font-size: 13px;
+            color: #4a7a9a;
+        }
+
+        .pagination .pages {
+            display: flex;
+            gap: 4px;
+        }
+
+        .pagination .pages .page-btn {
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            border: 2px solid #dce8f0;
+            background: #ffffff;
+            color: #1a3a6a;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+
+        .pagination .pages .page-btn:hover {
+            border-color: #8ab0d0;
+            background: #f0f5fc;
+        }
+
+        .pagination .pages .page-btn.active {
+            background: #2a6a9a;
+            color: #fff;
+            border-color: #2a6a9a;
+        }
+
+        /* ===== МОДАЛЬНОЕ ОКНО ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 20, 40, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            animation: fadeSlideUp 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: #ffffff;
+            border-radius: 28px;
+            max-width: 640px;
+            width: 90%;
+            padding: 28px 32px;
+            border: 1px solid #dce8f0;
+            box-shadow: 0 30px 80px rgba(26, 67, 113, 0.15);
+            animation: fadeSlideUp 0.4s ease;
+            max-height: 90vh;
+            overflow-y: auto;
+        }
+
+        .modal h3 {
+            color: #1a3a6a;
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        .modal .modal-sub {
+            color: #4a7a9a;
+            font-size: 14px;
+            margin-bottom: 18px;
+        }
+
+        .modal .form-group {
+            margin-bottom: 14px;
+        }
+
+        .modal .form-group label {
+            font-size: 12px;
+            color: #4a7a9a;
+            font-weight: 500;
+            display: block;
+            margin-bottom: 4px;
+        }
+
+        .modal .form-group input,
+        .modal .form-group select,
+        .modal .form-group textarea {
+            width: 100%;
+            padding: 8px 12px;
+            border-radius: 10px;
+            border: 2px solid #dce8f0;
+            background: #ffffff;
+            font-size: 13px;
+            color: #1a3a6a;
+            transition: border-color 0.3s;
+            font-family: inherit;
+        }
+
+        .modal .form-group input:focus,
+        .modal .form-group select:focus,
+        .modal .form-group textarea:focus {
+            border-color: #2a6a9a;
+            outline: none;
+        }
+
+        .modal .form-group textarea {
+            resize: vertical;
+            min-height: 60px;
+        }
+
+        .modal .form-group .answers-grid {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 8px;
+            align-items: center;
+        }
+
+        .modal .form-group .answers-grid input {
+            flex: 1;
+        }
+
+        .modal .form-group .answers-grid .correct-badge {
+            font-size: 11px;
+            color: #1a8a6a;
+            font-weight: 600;
+            white-space: nowrap;
+        }
+
+        .modal .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .modal .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .modal .action-buttons .btn {
+            flex: 1;
+            justify-content: center;
+        }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #ffffff;
+            color: #1a3a6a;
+            padding: 14px 24px;
+            border-radius: 20px;
+            border-left: 5px solid #2a6a9a;
+            box-shadow: 0 10px 40px rgba(26, 67, 113, 0.12);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2000;
+            max-width: 380px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast .title {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .toast .desc {
+            font-size: 12px;
+            color: #4a7a9a;
+            margin-top: 3px;
+        }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 860px) {
+            .container {
+                padding: 20px 16px;
+            }
+            .filter-row-search {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .filter-row-search .search-actions {
+                justify-content: stretch;
+            }
+            .filter-row-search .search-actions .btn {
+                flex: 1;
+                justify-content: center;
+            }
+            .filter-row-main {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .filter-group {
+                min-width: 100%;
+            }
+            .filter-row-types {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .question-types {
+                justify-content: center;
+            }
+            .question-card {
+                grid-template-columns: 1fr;
+            }
+            .question-card .q-actions {
+                justify-content: flex-end;
+            }
+            .question-card .q-answers {
+                grid-template-columns: 1fr;
+            }
+            .modal .form-row {
+                grid-template-columns: 1fr;
+            }
+            .header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            .header .stats {
+                width: 100%;
+                justify-content: space-around;
+            }
+            .pagination {
+                flex-direction: column;
+                align-items: center;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .question-card .q-header {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 4px;
+            }
+            .question-card .q-actions {
+                width: 100%;
+            }
+            .question-card .q-actions .btn {
+                flex: 1;
+                justify-content: center;
+            }
+            .modal {
+                padding: 20px 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- ======= ЗАГОЛОВОК ======= -->
+        <div class="header">
+            <div class="title-block">
+                <h2>📚 Банк вопросов</h2>
+                <div class="subtitle">Управление вопросами для тестирования</div>
+            </div>
+            <div class="stats">
+                <div class="stat-item">
+                    <div class="number">1 247</div>
+                    <div class="label">всего вопросов</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number">10</div>
+                    <div class="label">разделов</div>
+                </div>
+                <div class="stat-item">
+                    <div class="number">20 000</div>
+                    <div class="label">ритмов</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======= ПАНЕЛЬ ФИЛЬТРОВ ======= -->
+        <div class="filters-panel">
+
+            <!-- СТРОКА 1: ПОИСК -->
+            <div class="filter-row-search">
+                <div class="search-input">
+                    <span class="search-icon">🔍</span>
+                    <input type="text" placeholder="Поиск по номеру, теме, ритму, тексту..." oninput="searchQuestions(this.value)">
+                </div>
+                <div class="search-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="showToast('📥', 'Импорт', 'Импорт JSON выполнен')">
+                        📥 Импорт
+                    </button>
+                    <button class="btn btn-secondary btn-sm" onclick="showToast('📤', 'Экспорт', 'Экспорт JSON выполнен')">
+                        📤 Экспорт
+                    </button>
+                    <button class="btn btn-primary" onclick="openModal()">
+                        ➕ Создать
+                    </button>
+                </div>
+            </div>
+
+            <!-- СТРОКА 2: РАЗДЕЛ + РИТМ -->
+            <div class="filter-row-main">
+                <div class="filter-group" style="flex: 1.5;">
+                    <label>📖 Раздел / Подраздел</label>
+                    <select id="sectionFilter" onchange="filterBySection()">
+                        <option value="all">Все разделы</option>
+
+                        <!-- РАЗДЕЛ 1 -->
+                        <option class="section-option" value="1">📚 Раздел 1 — Теоретические основы</option>
+                        <option class="subtopic-option" value="1.1">1.1 Мембранная теория биопотенциалов</option>
+                        <option class="subtopic-option" value="1.2">1.2 Основные функции сердца</option>
+                        <option class="subtopic-option" value="1.3">1.3 Формирование нормальной ЭКГ</option>
+                        <option class="subtopic-option" value="1.4">1.4 ЭКГ-аппаратура</option>
+                        <option class="subtopic-option" value="1.5">1.5 ЭКГ-отведения</option>
+                        <option class="subtopic-option" value="1.6">1.6 Техника регистрации ЭКГ</option>
+                        <option class="subtopic-option" value="1.7">1.7 Функциональные пробы</option>
+                        <option class="subtopic-option" value="1.8">1.8 Дополнительные методы</option>
+
+                        <!-- РАЗДЕЛ 2 -->
+                        <option class="section-option" value="2">📚 Раздел 2 — Анализ нормальной ЭКГ</option>
+                        <option class="subtopic-option" value="2.1">2.1 Зубец P</option>
+                        <option class="subtopic-option" value="2.2">2.2 Интервал P–Q(R)</option>
+                        <option class="subtopic-option" value="2.3">2.3 Желудочковый комплекс QRST</option>
+                        <option class="subtopic-option" value="2.4">2.4 Анализ ритма и проводимости</option>
+                        <option class="subtopic-option" value="2.5">2.5 Повороты сердца вокруг осей</option>
+                        <option class="subtopic-option" value="2.6">2.6 Анализ предсердного зубца P</option>
+                        <option class="subtopic-option" value="2.7">2.7 Анализ желудочкового комплекса</option>
+                        <option class="subtopic-option" value="2.8">2.8 ЭКГ-заключение</option>
+
+                        <!-- РАЗДЕЛ 3 -->
+                        <option class="section-option" value="3">📚 Раздел 3 — Нарушения ритма</option>
+                        <option class="subtopic-option" value="3.1">3.1 Нарушения автоматизма СА-узла</option>
+                        <option class="subtopic-option" value="3.2">3.2 Эктопические (гетеротопные) ритмы</option>
+                        <option class="subtopic-option" value="3.3">3.3 Патологический автоматизм, re-entry</option>
+                        <option class="subtopic-option" value="3.4">3.4 Холтеровское мониторирование</option>
+
+                        <!-- РАЗДЕЛ 4 -->
+                        <option class="section-option" value="4">📚 Раздел 4 — Нарушения проводимости</option>
+                        <option class="subtopic-option" value="4.1">4.1 Синдром слабости СА-узла</option>
+                        <option class="subtopic-option" value="4.2">4.2 Синоатриальная блокада</option>
+                        <option class="subtopic-option" value="4.3">4.3 Остановка СА-узла</option>
+                        <option class="subtopic-option" value="4.4">4.4 Синдром брадикардии-тахикардии</option>
+                        <option class="subtopic-option" value="4.5">4.5 Межпредсердная блокада</option>
+                        <option class="subtopic-option" value="4.6">4.6 АВ-блокады</option>
+                        <option class="subtopic-option" value="4.7">4.7 Синдром Морганьи–Адамса–Стокса</option>
+                        <option class="subtopic-option" value="4.8">4.8 Синдром Фредерика</option>
+                        <option class="subtopic-option" value="4.9">4.9 Электрограмма пучка Гиса</option>
+                        <option class="subtopic-option" value="4.10">4.10 Блокады ножек пучка Гиса</option>
+                        <option class="subtopic-option" value="4.11">4.11 Синдромы преждевременного возбуждения</option>
+
+                        <!-- РАЗДЕЛ 5 -->
+                        <option class="section-option" value="5">📚 Раздел 5 — Гипертрофия</option>
+                        <option class="subtopic-option" value="5.1">5.1 Гипертрофия левого предсердия</option>
+                        <option class="subtopic-option" value="5.2">5.2 Гипертрофия правого предсердия</option>
+                        <option class="subtopic-option" value="5.3">5.3 Перегрузка предсердий</option>
+                        <option class="subtopic-option" value="5.4">5.4 Гипертрофия левого желудочка</option>
+                        <option class="subtopic-option" value="5.5">5.5 Гипертрофия правого желудочка</option>
+                        <option class="subtopic-option" value="5.6">5.6 Комбинированная гипертрофия</option>
+                        <option class="subtopic-option" value="5.7">5.7 Перегрузка желудочков</option>
+
+                        <!-- РАЗДЕЛ 6 -->
+                        <option class="section-option" value="6">📚 Раздел 6 — ОКС. Инфаркт миокарда</option>
+                        <option class="subtopic-option" value="6.1">6.1 ОКС с подъёмом ST</option>
+                        <option class="subtopic-option" value="6.2">6.2 ОКС без подъёма ST</option>
+                        <option class="subtopic-option" value="6.3">6.3 Топическая диагностика ИМ</option>
+                        <option class="subtopic-option" value="6.4">6.4 Осложнения ИМ на ЭКГ</option>
+                        <option class="subtopic-option" value="6.5">6.5 Постинфарктная аневризма</option>
+                        <option class="subtopic-option" value="6.6">6.6 ИМ без подъёма ST</option>
+                        <option class="subtopic-option" value="6.7">6.7 Нестабильная стенокардия</option>
+                        <option class="subtopic-option" value="6.8">6.8 Стабильная стенокардия</option>
+                        <option class="subtopic-option" value="6.9">6.9 Хроническая ИБС</option>
+                        <option class="subtopic-option" value="6.10">6.10 Велоэргометрия</option>
+                        <option class="subtopic-option" value="6.11">6.11 Дипиридамоловая проба</option>
+                        <option class="subtopic-option" value="6.12">6.12 Холтер при ИБС</option>
+                        <option class="subtopic-option" value="6.13">6.13 Чреспищеводная стимуляция</option>
+
+                        <!-- РАЗДЕЛ 7 -->
+                        <option class="section-option" value="7">📚 Раздел 7 — Электролитные нарушения</option>
+                        <option class="subtopic-option" value="7.1">7.1 Нарушения калиевого обмена</option>
+                        <option class="subtopic-option" value="7.2">7.2 Нарушения кальциевого обмена</option>
+                        <option class="subtopic-option" value="7.3">7.3 Гипомагниемия</option>
+                        <option class="subtopic-option" value="7.4">7.4 Лекарственные эффекты</option>
+
+                        <!-- РАЗДЕЛ 8 -->
+                        <option class="section-option" value="8">📚 Раздел 8 — Синдромы и каналопатии</option>
+                        <option class="subtopic-option" value="8.1">8.1 Синдром WPW</option>
+                        <option class="subtopic-option" value="8.2">8.2 Синдромы удлинённого/укороченного QT</option>
+                        <option class="subtopic-option" value="8.3">8.3 Синдром Бругада</option>
+                        <option class="subtopic-option" value="8.4">8.4 Синдром ранней реполяризации</option>
+                        <option class="subtopic-option" value="8.5">8.5 ТЭЛА и острое лёгочное сердце</option>
+                        <option class="subtopic-option" value="8.6">8.6 Перикардит</option>
+                        <option class="subtopic-option" value="8.7">8.7 Миокардиты и кардиомиопатии</option>
+
+                        <!-- РАЗДЕЛ 9 -->
+                        <option class="section-option" value="9">📚 Раздел 9 — Особые группы</option>
+                        <option class="subtopic-option" value="9.1">9.1 Педиатрическая ЭКГ</option>
+                        <option class="subtopic-option" value="9.2">9.2 ЭКГ у спортсменов</option>
+                        <option class="subtopic-option" value="9.3">9.3 Дифференциальная диагностика</option>
+
+                        <!-- РАЗДЕЛ 10 -->
+                        <option class="section-option" value="10">📚 Раздел 10 — Электрокардиостимуляция</option>
+                        <option class="subtopic-option" value="10.1">10.1 Виды стимуляции</option>
+                        <option class="subtopic-option" value="10.2">10.2 Анализ ЭКГ с ЭКС</option>
+                        <option class="subtopic-option" value="10.3">10.3 Дисфункции ЭКС</option>
+                    </select>
+                </div>
+
+                <div class="filter-group" style="flex: 1;">
+                    <label>💓 Ритм / Паттерн</label>
+                    <select id="rhythmFilter" onchange="filterByRhythm()">
+                        <option value="all">💓 Все ритмы</option>
+                        <optgroup label="— Синусовые ритмы —">
+                            <option value="SB">SB — Синусовая брадикардия</option>
+                            <option value="SR">SR — Синусовый ритм</option>
+                            <option value="ST">ST — Синусовая тахикардия</option>
+                            <option value="SA">SA — Синусовая аритмия</option>
+                            <option value="SARR">SARR — Остановка синусового узла</option>
+                        </optgroup>
+                        <optgroup label="— Нарушения ритма —">
+                            <option value="AF">AF — Трепетание предсердий</option>
+                            <option value="AFIB">AFIB — Фибрилляция предсердий</option>
+                            <option value="APB">APB — Предсердная экстрасистолия</option>
+                            <option value="PVC">PVC — Желудочковая экстрасистолия</option>
+                            <option value="SVT">SVT — Суправентрикулярная тахикардия</option>
+                            <option value="AT">AT — Предсердная тахикардия</option>
+                            <option value="PVT">PVT — Пароксизмальная ЖТ</option>
+                            <option value="VFIB">VFIB — Фибрилляция желудочков</option>
+                            <option value="VFL">VFL — Трепетание желудочков</option>
+                            <option value="AIVR">AIVR — Ускоренный идиовентрикулярный ритм</option>
+                            <option value="JEB">JEB — Узловой выскальзывающий ритм</option>
+                            <option value="JT">JT — Узловая тахикардия</option>
+                            <option value="AVNRT">AVNRT — АВ-узловая реципрокная тахикардия</option>
+                            <option value="AVRT">AVRT — АВ-реципрокная тахикардия</option>
+                            <option value="EAT">EAT — Эктопическая предсердная тахикардия</option>
+                            <option value="ERHY">ERHY — Эктопический ритм</option>
+                            <option value="ARHY">ARHY — Предсердный ритм</option>
+                            <option value="VER">VER — Желудочковый выскальзывающий ритм</option>
+                            <option value="AJR">AJR — Ускоренный узловой ритм</option>
+                            <option value="SVPB">SVPB — Наджелудочковая экстрасистолия</option>
+                            <option value="BPAC">BPAC — Блокированная предсердная экстрасистола</option>
+                            <option value="VET">VET — Желудочковая выскальзывающая тригеминия</option>
+                            <option value="AARR">AARR — Предсердная аритмия</option>
+                            <option value="BRAD">BRAD — Брадикардия</option>
+                            <option value="ABI">ABI — Предсердная бигеминия</option>
+                            <option value="VB">VB — Желудочковая бигеминия</option>
+                            <option value="JPT">JPT — Узловая экстрасистола</option>
+                            <option value="WAVN">WAVN — Миграция ритма по АВ-узлу</option>
+                        </optgroup>
+                        <optgroup label="— Нарушения проводимости —">
+                            <option value="1AVB">1AVB — АВ-блокада 1 степени</option>
+                            <option value="2AVB1">2AVB1 — АВ-блокада 2 ст. (Мобитц I)</option>
+                            <option value="2AVB2">2AVB2 — АВ-блокада 2 ст. (Мобитц II)</option>
+                            <option value="3AVB">3AVB — АВ-блокада 3 степени</option>
+                            <option value="CRBBB">CRBBB — Полная блокада ПНПГ</option>
+                            <option value="RBBB">RBBB — Блокада правой ножки пучка Гиса</option>
+                            <option value="LBBB">LBBB — Блокада левой ножки пучка Гиса</option>
+                            <option value="CLBBB">CLBBB — Полная блокада ЛНПГ</option>
+                            <option value="IRBBB">IRBBB — Неполная блокада ПНПГ</option>
+                            <option value="ILBBB">ILBBB — Неполная блокада ЛНПГ</option>
+                            <option value="LAFB">LAFB — Блокада передней ветви ЛНПГ</option>
+                            <option value="LPFB">LPFB — Блокада задней ветви ЛНПГ</option>
+                            <option value="IDC">IDC — Нарушение внутрижелудочковой проводимости</option>
+                            <option value="BBB">BBB — Блокада ножки пучка Гиса</option>
+                            <option value="AVB">AVB — Атриовентрикулярная блокада</option>
+                            <option value="SAB">SAB — Синоатриальная блокада</option>
+                            <option value="PRIE">PRIE — Удлинение интервала PR</option>
+                            <option value="SPRI">SPRI — Укорочение интервала PR</option>
+                        </optgroup>
+                        <optgroup label="— Ишемия и инфаркт —">
+                            <option value="TWC">TWC — Изменение зубца T</option>
+                            <option value="STC">STC — Изменения сегмента ST</option>
+                            <option value="TWO">TWO — Инверсия зубца T</option>
+                            <option value="STDD">STDD — Депрессия сегмента ST</option>
+                            <option value="STE">STE — Элевация сегмента ST</option>
+                            <option value="STTU">STTU — Подъём сегмента ST</option>
+                            <option value="STTC">STTC — Изменения ST-T</option>
+                            <option value="AQW">AQW — Патологический зубец Q</option>
+                            <option value="AAMI">AAMI — Острый передний ИМ</option>
+                            <option value="AMI">AMI — Острый инфаркт миокарда</option>
+                            <option value="MI">MI — Инфаркт миокарда</option>
+                            <option value="MI_ANT">MI_ANT — Передний ИМ</option>
+                            <option value="MI_ANT_STEMI">MI_ANT_STEMI — Передний ИМ с ST↑</option>
+                            <option value="MI_ANT_RECENT">MI_ANT_RECENT — Передний недавний ИМ</option>
+                            <option value="MI_ANT_OLD">MI_ANT_OLD — Передний старый ИМ</option>
+                            <option value="MI_SEP">MI_SEP — Перегородочный ИМ</option>
+                            <option value="MI_SEP_STEMI">MI_SEP_STEMI — Перегородочный ИМ с ST↑</option>
+                            <option value="MI_ANTSEP">MI_ANTSEP — Передне-перегородочный ИМ</option>
+                            <option value="MI_ANTSEP_STEMI">MI_ANTSEP_STEMI — Передне-перегородочный ИМ с ST↑</option>
+                            <option value="MI_LAT">MI_LAT — Боковой ИМ</option>
+                            <option value="MI_LAT_STEMI">MI_LAT_STEMI — Боковой ИМ с ST↑</option>
+                            <option value="MI_ANTLAT">MI_ANTLAT — Передне-боковой ИМ</option>
+                            <option value="MI_ANTLAT_STEMI">MI_ANTLAT_STEMI — Передне-боковой ИМ с ST↑</option>
+                            <option value="MI_INF">MI_INF — Нижний ИМ</option>
+                            <option value="MI_INF_STEMI">MI_INF_STEMI — Нижний ИМ с ST↑</option>
+                            <option value="MI_INF_POST">MI_INF_POST — Нижний ИМ с распространением на заднюю стенку</option>
+                            <option value="MI_INF_POST_STEMI">MI_INF_POST_STEMI — Нижний ИМ с ST↑ и распространением на заднюю стенку</option>
+                        </optgroup>
+                        <optgroup label="— Гипертрофия —">
+                            <option value="LVH">LVH — Гипертрофия левого желудочка</option>
+                            <option value="RVH">RVH — Гипертрофия правого желудочка</option>
+                            <option value="LAH">LAH — Гипертрофия левого предсердия</option>
+                            <option value="RAH">RAH — Гипертрофия правого предсердия</option>
+                            <option value="LAE">LAE — Увеличение левого предсердия</option>
+                            <option value="RAE">RAE — Увеличение правого предсердия</option>
+                        </optgroup>
+                        <optgroup label="— Синдромы и каналопатии —">
+                            <option value="WPW">WPW — Синдром WPW</option>
+                            <option value="QTIE">QTIE — Удлинение интервала QT</option>
+                            <option value="SQTI">SQTI — Укорочение интервала QT</option>
+                            <option value="BRUG">BRUG — Синдром Бругада</option>
+                            <option value="ERV">ERV — Ранняя реполяризация желудочков</option>
+                            <option value="VPE">VPE — Преждевременное возбуждение желудочков</option>
+                        </optgroup>
+                        <optgroup label="— Особые состояния —">
+                            <option value="ALS">ALS — Отклонение ЭОС влево</option>
+                            <option value="ARS">ARS — Отклонение ЭОС вправо</option>
+                            <option value="LVQRSAL">LVQRSAL — Низкий вольтаж QRS (все отвед.)</option>
+                            <option value="LVQRSCL">LVQRSCL — Низкий вольтаж QRS (грудные)</option>
+                            <option value="LVQRSLL">LVQRSLL — Низкий вольтаж QRS (от конечностей)</option>
+                            <option value="CCR">CCR — Поворот против часовой стрелки</option>
+                            <option value="CR">CR — Поворот по часовой стрелке</option>
+                            <option value="RWC">RWC — Изменения зубца R</option>
+                            <option value="TPW">TPW — Высокий зубец P</option>
+                            <option value="PPW">PPW — Удлинённый зубец P</option>
+                            <option value="PWC">PWC — Изменение зубца P</option>
+                            <option value="UW">UW — Зубец U</option>
+                            <option value="FQRS">FQRS — Фрагментированный QRS</option>
+                        </optgroup>
+                        <optgroup label="— ЭКС —">
+                            <option value="APACE">APACE — Ритм ЭКС (искусственный)</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <!-- СТРОКА 3: ТИП ВОПРОСА -->
+            <div class="filter-row-types">
+                <span class="filter-label">🎯 Тип вопроса:</span>
+                <div class="question-types">
+                    <span class="type-tag active" onclick="toggleTypeFilter(this)">📝 Все</span>
+                    <span class="type-tag" onclick="toggleTypeFilter(this)">🖼️ Картинка</span>
+                    <span class="type-tag" onclick="toggleTypeFilter(this)">🔍 Определи ЭКГ</span>
+                    <span class="type-tag" onclick="toggleTypeFilter(this)">✏️ Нарисуй ЭКГ</span>
+                    <span class="type-tag" onclick="toggleTypeFilter(this)">🏥 Кейс</span>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ======= СПИСОК ВОПРОСОВ ======= -->
+        <div class="questions-list" id="questionsList">
+
+            <!-- Вопрос 1 -->
+            <div class="question-card" data-section="3" data-subtopic="3.3" data-rhythm="SR">
+                <div class="q-main">
+                    <div class="q-header">
+                        <span class="q-id">Вопрос 14 <span class="id-text">· id: 8c5b0582</span></span>
+                        <span class="q-type-badge">📝 Текст</span>
+                        <span class="q-difficulty medium">⭐ Средняя</span>
+                    </div>
+                    <div class="q-text">
+                        Какой медиатор усиливает автоматизм синоатриального узла?
+                    </div>
+                    <div class="q-meta">
+                        <span class="meta-tag topic-tag">📖 Раздел 3 — 3.3 Патологический автоматизм</span>
+                        <span class="meta-tag rhythm-tag">💓 SR — Синусовый ритм</span>
+                    </div>
+                    <div class="q-answers">
+                        <span class="answer correct">Норадреналин</span>
+                        <span class="answer">Ацетилхолин</span>
+                        <span class="answer">ГАМК</span>
+                        <span class="answer">Гистамин</span>
+                    </div>
+                </div>
+                <div class="q-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="openModal()">✏️</button>
+                    <button class="btn btn-danger btn-sm" onclick="showToast('🗑️', 'Удалено', 'Вопрос удалён')">🗑️</button>
+                </div>
+            </div>
+
+            <!-- Вопрос 2 -->
+            <div class="question-card" data-section="3" data-subtopic="3.1" data-rhythm="ST">
+                <div class="q-main">
+                    <div class="q-header">
+                        <span class="q-id">Вопрос 13 <span class="id-text">· id: 7a4c9371</span></span>
+                        <span class="q-type-badge">🖼️ Картинка</span>
+                        <span class="q-difficulty easy">⭐ Лёгкая</span>
+                    </div>
+                    <div class="q-text">
+                        Определите ритм по представленной ЭКГ-записи:
+                        <div class="ecg-placeholder">[Изображение ЭКГ — синусовая тахикардия]</div>
+                    </div>
+                    <div class="q-meta">
+                        <span class="meta-tag topic-tag">📖 Раздел 3 — 3.1 Синусовая тахикардия</span>
+                        <span class="meta-tag rhythm-tag">💓 ST — Синусовая тахикардия</span>
+                    </div>
+                    <div class="q-answers">
+                        <span class="answer correct">Синусовая тахикардия</span>
+                        <span class="answer">Фибрилляция предсердий</span>
+                        <span class="answer">Трепетание предсердий</span>
+                        <span class="answer">АВ-блокада</span>
+                    </div>
+                </div>
+                <div class="q-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="openModal()">✏️</button>
+                    <button class="btn btn-danger btn-sm" onclick="showToast('🗑️', 'Удалено', 'Вопрос удалён')">🗑️</button>
+                </div>
+            </div>
+
+            <!-- Вопрос 3 -->
+            <div class="question-card" data-section="4" data-subtopic="4.11" data-rhythm="WPW">
+                <div class="q-main">
+                    <div class="q-header">
+                        <span class="q-id">Вопрос 12 <span class="id-text">· id: 6b3d8260</span></span>
+                        <span class="q-type-badge">🏥 Кейс</span>
+                        <span class="q-difficulty hard">⭐ Сложная</span>
+                    </div>
+                    <div class="q-text">
+                        Пациент 45 лет, жалобы на сердцебиение. На ЭКГ — дельта-волна, короткий PR интервал. Ваш диагноз?
+                    </div>
+                    <div class="q-meta">
+                        <span class="meta-tag topic-tag">📖 Раздел 4 — 4.11 WPW-синдром</span>
+                        <span class="meta-tag rhythm-tag">💓 WPW — Синдром WPW</span>
+                    </div>
+                    <div class="q-answers">
+                        <span class="answer correct">Синдром WPW</span>
+                        <span class="answer">Фибрилляция предсердий</span>
+                        <span class="answer">АВ-блокада</span>
+                        <span class="answer">Желудочковая тахикардия</span>
+                    </div>
+                </div>
+                <div class="q-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="openModal()">✏️</button>
+                    <button class="btn btn-danger btn-sm" onclick="showToast('🗑️', 'Удалено', 'Вопрос удалён')">🗑️</button>
+                </div>
+            </div>
+
+            <!-- Вопрос 4 -->
+            <div class="question-card" data-section="3" data-subtopic="3.3" data-rhythm="AFIB">
+                <div class="q-main">
+                    <div class="q-header">
+                        <span class="q-id">Вопрос 11 <span class="id-text">· id: 5a2c714f</span></span>
+                        <span class="q-type-badge">✏️ Нарисуй ЭКГ</span>
+                        <span class="q-difficulty medium">⭐ Средняя</span>
+                    </div>
+                    <div class="q-text">
+                        Нарисуйте ЭКГ при фибрилляции предсердий.
+                    </div>
+                    <div class="q-meta">
+                        <span class="meta-tag topic-tag">📖 Раздел 3 — 3.3 Фибрилляция предсердий</span>
+                        <span class="meta-tag rhythm-tag">💓 AFIB — Фибрилляция предсердий</span>
+                    </div>
+                    <div class="q-answers" style="grid-template-columns:1fr;">
+                        <span class="answer" style="color:#6a8aaa; font-style:italic;">[Интерактивное поле для рисования ЭКГ]</span>
+                    </div>
+                </div>
+                <div class="q-actions">
+                    <button class="btn btn-secondary btn-sm" onclick="openModal()">✏️</button>
+                    <button class="btn btn-danger btn-sm" onclick="showToast('🗑️', 'Удалено', 'Вопрос удалён')">🗑️</button>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- ======= ПАГИНАЦИЯ ======= -->
+        <div class="pagination">
+            <span class="info">Показано <strong>4</strong> из <strong>1 247</strong> вопросов</span>
+            <div class="pages">
+                <button class="page-btn active">1</button>
+                <button class="page-btn" onclick="showToast('📄', 'Страница 2', 'Переход на страницу 2')">2</button>
+                <button class="page-btn" onclick="showToast('📄', 'Страница 3', 'Переход на страницу 3')">3</button>
+                <button class="page-btn" onclick="showToast('📄', 'Страница 4', 'Переход на страницу 4')">4</button>
+                <button class="page-btn" onclick="showToast('📄', 'Страница 5', 'Переход на страницу 5')">5</button>
+                <button class="page-btn" onclick="showToast('📄', 'Следующая', 'Переход на следующую страницу')">›</button>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- ======= МОДАЛЬНОЕ ОКНО ======= -->
+    <div class="modal-overlay" id="questionModal">
+        <div class="modal">
+            <h3 id="modalTitle">✏️ Редактирование вопроса</h3>
+            <div class="modal-sub" id="modalSub">id: 8c5b0582</div>
+
+            <div class="form-group">
+                <label>📝 Текст вопроса</label>
+                <textarea id="questionText" rows="2">Какой медиатор усиливает автоматизм синоатриального узла?</textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>🎯 Тип вопроса</label>
+                    <select id="questionType">
+                        <option value="text" selected>Текст</option>
+                        <option value="picture">Картинка</option>
+                        <option value="ecg">Определи ЭКГ</option>
+                        <option value="draw">Нарисуй ЭКГ</option>
+                        <option value="case">Клинический кейс</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>📖 Раздел / Подраздел</label>
+                    <select id="questionTopic">
+                        <option value="">(без раздела)</option>
+                        <optgroup label="Раздел 1 — Теоретические основы">
+                            <option>1.1 Мембранная теория</option>
+                            <option>1.2 Основные функции сердца</option>
+                            <option>1.3 Формирование нормальной ЭКГ</option>
+                            <option>1.4 ЭКГ-аппаратура</option>
+                            <option>1.5 ЭКГ-отведения</option>
+                            <option>1.6 Техника регистрации</option>
+                            <option>1.7 Функциональные пробы</option>
+                            <option>1.8 Дополнительные методы</option>
+                        </optgroup>
+                        <optgroup label="Раздел 2 — Анализ нормальной ЭКГ">
+                            <option>2.1 Зубец P</option>
+                            <option>2.2 Интервал P–Q(R)</option>
+                            <option>2.3 Желудочковый комплекс QRST</option>
+                            <option>2.4 Анализ ритма и проводимости</option>
+                            <option>2.5 Повороты сердца вокруг осей</option>
+                            <option>2.6 Анализ предсердного зубца P</option>
+                            <option>2.7 Анализ желудочкового комплекса</option>
+                            <option>2.8 ЭКГ-заключение</option>
+                        </optgroup>
+                        <optgroup label="Раздел 3 — Нарушения ритма">
+                            <option selected>3.1 Нарушения автоматизма СА-узла</option>
+                            <option>3.2 Эктопические ритмы</option>
+                            <option>3.3 Патологический автоматизм, re-entry</option>
+                            <option>3.4 Холтеровское мониторирование</option>
+                        </optgroup>
+                        <optgroup label="Раздел 4 — Нарушения проводимости">
+                            <option>4.1 Синдром слабости СА-узла</option>
+                            <option>4.2 Синоатриальная блокада</option>
+                            <option>4.3 Остановка СА-узла</option>
+                            <option>4.4 Синдром брадикардии-тахикардии</option>
+                            <option>4.5 Межпредсердная блокада</option>
+                            <option>4.6 АВ-блокады</option>
+                            <option>4.7 Синдром Морганьи–Адамса–Стокса</option>
+                            <option>4.8 Синдром Фредерика</option>
+                            <option>4.9 Электрограмма пучка Гиса</option>
+                            <option>4.10 Блокады ножек пучка Гиса</option>
+                            <option>4.11 Синдромы преждевременного возбуждения</option>
+                        </optgroup>
+                        <optgroup label="Раздел 5 — Гипертрофия">
+                            <option>5.1 Гипертрофия левого предсердия</option>
+                            <option>5.2 Гипертрофия правого предсердия</option>
+                            <option>5.3 Перегрузка предсердий</option>
+                            <option>5.4 Гипертрофия левого желудочка</option>
+                            <option>5.5 Гипертрофия правого желудочка</option>
+                            <option>5.6 Комбинированная гипертрофия</option>
+                            <option>5.7 Перегрузка желудочков</option>
+                        </optgroup>
+                        <optgroup label="Раздел 6 — ОКС. Инфаркт миокарда">
+                            <option>6.1 ОКС с подъёмом ST</option>
+                            <option>6.2 ОКС без подъёма ST</option>
+                            <option>6.3 Топическая диагностика ИМ</option>
+                            <option>6.4 Осложнения ИМ</option>
+                            <option>6.5 Постинфарктная аневризма</option>
+                            <option>6.6 ИМ без подъёма ST</option>
+                            <option>6.7 Нестабильная стенокардия</option>
+                            <option>6.8 Стабильная стенокардия</option>
+                            <option>6.9 Хроническая ИБС</option>
+                            <option>6.10 Велоэргометрия</option>
+                            <option>6.11 Дипиридамоловая проба</option>
+                            <option>6.12 Холтер при ИБС</option>
+                            <option>6.13 Чреспищеводная стимуляция</option>
+                        </optgroup>
+                        <optgroup label="Раздел 7 — Электролитные нарушения">
+                            <option>7.1 Нарушения калиевого обмена</option>
+                            <option>7.2 Нарушения кальциевого обмена</option>
+                            <option>7.3 Гипомагниемия</option>
+                            <option>7.4 Лекарственные эффекты</option>
+                        </optgroup>
+                        <optgroup label="Раздел 8 — Синдромы и каналопатии">
+                            <option>8.1 Синдром WPW</option>
+                            <option>8.2 Синдромы удлинённого/укороченного QT</option>
+                            <option>8.3 Синдром Бругада</option>
+                            <option>8.4 Синдром ранней реполяризации</option>
+                            <option>8.5 ТЭЛА и острое лёгочное сердце</option>
+                            <option>8.6 Перикардит</option>
+                            <option>8.7 Миокардиты и кардиомиопатии</option>
+                        </optgroup>
+                        <optgroup label="Раздел 9 — Особые группы">
+                            <option>9.1 Педиатрическая ЭКГ</option>
+                            <option>9.2 ЭКГ у спортсменов</option>
+                            <option>9.3 Дифференциальная диагностика</option>
+                        </optgroup>
+                        <optgroup label="Раздел 10 — Электрокардиостимуляция">
+                            <option>10.1 Виды стимуляции</option>
+                            <option>10.2 Анализ ЭКГ с ЭКС</option>
+                            <option>10.3 Дисфункции ЭКС</option>
+                        </optgroup>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group">
+                    <label>💓 Ритм / Паттерн</label>
+                    <select id="questionRhythm">
+                        <option value="">(без ритма)</option>
+                        <optgroup label="— Синусовые ритмы —">
+                            <option>SB — Синусовая брадикардия</option>
+                            <option selected>SR — Синусовый ритм</option>
+                            <option>ST — Синусовая тахикардия</option>
+                            <option>SA — Синусовая аритмия</option>
+                            <option>SARR — Остановка синусового узла</option>
+                        </optgroup>
+                        <optgroup label="— Нарушения ритма —">
+                            <option>AF — Трепетание предсердий</option>
+                            <option>AFIB — Фибрилляция предсердий</option>
+                            <option>APB — Предсердная экстрасистолия</option>
+                            <option>PVC — Желудочковая экстрасистолия</option>
+                            <option>SVT — Суправентрикулярная тахикардия</option>
+                            <option>AT — Предсердная тахикардия</option>
+                            <option>PVT — Пароксизмальная ЖТ</option>
+                            <option>VFIB — Фибрилляция желудочков</option>
+                            <option>VFL — Трепетание желудочков</option>
+                            <option>AIVR — Ускоренный идиовентрикулярный ритм</option>
+                            <option>JEB — Узловой выскальзывающий ритм</option>
+                            <option>JT — Узловая тахикардия</option>
+                            <option>AVNRT — АВ-узловая реципрокная тахикардия</option>
+                            <option>AVRT — АВ-реципрокная тахикардия</option>
+                            <option>EAT — Эктопическая предсердная тахикардия</option>
+                            <option>ERHY — Эктопический ритм</option>
+                            <option>ARHY — Предсердный ритм</option>
+                            <option>VER — Желудочковый выскальзывающий ритм</option>
+                            <option>AJR — Ускоренный узловой ритм</option>
+                            <option>SVPB — Наджелудочковая экстрасистолия</option>
+                            <option>BPAC — Блокированная предсердная экстрасистола</option>
+                            <option>VET — Желудочковая выскальзывающая тригеминия</option>
+                            <option>AARR — Предсердная аритмия</option>
+                            <option>BRAD — Брадикардия</option>
+                            <option>ABI — Предсердная бигеминия</option>
+                            <option>VB — Желудочковая бигеминия</option>
+                            <option>JPT — Узловая экстрасистола</option>
+                            <option>WAVN — Миграция ритма по АВ-узлу</option>
+                        </optgroup>
+                        <optgroup label="— Нарушения проводимости —">
+                            <option>1AVB — АВ-блокада 1 степени</option>
+                            <option>2AVB1 — АВ-блокада 2 ст. (Мобитц I)</option>
+                            <option>2AVB2 — АВ-блокада 2 ст. (Мобитц II)</option>
+                            <option>3AVB — АВ-блокада 3 степени</option>
+                            <option>CRBBB — Полная блокада ПНПГ</option>
+                            <option>RBBB — Блокада правой ножки пучка Гиса</option>
+                            <option>LBBB — Блокада левой ножки пучка Гиса</option>
+                            <option>CLBBB — Полная блокада ЛНПГ</option>
+                            <option>IRBBB — Неполная блокада ПНПГ</option>
+                            <option>ILBBB — Неполная блокада ЛНПГ</option>
+                            <option>LAFB — Блокада передней ветви ЛНПГ</option>
+                            <option>LPFB — Блокада задней ветви ЛНПГ</option>
+                            <option>IDC — Нарушение внутрижелудочковой проводимости</option>
+                            <option>BBB — Блокада ножки пучка Гиса</option>
+                            <option>AVB — Атриовентрикулярная блокада</option>
+                            <option>SAB — Синоатриальная блокада</option>
+                            <option>PRIE — Удлинение интервала PR</option>
+                            <option>SPRI — Укорочение интервала PR</option>
+                        </optgroup>
+                        <optgroup label="— Ишемия и инфаркт —">
+                            <option>TWC — Изменение зубца T</option>
+                            <option>STC — Изменения сегмента ST</option>
+                            <option>TWO — Инверсия зубца T</option>
+                            <option>STDD — Депрессия сегмента ST</option>
+                            <option>STE — Элевация сегмента ST</option>
+                            <option>STTU — Подъём сегмента ST</option>
+                            <option>STTC — Изменения ST-T</option>
+                            <option>AQW — Патологический зубец Q</option>
+                            <option>AAMI — Острый передний ИМ</option>
+                            <option>AMI — Острый инфаркт миокарда</option>
+                            <option>MI — Инфаркт миокарда</option>
+                            <option>MI_ANT — Передний ИМ</option>
+                            <option>MI_ANT_STEMI — Передний ИМ с ST↑</option>
+                            <option>MI_SEP — Перегородочный ИМ</option>
+                            <option>MI_ANTSEP — Передне-перегородочный ИМ</option>
+                            <option>MI_LAT — Боковой ИМ</option>
+                            <option>MI_ANTLAT — Передне-боковой ИМ</option>
+                            <option>MI_INF — Нижний ИМ</option>
+                            <option>MI_INF_POST — Нижний ИМ с распространением на заднюю стенку</option>
+                        </optgroup>
+                        <optgroup label="— Гипертрофия —">
+                            <option>LVH — Гипертрофия левого желудочка</option>
+                            <option>RVH — Гипертрофия правого желудочка</option>
+                            <option>LAH — Гипертрофия левого предсердия</option>
+                            <option>RAH — Гипертрофия правого предсердия</option>
+                            <option>LAE — Увеличение левого предсердия</option>
+                            <option>RAE — Увеличение правого предсердия</option>
+                        </optgroup>
+                        <optgroup label="— Синдромы и каналопатии —">
+                            <option>WPW — Синдром WPW</option>
+                            <option>QTIE — Удлинение интервала QT</option>
+                            <option>SQTI — Укорочение интервала QT</option>
+                            <option>BRUG — Синдром Бругада</option>
+                            <option>ERV — Ранняя реполяризация желудочков</option>
+                            <option>VPE — Преждевременное возбуждение желудочков</option>
+                        </optgroup>
+                        <optgroup label="— Особые состояния —">
+                            <option>ALS — Отклонение ЭОС влево</option>
+                            <option>ARS — Отклонение ЭОС вправо</option>
+                            <option>LVQRSAL — Низкий вольтаж QRS (все отвед.)</option>
+                            <option>LVQRSCL — Низкий вольтаж QRS (грудные)</option>
+                            <option>LVQRSLL — Низкий вольтаж QRS (от конечностей)</option>
+                            <option>CCR — Поворот против часовой стрелки</option>
+                            <option>CR — Поворот по часовой стрелке</option>
+                            <option>RWC — Изменения зубца R</option>
+                            <option>TPW — Высокий зубец P</option>
+                            <option>PPW — Удлинённый зубец P</option>
+                            <option>PWC — Изменение зубца P</option>
+                            <option>UW — Зубец U</option>
+                            <option>FQRS — Фрагментированный QRS</option>
+                        </optgroup>
+                        <optgroup label="— ЭКС —">
+                            <option>APACE — Ритм ЭКС (искусственный)</option>
+                        </optgroup>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>⭐ Сложность</label>
+                    <select id="questionDifficulty">
+                        <option value="easy">Лёгкая</option>
+                        <option value="medium" selected>Средняя</option>
+                        <option value="hard">Сложная</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>✅ Варианты ответов (верный отмечен галочкой)</label>
+                <div class="answers-grid">
+                    <input type="text" value="Норадреналин" placeholder="Вариант ответа">
+                    <span class="correct-badge">✅ Верный</span>
+                </div>
+                <div class="answers-grid" style="margin-top:4px;">
+                    <input type="text" value="Ацетилхолин" placeholder="Вариант ответа">
+                    <button class="btn btn-sm btn-secondary" onclick="showToast('🔄', 'Сделать верным', 'Ответ отмечен как верный')">◀️ Сделать верным</button>
+                </div>
+                <div class="answers-grid" style="margin-top:4px;">
+                    <input type="text" value="ГАМК" placeholder="Вариант ответа">
+                </div>
+                <div class="answers-grid" style="margin-top:4px;">
+                    <input type="text" value="Гистамин" placeholder="Вариант ответа">
+                </div>
+                <button class="btn btn-sm btn-secondary" style="margin-top:6px;" onclick="showToast('➕', 'Добавлен', 'Добавлен новый вариант ответа')">
+                    ➕ Добавить вариант
+                </button>
+            </div>
+
+            <div class="action-buttons">
+                <button class="btn btn-secondary" onclick="closeModal()">❌ Отмена</button>
+                <button class="btn btn-primary" onclick="saveQuestion()">💾 Сохранить</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======= TOAST ======= -->
+    <div class="toast" id="toast">
+        <div class="title" id="toastTitle">✅ Сохранено</div>
+        <div class="desc" id="toastDesc">Вопрос успешно сохранён</div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ДАННЫЕ
+        // ============================================================
+
+        // 10 разделов с подразделами из оглавления
+        const sectionsData = [{
+            id: 1,
+            name: 'Теоретические основы и техника регистрации ЭКГ',
+            subtopics: ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8']
+        }, {
+            id: 2,
+            name: 'Анализ нормальной ЭКГ',
+            subtopics: ['2.1', '2.2', '2.3', '2.4', '2.5', '2.6', '2.7', '2.8']
+        }, {
+            id: 3,
+            name: 'Нарушения ритма сердца',
+            subtopics: ['3.1', '3.2', '3.3', '3.4']
+        }, {
+            id: 4,
+            name: 'Нарушения функции проводимости',
+            subtopics: ['4.1', '4.2', '4.3', '4.4', '4.5', '4.6', '4.7', '4.8', '4.9', '4.10', '4.11']
+        }, {
+            id: 5,
+            name: 'Гипертрофия предсердий и желудочков',
+            subtopics: ['5.1', '5.2', '5.3', '5.4', '5.5', '5.6', '5.7']
+        }, {
+            id: 6,
+            name: 'ОКС. Инфаркт миокарда',
+            subtopics: ['6.1', '6.2', '6.3', '6.4', '6.5', '6.6', '6.7', '6.8', '6.9', '6.10', '6.11', '6.12', '6.13']
+        }, {
+            id: 7,
+            name: 'Электролитные нарушения и токсические эффекты',
+            subtopics: ['7.1', '7.2', '7.3', '7.4']
+        }, {
+            id: 8,
+            name: 'Синдромы, каналопатии и специфические состояния',
+            subtopics: ['8.1', '8.2', '8.3', '8.4', '8.5', '8.6', '8.7']
+        }, {
+            id: 9,
+            name: 'Особые группы пациентов и дифференциальная диагностика',
+            subtopics: ['9.1', '9.2', '9.3']
+        }, {
+            id: 10,
+            name: 'Электрокардиостимуляция (работа ЭКС)',
+            subtopics: ['10.1', '10.2', '10.3']
+        }];
+
+        // ============================================================
+        // 2. ФИЛЬТРЫ
+        // ============================================================
+
+        function toggleTypeFilter(element) {
+            if (element.textContent.trim() === '📝 Все') {
+                document.querySelectorAll('.type-tag').forEach(el => el.classList.remove('active'));
+                element.classList.add('active');
+                showToast('🔄', 'Фильтр', 'Показаны все типы вопросов');
+                return;
+            }
+
+            element.classList.toggle('active');
+
+            const hasActive = document.querySelectorAll('.type-tag:not(:first-child).active').length > 0;
+            const allTag = document.querySelector('.type-tag:first-child');
+
+            if (hasActive) {
+                allTag.classList.remove('active');
+            } else {
+                allTag.classList.add('active');
+            }
+
+            const activeTypes = [];
+            document.querySelectorAll('.type-tag.active').forEach(el => {
+                activeTypes.push(el.textContent.trim());
+            });
+            showToast('🔄', 'Фильтр', 'Выбрано: ' + activeTypes.join(', '));
+        }
+
+        function filterBySection() {
+            const value = document.getElementById('sectionFilter').value;
+            const cards = document.querySelectorAll('.question-card');
+
+            let visibleCount = 0;
+            cards.forEach(card => {
+                const section = card.dataset.section;
+                const subtopic = card.dataset.subtopic;
+
+                let show = false;
+                if (value === 'all') {
+                    show = true;
+                } else if (value === section) {
+                    show = true;
+                } else if (value === subtopic) {
+                    show = true;
+                }
+
+                if (show) {
+                    card.style.display = 'grid';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            document.querySelector('.pagination .info').textContent =
+                'Показано ' + visibleCount + ' из ' + cards.length + ' вопросов';
+
+            const filterLabel = document.getElementById('sectionFilter');
+            const selectedText = filterLabel.options[filterLabel.selectedIndex].text;
+            showToast('📖', 'Фильтр', 'Показано ' + visibleCount + ' вопросов по: ' + selectedText);
+        }
+
+        function filterByRhythm() {
+            const value = document.getElementById('rhythmFilter').value;
+            const cards = document.querySelectorAll('.question-card');
+
+            let visibleCount = 0;
+            cards.forEach(card => {
+                const rhythm = card.dataset.rhythm;
+                if (value === 'all' || rhythm === value) {
+                    card.style.display = 'grid';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            document.querySelector('.pagination .info').textContent =
+                'Показано ' + visibleCount + ' из ' + cards.length + ' вопросов';
+
+            const filterLabel = document.getElementById('rhythmFilter');
+            const selectedText = filterLabel.options[filterLabel.selectedIndex].text;
+            showToast('💓', 'Фильтр по ритму', 'Показано ' + visibleCount + ' вопросов: ' + selectedText);
+        }
+
+        // ============================================================
+        // 3. ПОИСК
+        // ============================================================
+        function searchQuestions(value) {
+            const cards = document.querySelectorAll('.question-card');
+            let visibleCount = 0;
+
+            cards.forEach(card => {
+                const text = card.querySelector('.q-text').textContent.toLowerCase();
+                const meta = card.querySelector('.q-meta').textContent.toLowerCase();
+                const search = value.toLowerCase();
+
+                if (search === '' || text.includes(search) || meta.includes(search)) {
+                    card.style.display = 'grid';
+                    visibleCount++;
+                } else {
+                    card.style.display = 'none';
+                }
+            });
+
+            document.querySelector('.pagination .info').textContent =
+                'Показано ' + visibleCount + ' из ' + cards.length + ' вопросов';
+
+            if (value.length > 2) {
+                showToast('🔍', 'Поиск', 'Найдено ' + visibleCount + ' вопросов по запросу: "' + value + '"');
+            }
+        }
+
+        // ============================================================
+        // 4. МОДАЛЬНОЕ ОКНО
+        // ============================================================
+        function openModal() {
+            document.getElementById('questionModal').classList.add('active');
+        }
+
+        function closeModal() {
+            document.getElementById('questionModal').classList.remove('active');
+        }
+
+        function saveQuestion() {
+            const text = document.getElementById('questionText').value;
+            showToast('💾', 'Сохранено', 'Вопрос "' + text.substring(0, 40) + (text.length > 40 ? '...' : '') + '" сохранён');
+            closeModal();
+        }
+
+        document.getElementById('questionModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // ============================================================
+        // 5. TOAST
+        // ============================================================
+        let toastTimeout;
+
+        function showToast(emoji, title, desc) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastTitle').textContent = emoji + ' ' + title;
+            document.getElementById('toastDesc').textContent = desc;
+
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // ============================================================
+        // 6. ПАГИНАЦИЯ
+        // ============================================================
+        document.querySelectorAll('.page-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                if (this.textContent === '›') return;
+                document.querySelectorAll('.page-btn').forEach(b => b.classList.remove('active'));
+                this.classList.add('active');
+            });
+        });
+
+        // ============================================================
+        // 7. ИНИЦИАЛИЗАЦИЯ
+        // ============================================================
+        setTimeout(() => {
+            showToast('👋', 'Банк вопросов', 'Загружено 1 247 вопросов · 10 разделов · 20 000 ритмов');
+        }, 500);
+    </script>
+
+</body>
+</html>

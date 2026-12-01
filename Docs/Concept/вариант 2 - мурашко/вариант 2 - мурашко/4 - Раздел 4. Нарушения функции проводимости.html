@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Раздел 4. Нарушения функции проводимости</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #f5f9fe;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 2rem 1rem;
+        }
+
+        .card {
+            max-width: 1100px;
+            width: 100%;
+            background: white;
+            border-radius: 32px;
+            box-shadow: 0 20px 50px rgba(0, 20, 40, 0.12);
+            padding: 2.5rem 3rem;
+            border: 1px solid rgba(66, 133, 244, 0.08);
+        }
+
+        .header {
+            border-bottom: 3px solid #b03a2e;
+            padding-bottom: 1.2rem;
+            margin-bottom: 2rem;
+        }
+
+        .header-left h1 {
+            font-size: 2rem;
+            font-weight: 700;
+            color: #0b2b4a;
+            letter-spacing: -0.02em;
+        }
+
+        .header-left .subtitle {
+            font-size: 1rem;
+            color: #2c5f7a;
+            font-weight: 400;
+            margin-top: 0.1rem;
+        }
+
+        .header-left .breadcrumb {
+            font-size: 0.85rem;
+            color: #4a7a9a;
+            margin-bottom: 0.3rem;
+        }
+
+        .breadcrumb span {
+            font-weight: 500;
+            color: #1a5276;
+        }
+
+        .section-block {
+            margin-bottom: 2.5rem;
+            border-bottom: 1px solid #e7edf4;
+            padding-bottom: 2rem;
+        }
+
+        .section-block:last-of-type {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .section-title {
+            font-weight: 600;
+            font-size: 1.15rem;
+            color: #0c2f4a;
+            margin-bottom: 0.8rem;
+            display: flex;
+            align-items: baseline;
+            gap: 0.6rem;
+            flex-wrap: wrap;
+        }
+
+        .section-title .badge {
+            font-weight: 500;
+            font-size: 0.6rem;
+            background: #fadbd8;
+            color: #b03a2e;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            letter-spacing: 0.2px;
+            white-space: nowrap;
+        }
+
+        .section-title .badge-blue {
+            background: #c5dff0;
+            color: #1a5276;
+        }
+
+        .section-title .badge-gold {
+            background: #f7e9c3;
+            color: #8a6d1f;
+        }
+
+        .section-title .badge-green {
+            background: #c8e6e0;
+            color: #0f6b5c;
+        }
+
+        .section-title .badge-purple {
+            background: #e4d5f0;
+            color: #6c3483;
+        }
+
+        .scheme-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1.5rem;
+            justify-content: center;
+            align-items: flex-start;
+            margin: 0.5rem 0 0.8rem 0;
+        }
+
+        .scheme-item {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1rem 1.2rem 1.2rem 1.2rem;
+            border: 1px solid #e7edf4;
+            text-align: center;
+            flex: 1 1 200px;
+            min-width: 160px;
+            max-width: 280px;
+        }
+
+        .scheme-item svg {
+            display: block;
+            margin: 0 auto;
+        }
+
+        .scheme-item .caption {
+            font-size: 0.82rem;
+            color: #2a4d66;
+            margin-top: 0.4rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .sub-caption {
+            font-size: 0.72rem;
+            color: #4a7a9a;
+            margin-top: 0.1rem;
+        }
+
+        .scheme-item .norm-mark {
+            display: inline-block;
+            background: #d5e6ff;
+            color: #1a5276;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-item .path-mark {
+            display: inline-block;
+            background: #fadbd8;
+            color: #b03a2e;
+            font-size: 0.65rem;
+            padding: 0.05rem 0.6rem;
+            border-radius: 30px;
+            margin-top: 0.2rem;
+            font-weight: 500;
+        }
+
+        .scheme-full {
+            background: #f8fafc;
+            border-radius: 16px;
+            padding: 1.5rem;
+            border: 1px solid #e7edf4;
+            margin: 0.5rem 0 0.8rem 0;
+            text-align: center;
+        }
+
+        .scheme-full svg {
+            max-width: 100%;
+            height: auto;
+        }
+
+        .scheme-full .caption {
+            font-size: 0.9rem;
+            color: #2a4d66;
+            margin-top: 0.5rem;
+            font-weight: 500;
+        }
+
+        .desc-text {
+            font-size: 0.92rem;
+            color: #1f405e;
+            line-height: 1.7;
+            padding: 0.2rem 0 0.2rem 0;
+        }
+
+        .desc-text strong {
+            color: #0b2b4a;
+        }
+
+        .desc-text .highlight {
+            background: #f0f7fc;
+            padding: 0.1rem 0.3rem;
+            border-radius: 4px;
+            font-weight: 500;
+        }
+
+        .norm-block {
+            background: #f0f7fc;
+            border-left: 4px solid #1a5276;
+            padding: 0.8rem 1.2rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.3rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.6;
+        }
+
+        .norm-block strong {
+            color: #0b2b4a;
+        }
+
+        .norm-block .path {
+            color: #b03a2e;
+            font-weight: 600;
+        }
+
+        .two-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        .three-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr;
+            gap: 1rem;
+        }
+
+        .four-col {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1fr 1fr;
+            gap: 0.8rem;
+        }
+
+        .note-box {
+            background: #fef9e7;
+            border-left: 4px solid #f39c12;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #5a4a1a;
+        }
+
+        .warning-box {
+            background: #fdedec;
+            border-left: 4px solid #e74c3c;
+            padding: 0.6rem 1rem;
+            border-radius: 8px;
+            margin: 0.5rem 0;
+            font-size: 0.88rem;
+            color: #641e16;
+        }
+
+        .criteria-box {
+            background: #eaf4fb;
+            border: 2px solid #1a5276;
+            border-radius: 12px;
+            padding: 1rem 1.5rem;
+            margin: 0.5rem 0;
+            font-size: 0.9rem;
+            color: #1a4055;
+            line-height: 1.8;
+        }
+
+        .criteria-box strong {
+            color: #0b2b4a;
+        }
+
+        .criteria-box .check {
+            color: #27ae60;
+            font-weight: 700;
+        }
+
+        .criteria-box .cross {
+            color: #e74c3c;
+            font-weight: 700;
+        }
+
+        @media (max-width: 700px) {
+            .card {
+                padding: 1.5rem 1.2rem;
+            }
+            .two-col {
+                grid-template-columns: 1fr;
+                gap: 1rem;
+            }
+            .three-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .four-col {
+                grid-template-columns: 1fr 1fr;
+                gap: 0.8rem;
+            }
+            .scheme-item {
+                flex: 1 1 140px;
+                min-width: 120px;
+            }
+            .scheme-row {
+                gap: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+<div class="card">
+    <div class="header">
+        <div class="header-left">
+            <div class="breadcrumb">Раздел 4 → <span>Нарушения функции проводимости (Блокады)</span></div>
+            <h1>📖 Раздел 4. Нарушения функции проводимости</h1>
+            <div class="subtitle">Блокады: от синоатриальных до внутрижелудочковых — полный обзор</div>
+        </div>
+    </div>
+
+    <!-- ====== 1. ВВЕДЕНИЕ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Введение</span>
+            <span class="badge">Общие сведения</span>
+        </div>
+        <div class="desc-text">
+            <strong>Нарушения функции проводимости (блокады)</strong> — это группа патологических состояний, при которых <strong>замедляется или полностью прекращается</strong> проведение электрического импульса по проводящей системе сердца.
+        </div>
+        <div class="desc-text" style="margin-top:0.3rem;">
+            <strong>Классификация блокад по уровню поражения:</strong>
+        </div>
+        <ul style="padding-left:2rem;margin:0.3rem 0 0.5rem 0;color:#1f405e;font-size:0.92rem;line-height:1.8;">
+            <li><strong>4.1</strong> Синдром слабости синоатриального узла (СССУ)</li>
+            <li><strong>4.2</strong> Синоатриальная блокада II–III степени</li>
+            <li><strong>4.3</strong> Остановка (отказ) синоатриального узла (sinus arrest)</li>
+            <li><strong>4.4</strong> Синдром «брадикардии-тахикардии»</li>
+            <li><strong>4.5</strong> Межпредсердная (внутрипредсердная) блокада</li>
+            <li><strong>4.6</strong> Атриовентрикулярные блокады (I, II, III степени)</li>
+            <li><strong>4.7</strong> Синдром Морганьи–Адамса–Стокса</li>
+            <li><strong>4.8</strong> Синдром Фредерика</li>
+            <li><strong>4.9</strong> Электрограмма пучка Гиса при АВ-блокадах</li>
+            <li><strong>4.10</strong> Блокады ножек и ветвей пучка Гиса</li>
+            <li><strong>4.11</strong> Синдромы преждевременного возбуждения желудочков (WPW, LGL)</li>
+        </ul>
+        <div class="note-box">
+            💡 <strong>Важно:</strong> Блокады могут быть <strong>физиологическими</strong> (например, АВ-блокада I степени у спортсменов) и <strong>патологическими</strong> (требующими лечения). Ключевое значение имеет <strong>клиническая картина</strong> и <strong>динамика</strong> изменений.
+        </div>
+    </div>
+
+    <!-- ====== 2. ОБЩАЯ СХЕМА ПРОВОДЯЩЕЙ СИСТЕМЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Проводящая система сердца — уровни блокад</span>
+            <span class="badge">Анатомия</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="280" viewBox="0 0 700 280" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Уровни блокад в проводящей системе сердца</text>
+
+                <!-- СА-узел -->
+                <rect x="30" y="45" width="190" height="55" rx="8" fill="#d5f5e3" stroke="#27ae60" stroke-width="2"/>
+                <text x="125" y="68" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">СА-узел</text>
+                <text x="125" y="88" text-anchor="middle" font-size="8" fill="#27ae60">Синоатриальные блокады (4.2)</text>
+
+                <!-- Стрелка вниз -->
+                <line x1="125" y1="100" x2="125" y2="115" stroke="#2c3e50" stroke-width="2"/>
+                <text x="135" y="110" text-anchor="start" font-size="7" fill="#2c3e50">↓</text>
+
+                <!-- Предсердия -->
+                <rect x="30" y="115" width="190" height="50" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="125" y="138" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Предсердия</text>
+                <text x="125" y="155" text-anchor="middle" font-size="8" fill="#2980b9">Межпредсердная блокада (4.5)</text>
+
+                <!-- Стрелка вниз -->
+                <line x1="125" y1="165" x2="125" y2="180" stroke="#2c3e50" stroke-width="2"/>
+                <text x="135" y="175" text-anchor="start" font-size="7" fill="#2c3e50">↓</text>
+
+                <!-- АВ-узел -->
+                <rect x="30" y="180" width="190" height="55" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="125" y="203" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">АВ-узел</text>
+                <text x="125" y="223" text-anchor="middle" font-size="8" fill="#f39c12">АВ-блокады I–III (4.6)</text>
+
+                <!-- Стрелка вниз -->
+                <line x1="125" y1="235" x2="125" y2="250" stroke="#2c3e50" stroke-width="2"/>
+                <text x="135" y="245" text-anchor="start" font-size="7" fill="#2c3e50">↓</text>
+
+                <!-- Пучок Гиса -->
+                <rect x="30" y="250" width="190" height="55" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="125" y="273" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Пучок Гиса</text>
+                <text x="125" y="293" text-anchor="middle" font-size="8" fill="#e74c3c">Блокады ножек и ветвей (4.10)</text>
+
+                <!-- Схема пучка Гиса справа -->
+                <rect x="280" y="45" width="380" height="260" rx="8" fill="#f8fafc" stroke="#b0c4de" stroke-width="1.5"/>
+                <text x="470" y="70" text-anchor="middle" font-size="11" fill="#1a5276" font-weight="600">Внутрижелудочковая проводящая система</text>
+
+                <!-- Пучок Гиса -->
+                <rect x="420" y="90" width="100" height="30" rx="4" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="470" y="110" text-anchor="middle" font-size="9" fill="#e74c3c">Пучок Гиса</text>
+
+                <!-- Разделение -->
+                <line x1="470" y1="120" x2="470" y2="140" stroke="#2c3e50" stroke-width="2"/>
+
+                <!-- Левая ножка -->
+                <rect x="340" y="140" width="130" height="30" rx="4" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="405" y="160" text-anchor="middle" font-size="9" fill="#f39c12">Левая ножка</text>
+
+                <!-- Левая передняя ветвь -->
+                <rect x="300" y="190" width="100" height="25" rx="4" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="350" y="208" text-anchor="middle" font-size="8" fill="#f39c12">Передняя ветвь</text>
+
+                <!-- Левая задняя ветвь -->
+                <rect x="420" y="190" width="100" height="25" rx="4" fill="#fef9e7" stroke="#f39c12" stroke-width="1.5"/>
+                <text x="470" y="208" text-anchor="middle" font-size="8" fill="#f39c12">Задняя ветвь</text>
+
+                <!-- Правая ножка -->
+                <rect x="560" y="140" width="80" height="30" rx="4" fill="#f5d0d0" stroke="#e74c3c" stroke-width="1.5"/>
+                <text x="600" y="160" text-anchor="middle" font-size="9" fill="#e74c3c">Правая ножка</text>
+
+                <!-- Волокна Пуркинье -->
+                <rect x="320" y="235" width="280" height="25" rx="4" fill="#d5f5e3" stroke="#27ae60" stroke-width="1.5"/>
+                <text x="460" y="253" text-anchor="middle" font-size="8" fill="#27ae60">Волокна Пуркинье (конечные разветвления)</text>
+
+                <!-- Легенда -->
+                <text x="320" y="285" text-anchor="start" font-size="8" fill="#e74c3c">■ Блокады правой ножки</text>
+                <text x="460" y="285" text-anchor="start" font-size="8" fill="#f39c12">■ Блокады левой ножки</text>
+            </svg>
+            <div class="caption">📌 Уровни блокад в проводящей системе сердца: от СА-узла до волокон Пуркинье</div>
+        </div>
+    </div>
+
+    <!-- ====== 3. СССУ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.1 Синдром слабости синоатриального узла (СССУ)</span>
+            <span class="badge">Дисфункция СА-узла</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <line x1="20" y1="80" x2="200" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#2980b9" font-weight="600">СССУ — брадикардия</text>
+                        <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <line x1="80" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <path d="M160,80 L170,60 L180,40 L190,40 L200,60 L210,80" fill="none" stroke="#2980b9" stroke-width="2"/>
+                        <text x="110" y="100" text-anchor="middle" font-size="8" fill="#2980b9">ЧСС < 50, паузы > 3 с</text>
+                    </svg>
+                    <div class="caption">СССУ — брадикардия</div>
+                    <div class="sub-caption">ЧСС < 50, неадекватная нагрузке</div>
+                    <span class="path-mark">Патология</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 ЭКГ-критерии СССУ:</strong>
+                    <br>• <span class="check">✓</span> <strong>Стойкая синусовая брадикардия</strong> (ЧСС < 50 уд/мин) — неадекватная нагрузке
+                    <br>• <span class="check">✓</span> <strong>Паузы > 3 с</strong> (sinus arrest)
+                    <br>• <span class="check">✓</span> <strong>СА-блокада</strong> II степени
+                    <br>• <span class="check">✓</span> <strong>Синдром «брадикардии-тахикардии»</strong>
+                    <br>• <span class="check">✓</span> <strong>Замещающие ритмы</strong> (АВ-узловой, идиовентрикулярный)
+                    <br>• <span class="check">✓</span> <strong>Хронотропная недостаточность</strong> (отсутствие учащения при нагрузке)
+                </div>
+            </div>
+        </div>
+
+        <div class="warning-box">
+            ⚠️ <strong>Клиническое значение:</strong>
+            <br>• СССУ — <strong>показание к имплантации кардиостимулятора</strong> при наличии симптомов
+            <br>• Наиболее частая причина — <strong>идиопатический фиброз</strong> СА-узла
+            <br>• Также: ИБС, амилоидоз, саркоидоз, послеоперационные повреждения
+        </div>
+    </div>
+
+    <!-- ====== 4. СА-БЛОКАДА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.2–4.3 Синоатриальная блокада и остановка СА-узла</span>
+            <span class="badge">Нарушение выхода импульса</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="8" fill="#27ae60" font-weight="600">СА-блокада I</text>
+                    <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#27ae60" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#27ae60">не видна на ЭКГ</text>
+                </svg>
+                <div class="caption">СА-блокада I степени</div>
+                <div class="sub-caption">Замедление выхода импульса</div>
+                <span class="norm-mark">Невидима</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="8" fill="#f39c12" font-weight="600">СА-блокада II</text>
+                    <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#f39c12" stroke-width="2"/>
+                    <line x1="140" y1="80" x2="155" y2="80" stroke="#b0c4de" stroke-width="1" stroke-dasharray="3,3"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#f39c12">выпадение PQRST</text>
+                </svg>
+                <div class="caption">СА-блокада II степени</div>
+                <div class="sub-caption">Выпадение комплекса PQRST</div>
+                <span class="path-mark">Патология</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="8" fill="#e74c3c" font-weight="600">Sinus arrest</text>
+                    <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                    <line x1="80" y1="80" x2="155" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#e74c3c">пауза > 3 с</text>
+                </svg>
+                <div class="caption">Sinus arrest (4.3)</div>
+                <div class="sub-caption">Остановка СА-узла, пауза > 3 с</div>
+                <span class="path-mark">Критическое</span>
+            </div>
+        </div>
+
+        <div class="desc-text">
+            <strong>СА-блокада II степени имеет два типа:</strong>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Типы СА-блокады II степени:</strong>
+            <br>• <strong>Тип I (Венкебаха):</strong> прогрессирующее укорочение интервалов PP с последующим выпадением комплекса
+            <br>• <strong>Тип II:</strong> внезапное выпадение комплекса без изменения интервалов PP (более опасный)
+            <br>• <strong>Sinus arrest (4.3):</strong> пауза > 3 с (не кратна предыдущим PP)
+        </div>
+    </div>
+
+    <!-- ====== 5. СИНДРОМ БРАДИКАРДИИ-ТАХИКАРДИИ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.4 Синдром «брадикардии-тахикардии»</span>
+            <span class="badge">Чередование</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="180" viewBox="0 0 700 180" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">Синдром «брадикардии-тахикардии»</text>
+
+                <!-- Брадикардия -->
+                <rect x="30" y="40" width="150" height="120" rx="8" fill="#eaf4fb" stroke="#2980b9" stroke-width="2"/>
+                <text x="105" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Брадикардия</text>
+                <line x1="50" y1="85" x2="160" y2="85" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M60,85 L70,65 L80,45 L90,45 L100,65 L110,85" fill="none" stroke="#2980b9" stroke-width="2"/>
+                <line x1="110" y1="85" x2="150" y2="85" stroke="#b0c4de" stroke-width="1"/>
+                <text x="105" y="110" text-anchor="middle" font-size="8" fill="#2980b9">ЧСС < 50</text>
+                <text x="105" y="125" text-anchor="middle" font-size="8" fill="#2980b9">длительная пауза</text>
+
+                <!-- Стрелка -->
+                <line x1="180" y1="100" x2="220" y2="100" stroke="#2c3e50" stroke-width="2"/>
+                <text x="200" y="95" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- Тахикардия -->
+                <rect x="220" y="40" width="150" height="120" rx="8" fill="#f5d0d0" stroke="#e74c3c" stroke-width="2"/>
+                <text x="295" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">Тахикардия</text>
+                <line x1="240" y1="85" x2="350" y2="85" stroke="#b0c4de" stroke-width="1"/>
+                <path d="M250,85 L260,65 L270,45 L280,45 L290,65 L300,85" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <path d="M280,85 L290,65 L300,45 L310,45 L320,65 L330,85" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                <text x="295" y="110" text-anchor="middle" font-size="8" fill="#e74c3c">ЧСС > 100</text>
+                <text x="295" y="125" text-anchor="middle" font-size="8" fill="#e74c3c">фибрилляция</text>
+
+                <!-- Стрелка -->
+                <line x1="370" y1="100" x2="410" y2="100" stroke="#2c3e50" stroke-width="2"/>
+                <text x="390" y="95" text-anchor="middle" font-size="7" fill="#2c3e50">→</text>
+
+                <!-- СССУ -->
+                <rect x="410" y="40" width="150" height="120" rx="8" fill="#fef9e7" stroke="#f39c12" stroke-width="2"/>
+                <text x="485" y="65" text-anchor="middle" font-size="10" fill="#1a5276" font-weight="600">СССУ</text>
+                <text x="485" y="95" text-anchor="middle" font-size="8" fill="#2c3e50">Паузы</text>
+                <text x="485" y="115" text-anchor="middle" font-size="8" fill="#2c3e50">замещающие</text>
+                <text x="485" y="135" text-anchor="middle" font-size="8" fill="#2c3e50">ритмы</text>
+            </svg>
+            <div class="caption">📌 Синдром «брадикардии-тахикардии» — чередование бради- и тахиаритмий при СССУ</div>
+        </div>
+
+        <div class="desc-text">
+            <strong>Синдром «брадикардии-тахикардии» (4.4)</strong> — это вариант СССУ, характеризующийся чередованием эпизодов брадикардии (или пауз) и тахиаритмий (чаще фибрилляции или трепетания предсердий).
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 Клиническое значение:</strong>
+            <br>• Часто встречается при <strong>СССУ</strong>
+            <br>• <strong>Риск:</strong> тромбоэмболические осложнения (особенно при фибрилляции предсердий)
+            <br>• <strong>Лечение:</strong> кардиостимуляция + антиаритмики/антикоагулянты
+            <br>• <strong>Прогноз:</strong> требует динамического наблюдения
+        </div>
+    </div>
+
+    <!-- ====== 6. МЕЖПРЕДСЕРДНАЯ БЛОКАДА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.5 Межпредсердная (внутрипредсердная) блокада</span>
+            <span class="badge">Замедление межпредсердной проводимости</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <line x1="20" y1="80" x2="200" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#2980b9" font-weight="600">Межпредсердная блокада</text>
+                        <path d="M40,80 L55,55 L65,40 L75,35 L85,40 L95,55 L110,80" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                        <text x="75" y="28" text-anchor="middle" font-size="8" fill="#2980b9">P</text>
+                        <text x="110" y="100" text-anchor="middle" font-size="8" fill="#2980b9">P ≥ 0,12 с</text>
+                    </svg>
+                    <div class="caption">Межпредсердная блокада</div>
+                    <div class="sub-caption">Уширенный P ≥ 0,12 с</div>
+                    <span class="path-mark">Патология</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии межпредсердной блокады:</strong>
+                    <br>• <span class="check">✓</span> <strong>Зубец P ≥ 0,12 с</strong> (в I, II, aVL)
+                    <br>• <span class="check">✓</span> <strong>Двугорбая форма</strong> P (M-образный P)
+                    <br>• <span class="check">✓</span> В V1: <strong>увеличение отрицательной фазы</strong> P
+                    <br>• <span class="check">✓</span> Сохраняется <strong>нормальная ось</strong> зубца P
+                    <br>• <strong>Причины:</strong>
+                    <br>&nbsp;&nbsp;— Гипертрофия левого предсердия
+                    <br>&nbsp;&nbsp;— Митральный стеноз, митральная недостаточность
+                    <br>&nbsp;&nbsp;— ИБС, кардиомиопатии
+                    <br>&nbsp;&nbsp;— Возрастные изменения
+                </div>
+            </div>
+        </div>
+
+        <div class="note-box">
+            💡 <strong>Практический совет:</strong> Межпредсердная блокада часто сочетается с <strong>P‑mitrale</strong> и требует эхокардиографической оценки размеров левого предсердия.
+        </div>
+    </div>
+
+    <!-- ====== 7. АВ-БЛОКАДЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.6 Атриовентрикулярные блокады (I, II, III степени)</span>
+            <span class="badge">Нарушения АВ-проводимости</span>
+        </div>
+
+        <div class="desc-text">
+            <strong>Атриовентрикулярные блокады</strong> — это нарушения проведения импульса от предсердий к желудочкам.
+        </div>
+
+        <!-- ====== 4.6.1 АВ-БЛОКАДА I ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:0.5rem;">
+            <span>4.6.1 АВ-блокада I степени</span>
+            <span class="badge">Замедление проводимости</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="30" y1="100" x2="210" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">АВ-блокада I степени</text>
+                        <path d="M50,100 L65,60 L75,45 L85,45 L95,60 L110,100" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                        <text x="80" y="38" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+                        <path d="M140,100 L148,80 L155,60 L162,60 L170,80 L180,100" fill="none" stroke="#27ae60" stroke-width="2.5"/>
+                        <text x="160" y="50" text-anchor="middle" font-size="9" fill="#27ae60">QRS</text>
+                        <line x1="50" y1="115" x2="140" y2="115" stroke="#e74c3c" stroke-width="2.5"/>
+                        <text x="95" y="130" text-anchor="middle" font-size="8" fill="#e74c3c">P–Q > 0,20 с</text>
+                    </svg>
+                    <div class="caption">АВ-блокада I степени</div>
+                    <div class="sub-caption">P–Q > 0,20 с, каждый P проведён</div>
+                    <span class="path-mark">Замедление проводимости</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии АВ-блокады I степени:</strong>
+                    <br>• <span class="check">✓</span> <strong>Интервал P–Q(R) > 0,20 с</strong>
+                    <br>• <span class="check">✓</span> Каждый P <strong>проводится к QRS</strong> (соотношение 1:1)
+                    <br>• <span class="check">✓</span> <strong>QRS нормальной ширины</strong> (если нет других блокад)
+                    <br>• <strong>Причины:</strong> ваготония, лекарства, ИБС, миокардит
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== 4.6.2 МОБИТЦ I ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:1.5rem;">
+            <span>4.6.2 АВ-блокада II степени Мобитц I (Венкебах)</span>
+            <span class="badge">Прогрессирующее удлинение P–Q</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="20" y1="100" x2="220" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#f39c12" font-weight="600">Мобитц I</text>
+                        <path d="M30,100 L40,70 L50,55 L60,55 L70,70 L80,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M60,100 L70,70 L80,55 L90,55 L100,70 L110,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M90,100 L100,70 L110,55 L120,55 L130,70 L140,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M140,100 L150,70 L160,55 L170,55 L180,70 L190,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M120,100 L128,85 L135,70 L142,70 L150,85 L160,100" fill="none" stroke="#27ae60" stroke-width="1.5"/>
+                        <text x="145" y="62" text-anchor="middle" font-size="7" fill="#27ae60">QRS</text>
+                        <text x="120" y="135" text-anchor="middle" font-size="7" fill="#e74c3c">прогрессирующее удлинение P–Q</text>
+                    </svg>
+                    <div class="caption">Мобитц I (Венкебах)</div>
+                    <div class="sub-caption">Прогрессирующее удлинение P–Q → выпадение QRS</div>
+                    <span class="path-mark">Обычно доброкачественный</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии Мобитц I:</strong>
+                    <br>• <span class="check">✓</span> <strong>Прогрессирующее удлинение</strong> P–Q(R) от комплекса к комплексу
+                    <br>• <span class="check">✓</span> Затем <strong>выпадение QRS</strong> (соотношение 3:2, 4:3, 5:4)
+                    <br>• <span class="check">✓</span> Самый короткий P–Q — <strong>после выпадения</strong>
+                    <br>• <span class="check">✓</span> <strong>Уровень блокады:</strong> АВ-узел (проксимальная)
+                    <br>• <strong>Прогноз:</strong> обычно <span class="highlight">доброкачественный</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== 4.6.3 МОБИТЦ II ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:1.5rem;">
+            <span>4.6.2 АВ-блокада II степени Мобитц II</span>
+            <span class="badge">Внезапное выпадение QRS</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="240" height="140" viewBox="0 0 240 140">
+                        <line x1="20" y1="100" x2="220" y2="100" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="120" y="20" text-anchor="middle" font-size="9" fill="#e74c3c" font-weight="600">Мобитц II</text>
+                        <path d="M30,100 L40,70 L50,55 L60,55 L70,70 L80,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M60,100 L70,70 L80,55 L90,55 L100,70 L110,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M90,100 L100,70 L110,55 L120,55 L130,70 L140,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M140,100 L150,70 L160,55 L170,55 L180,70 L190,100" fill="none" stroke="#2980b9" stroke-width="1.5"/>
+                        <path d="M120,100 L128,85 L135,70 L142,70 L150,85 L160,100" fill="none" stroke="#27ae60" stroke-width="1.5"/>
+                        <path d="M180,100 L188,85 L195,70 L202,70 L210,85 L220,100" fill="none" stroke="#27ae60" stroke-width="1.5"/>
+                        <text x="120" y="135" text-anchor="middle" font-size="7" fill="#e74c3c">постоянный P–Q, внезапное выпадение QRS</text>
+                    </svg>
+                    <div class="caption">Мобитц II</div>
+                    <div class="sub-caption">Постоянный P–Q, периодическое выпадение QRS</div>
+                    <span class="path-mark">Опасный, риск прогрессирования</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Критерии Мобитц II:</strong>
+                    <br>• <span class="cross">⚠️</span> <strong>Постоянный интервал</strong> P–Q(R) (не изменяется)
+                    <br>• <span class="cross">⚠️</span> <strong>Внезапное выпадение</strong> QRS (без предшествующего удлинения P–Q)
+                    <br>• <span class="cross">⚠️</span> Соотношение P:QRS может быть 2:1, 3:1, 3:2
+                    <br>• <span class="cross">⚠️</span> <strong>Уровень блокады:</strong> пучок Гиса (дистальная)
+                    <br>• <strong>Прогноз:</strong> <span class="path">неблагоприятный</span> — риск прогрессирования до III степени
+                </div>
+            </div>
+        </div>
+
+        <!-- ====== 4.6.4 АВ-БЛОКАДА III ====== -->
+        <div class="section-title" style="font-size:1rem;margin-top:1.5rem;">
+            <span>4.6.3 АВ-блокада III степени (полная)</span>
+            <span class="badge">Полная АВ-диссоциация</span>
+        </div>
+
+        <div class="scheme-full">
+            <svg width="700" height="220" viewBox="0 0 700 220" xmlns="http://www.w3.org/2000/svg">
+                <text x="350" y="22" text-anchor="middle" font-size="13" fill="#1a5276" font-weight="600">АВ-блокада III степени — полная диссоциация P и QRS</text>
+
+                <line x1="40" y1="130" x2="660" y2="130" stroke="#b0c4de" stroke-width="1.5"/>
+
+                <!-- P волны -->
+                <path d="M60,130 L75,90 L85,75 L95,75 L105,90 L120,130" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                <text x="90" y="68" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+                <path d="M180,130 L195,90 L205,75 L215,75 L225,90 L240,130" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                <text x="210" y="68" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+                <path d="M300,130 L315,90 L325,75 L335,75 L345,90 L360,130" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                <text x="330" y="68" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+                <path d="M420,130 L435,90 L445,75 L455,75 L465,90 L480,130" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                <text x="450" y="68" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+                <path d="M540,130 L555,90 L565,75 L575,75 L585,90 L600,130" fill="none" stroke="#2980b9" stroke-width="2.5"/>
+                <text x="570" y="68" text-anchor="middle" font-size="9" fill="#2980b9">P</text>
+
+                <!-- QRS комплексы -->
+                <path d="M140,130 L150,110 L160,90 L170,90 L180,110 L190,130" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                <text x="165" y="82" text-anchor="middle" font-size="9" fill="#e74c3c">QRS</text>
+                <path d="M380,130 L390,110 L400,90 L410,90 L420,110 L430,130" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                <text x="405" y="82" text-anchor="middle" font-size="9" fill="#e74c3c">QRS</text>
+                <path d="M620,130 L630,110 L640,90 L650,90 L660,110 L670,130" fill="none" stroke="#e74c3c" stroke-width="3"/>
+                <text x="645" y="82" text-anchor="middle" font-size="9" fill="#e74c3c">QRS</text>
+
+                <!-- Нет связи -->
+                <line x1="140" y1="145" x2="90" y2="145" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                <text x="115" y="158" text-anchor="middle" font-size="8" fill="#e74c3c">нет связи</text>
+                <line x1="380" y1="145" x2="330" y2="145" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                <text x="355" y="158" text-anchor="middle" font-size="8" fill="#e74c3c">нет связи</text>
+                <line x1="620" y1="145" x2="570" y2="145" stroke="#e74c3c" stroke-width="1.5" stroke-dasharray="4,3"/>
+                <text x="595" y="158" text-anchor="middle" font-size="8" fill="#e74c3c">нет связи</text>
+
+                <text x="350" y="185" text-anchor="middle" font-size="9" fill="#2c3e50">Предсердия — 60–90 (P) · Желудочки — 20–40 (QRS)</text>
+            </svg>
+            <div class="caption">📌 Полная АВ-блокада: предсердия и желудочки сокращаются независимо</div>
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Критерии полной АВ-блокады:</strong>
+            <br>• <span class="cross">⚠️</span> <strong>Отсутствие связи</strong> между P и QRS (АВ-диссоциация)
+            <br>• <span class="cross">⚠️</span> <strong>P волны</strong> — правильные, 60–90 в минуту
+            <br>• <span class="cross">⚠️</span> <strong>QRS</strong> — редкие (20–40), широкие
+            <br>• <span class="cross">⚠️</span> <strong>Лечение:</strong> <span class="path">абсолютное показание к кардиостимуляции</span>
+        </div>
+    </div>
+
+    <!-- ====== 8. СИНДРОМЫ МАС И ФРЕДЕРИКА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.7 Синдром Морганьи–Адамса–Стокса (МАС)</span>
+            <span class="badge">Приступы при брадиаритмиях</span>
+        </div>
+
+        <div class="desc-text">
+            <strong>Синдром Морганьи–Адамса–Стокса</strong> — внезапно возникающие приступы потери сознания на фоне <strong>критической брадиаритмии</strong> или <strong>асистолии</strong>.
+        </div>
+
+        <div class="criteria-box">
+            <strong>📌 Причины приступов МАС:</strong>
+            <br>• <span class="cross">⚠️</span> <strong>Полная АВ-блокада</strong> (наиболее частая причина)
+            <br>• <span class="cross">⚠️</span> <strong>СА-блокада III степени</strong>
+            <br>• <span class="cross">⚠️</span> <strong>Sinus arrest</strong> с длительной паузой
+            <br>• <span class="cross">⚠️</span> <strong>Трепетание/фибрилляция желудочков</strong>
+            <br><br>
+            <strong>Клиника:</strong> внезапная потеря сознания, бледность, судороги, самостоятельное восстановление
+        </div>
+
+        <div class="section-title" style="margin-top:1.5rem;">
+            <span>4.8 Синдром Фредерика</span>
+            <span class="badge">ФП + АВ-блокада III</span>
+        </div>
+
+        <div class="two-col">
+            <div>
+                <div class="scheme-item" style="max-width:100%;">
+                    <svg width="220" height="120" viewBox="0 0 220 120">
+                        <line x1="20" y1="80" x2="200" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                        <text x="110" y="20" text-anchor="middle" font-size="9" fill="#8e44ad" font-weight="600">Синдром Фредерика</text>
+                        <path d="M30,80 L40,60 L50,70 L60,50 L70,65 L80,55 L90,70 L100,50 L110,60 L120,55 L130,70 L140,50 L150,60" fill="none" stroke="#8e44ad" stroke-width="1.5"/>
+                        <path d="M160,80 L170,65 L180,50 L190,65 L200,80" fill="none" stroke="#e74c3c" stroke-width="2"/>
+                        <text x="110" y="100" text-anchor="middle" font-size="7" fill="#8e44ad">ФП + АВ-блокада III</text>
+                    </svg>
+                    <div class="caption">Синдром Фредерика</div>
+                    <div class="sub-caption">Фибрилляция предсердий + АВ-блокада III</div>
+                    <span class="path-mark">Сочетанная патология</span>
+                </div>
+            </div>
+            <div>
+                <div class="norm-block" style="margin:0;">
+                    <strong>📌 Синдром Фредерика:</strong>
+                    <br>• <strong>Определение:</strong> сочетание <span class="path">фибрилляции предсердий</span> и <span class="path">полной АВ-блокады</span>
+                    <br>• <strong>ЭКГ-признаки:</strong> волны f + редкий регулярный ритм желудочков
+                    <br>• <strong>Лечение:</strong> <span class="highlight">кардиостимуляция</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ====== 9. ВНУТРИЖЕЛУДОЧКОВЫЕ БЛОКАДЫ ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>4.10 Блокады ножек и ветвей пучка Гиса</span>
+            <span class="badge">Внутрижелудочковые блокады</span>
+        </div>
+
+        <div class="three-col">
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="8" fill="#f5d0d0" font-weight="600">Блокада ПНПГ</text>
+                    <path d="M40,80 L50,60 L60,40 L70,40 L80,60 L90,80" fill="none" stroke="#f5d0d0" stroke-width="2"/>
+                    <path d="M110,80 L120,60 L130,40 L140,40 L150,60 L160,80" fill="none" stroke="#f5d0d0" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#f5d0d0">rSR' в V1</text>
+                </svg>
+                <div class="caption">Блокада правой ножки</div>
+                <div class="sub-caption">rSR' в V1, S в V5–V6</div>
+                <span class="path-mark">Патология</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="8" fill="#fef9e7" font-weight="600">Блокада ЛНПГ</text>
+                    <path d="M30,80 L40,60 L50,40 L60,40 L70,60 L80,80" fill="none" stroke="#fef9e7" stroke-width="2"/>
+                    <path d="M80,80 L90,60 L100,40 L110,40 L120,60 L130,80" fill="none" stroke="#fef9e7" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#fef9e7">широкий QRS, отсутствие Q</text>
+                </svg>
+                <div class="caption">Блокада левой ножки</div>
+                <div class="sub-caption">QRS > 0,12 с, отсутствие Q в V5–V6</div>
+                <span class="path-mark">Патология</span>
+            </div>
+
+            <div class="scheme-item" style="max-width:100%;">
+                <svg width="180" height="120" viewBox="0 0 180 120">
+                    <line x1="20" y1="80" x2="160" y2="80" stroke="#b0c4de" stroke-width="1"/>
+                    <text x="90" y="20" text-anchor="middle" font-size="8" fill="#8e44ad" font-weight="600">WPW-синдром</text>
+                    <path d="M40,80 L50,65 L60,50 L70,50 L80,65 L90,80" fill="none" stroke="#8e44ad" stroke-width="2"/>
+                    <path d="M90,80 L100,60 L110,40 L120,40 L130,60 L140,80" fill="none" stroke="#8e44ad" stroke-width="2"/>
+                    <text x="90" y="100" text-anchor="middle" font-size="7" fill="#8e44ad">дельта-волна, P–Q < 0,12 с</text>
+                </svg>
+                <div class="caption">WPW-синдром (4.11)</div>
+                <div class="sub-caption">Дельта-волна, P–Q < 0,12 с</div>
+                <span class="path-mark">Преэкзитация</span>
+            </div>
+        </div>
+
+        <div class="norm-block">
+            <strong>📌 ЭКГ-критерии внутрижелудочковых блокад:</strong>
+            <br>• <strong>Блокада ПНПГ:</strong> QRS > 0,12 с, rSR' в V1, S в V5–V6
+            <br>• <strong>Блокада ЛНПГ:</strong> QRS > 0,12 с, широкий QRS, отсутствие Q в V5–V6
+            <br>• <strong>Блокада передней ветви ЛНПГ:</strong> отклонение ЭОС влево (угол α < −30°)
+            <br>• <strong>Блокада задней ветви ЛНПГ:</strong> отклонение ЭОС вправо (угол α > +90°)
+            <br>• <strong>Трёхпучковая блокада:</strong> сочетание блокады одной ножки и АВ-блокады II–III степени
+        </div>
+    </div>
+
+    <!-- ====== 10. СВОДНАЯ ТАБЛИЦА ====== -->
+    <div class="section-block">
+        <div class="section-title">
+            <span>Сводная таблица нарушений проводимости</span>
+            <span class="badge">Памятка</span>
+        </div>
+
+        <div class="norm-block" style="margin:0;background:#f8fafc;border-left-color:#1a5276;">
+            <strong>📌 Раздел 4 — Нарушения функции проводимости (резюме):</strong>
+            <br><br>
+            <strong>4.1 СССУ:</strong> брадикардия < 50, паузы > 3 с, СА-блокады, синдром тахи-бради
+            <br><br>
+            <strong>4.2 СА-блокада II степени:</strong> выпадение PQRST (тип I — Венкебах, тип II — внезапное)
+            <br><br>
+            <strong>4.3 Sinus arrest:</strong> пауза > 3 с (не кратна предыдущим PP)
+            <br><br>
+            <strong>4.4 Синдром «брадикардии-тахикардии»:</strong> чередование бради- и тахиаритмий
+            <br><br>
+            <strong>4.5 Межпредсердная блокада:</strong> P ≥ 0,12 с, двугорбая форма
+            <br><br>
+            <strong>4.6 АВ-блокады:</strong>
+            <br>• I степень: P–Q > 0,20 с, каждый P проведён
+            <br>• II степень Мобитц I: прогрессирующее удлинение P–Q → выпадение QRS
+            <br>• II степень Мобитц II: постоянный P–Q → внезапное выпадение QRS
+            <br>• III степень: полная диссоциация P и QRS
+            <br><br>
+            <strong>4.7 Синдром МАС:</strong> приступы потери сознания при брадиаритмиях
+            <br><br>
+            <strong>4.8 Синдром Фредерика:</strong> ФП + АВ-блокада III
+            <br><br>
+            <strong>4.10 Блокады ножек:</strong> ПНПГ (rSR' в V1), ЛНПГ (широкий QRS)
+            <br><br>
+            <strong>4.11 WPW-синдром:</strong> дельта-волна, P–Q < 0,12 с
+        </div>
+    </div>
+
+</div> <!-- end card -->
+</body>
+</html>

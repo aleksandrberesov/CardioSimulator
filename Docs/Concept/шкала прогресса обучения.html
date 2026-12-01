@@ -1,0 +1,1895 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Шкала обучения · ЭКГ</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: #eef3f8;
+            font-family: 'Segoe UI', Roboto, system-ui, -apple-system, sans-serif;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 24px;
+        }
+
+        .container {
+            max-width: 1440px;
+            width: 100%;
+            background: #ffffff;
+            border-radius: 32px;
+            padding: 32px 36px 28px;
+            box-shadow: 0 8px 40px rgba(0, 20, 40, 0.08), 0 2px 8px rgba(0, 20, 40, 0.04);
+            border: 1px solid rgba(66, 133, 244, 0.06);
+        }
+
+        /* ===== АНИМАЦИИ ===== */
+        @keyframes fadeSlideUp {
+            from {
+                opacity: 0;
+                transform: translateY(16px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        @keyframes pulse {
+            0%,
+            100% {
+                transform: scale(1);
+            }
+            50% {
+                transform: scale(1.05);
+            }
+        }
+
+        @keyframes glowPulse {
+            0%,
+            100% {
+                box-shadow: 0 0 20px rgba(0, 150, 120, 0.15);
+            }
+            50% {
+                box-shadow: 0 0 40px rgba(0, 150, 120, 0.25);
+            }
+        }
+
+        @keyframes barGrow {
+            from {
+                height: 0%;
+            }
+            to {
+                height: var(--target-height);
+            }
+        }
+
+        .fade-enter {
+            animation: fadeSlideUp 0.4s ease forwards;
+        }
+
+        .section-item,
+        .task-item,
+        .subtopic-item {
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        /* ===== ВЕРХНЯЯ ПАНЕЛЬ ===== */
+        .top-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 28px;
+            flex-wrap: wrap;
+            gap: 16px 12px;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            cursor: pointer;
+            transition: transform 0.2s;
+        }
+
+        .brand:hover {
+            transform: scale(1.02);
+        }
+
+        .brand svg {
+            width: 34px;
+            height: 34px;
+        }
+
+        .brand h1 {
+            font-weight: 700;
+            font-size: 22px;
+            letter-spacing: -0.3px;
+            color: #0b2b4a;
+        }
+        .brand h1 span {
+            color: #1a7a6a;
+        }
+
+        .user-info {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            background: #f2f7fc;
+            padding: 6px 20px 6px 20px;
+            border-radius: 60px;
+            border: 1px solid #dde8f0;
+            flex-wrap: wrap;
+        }
+
+        .user-info .user-avatar {
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            background: #1a9a82;
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 16px;
+        }
+
+        .user-info .user-details {
+            display: flex;
+            flex-direction: column;
+            line-height: 1.3;
+        }
+
+        .user-info .user-name {
+            font-weight: 600;
+            color: #0b2b4a;
+            font-size: 14px;
+        }
+
+        .user-info .user-group {
+            font-size: 12px;
+            color: #5a8aaa;
+        }
+
+        .badge-level {
+            background: #e6f3f0;
+            border: 1px solid #b3d9d0;
+            border-radius: 100px;
+            padding: 6px 18px 6px 16px;
+            font-size: 15px;
+            font-weight: 500;
+            color: #1a5a4e;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            backdrop-filter: blur(4px);
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .badge-level:hover {
+            border-color: #1a7a6a;
+            box-shadow: 0 0 20px rgba(0, 150, 120, 0.15);
+        }
+
+        .badge-level span {
+            background: #1a9a82;
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            display: inline-block;
+            box-shadow: 0 0 12px rgba(26, 154, 130, 0.4);
+        }
+
+        .stats-mini {
+            display: flex;
+            gap: 28px;
+            color: #3d6f8b;
+            font-size: 14px;
+            background: #f2f7fc;
+            padding: 8px 24px;
+            border-radius: 60px;
+            border: 1px solid #dde8f0;
+            transition: all 0.3s;
+        }
+
+        .stats-mini:hover {
+            border-color: #b3d0e0;
+        }
+
+        .stats-mini strong {
+            color: #0b2b4a;
+            font-weight: 600;
+        }
+
+        .stats-mini .up {
+            color: #1a9a82;
+            font-weight: 600;
+            transition: all 0.3s;
+        }
+
+        .stats-mini .stat-item {
+            transition: transform 0.3s;
+            cursor: default;
+        }
+
+        .stats-mini .stat-item:hover {
+            transform: translateY(-2px);
+        }
+
+        /* ===== ОБЩИЙ ПРОГРЕСС ===== */
+        .global-progress-wrapper {
+            background: #f2f7fc;
+            border-radius: 60px;
+            padding: 10px 24px 12px 24px;
+            border: 1px solid #dde8f0;
+            margin-bottom: 24px;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+            transition: border-color 0.3s;
+        }
+        .global-progress-wrapper:hover {
+            border-color: #b3d0e0;
+        }
+        .global-progress-label {
+            font-weight: 500;
+            color: #1a4058;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .global-progress-label span {
+            background: #1a9a82;
+            color: #fff;
+            border-radius: 40px;
+            padding: 0 12px;
+            font-size: 13px;
+            line-height: 24px;
+        }
+        .global-track {
+            flex: 1;
+            min-width: 140px;
+            height: 10px;
+            background: #dde8f0;
+            border-radius: 40px;
+            position: relative;
+            cursor: default;
+            box-shadow: inset 0 1px 4px rgba(0,0,0,0.04);
+        }
+        .global-track .global-fill {
+            height: 100%;
+            border-radius: 40px;
+            background: linear-gradient(90deg, #1a9a82, #4ac0a8);
+            box-shadow: 0 0 20px rgba(26, 154, 130, 0.25);
+            transition: width 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            width: 0%;
+        }
+        .global-track .global-dot {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 20px;
+            height: 20px;
+            background: #ffffff;
+            border-radius: 50%;
+            border: 3px solid #1a9a82;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.1);
+            transition: left 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+            left: 0%;
+        }
+        .global-progress-percent {
+            font-size: 18px;
+            font-weight: 700;
+            color: #0b2b4a;
+            min-width: 64px;
+            text-align: right;
+            letter-spacing: -0.2px;
+        }
+        .global-progress-percent small {
+            font-weight: 400;
+            font-size: 14px;
+            color: #5a8aaa;
+        }
+
+        /* ===== ОСНОВНАЯ СЕТКА ===== */
+        .grid-main {
+            display: grid;
+            grid-template-columns: 1fr 1.2fr;
+            gap: 28px;
+            margin-bottom: 28px;
+        }
+
+        /* ===== КАРТА РАЗДЕЛОВ ===== */
+        .sections-map {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 20px 22px 16px;
+            border: 1px solid #e2ecf5;
+            transition: border-color 0.3s;
+        }
+
+        .sections-map:hover {
+            border-color: #c5d8e8;
+        }
+
+        .sections-map .map-title {
+            display: flex;
+            justify-content: space-between;
+            color: #1a4058;
+            font-weight: 500;
+            font-size: 15px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #e2ecf5;
+            margin-bottom: 14px;
+        }
+
+        .section-item {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 6px;
+            cursor: pointer;
+            border-left: 4px solid #c5d8e8;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+        }
+
+        .section-item::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 150, 120, 0.04), transparent);
+            transition: left 0.5s;
+        }
+
+        .section-item:hover::after {
+            left: 100%;
+        }
+
+        .section-item:hover {
+            background: #f2f7fc;
+            transform: translateX(4px);
+            box-shadow: 0 4px 16px rgba(0, 20, 40, 0.06);
+        }
+
+        .section-item .s-left {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            flex-wrap: wrap;
+            flex: 1;
+        }
+
+        .section-item .s-num {
+            font-weight: 700;
+            color: #3d7a9a;
+            font-size: 13px;
+            min-width: 24px;
+        }
+
+        .section-item .s-name {
+            color: #1a3a50;
+            font-size: 14px;
+            font-weight: 500;
+        }
+
+        .section-item .s-progress {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .section-item .progress-bar {
+            width: 80px;
+            height: 6px;
+            background: #e2ecf5;
+            border-radius: 20px;
+            overflow: hidden;
+        }
+
+        .section-item .progress-bar .fill {
+            height: 100%;
+            border-radius: 20px;
+            transition: width 0.8s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .section-item .s-percent {
+            font-size: 12px;
+            color: #5a7a8f;
+            min-width: 36px;
+            text-align: right;
+            transition: all 0.3s;
+            font-weight: 500;
+        }
+
+        .section-item .s-badge {
+            font-size: 10px;
+            padding: 2px 10px;
+            border-radius: 30px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .s-badge.critical {
+            background: #fde8e8;
+            color: #b03a3a;
+        }
+
+        .s-badge.good {
+            background: #e0f5ee;
+            color: #1a7a6a;
+        }
+
+        .s-badge.warning {
+            background: #fdf4e0;
+            color: #a07a2a;
+        }
+
+        .s-badge.done {
+            background: #dde8f5;
+            color: #2a5a7a;
+        }
+
+        /* ===== ПОДРАЗДЕЛЫ ===== */
+        .subtopics-container {
+            max-height: 0;
+            overflow: hidden;
+            transition: max-height 0.5s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.3s;
+            opacity: 0;
+            margin-left: 38px;
+        }
+
+        .subtopics-container.open {
+            max-height: 800px;
+            opacity: 1;
+        }
+
+        .subtopic-item {
+            background: #f5f8fb;
+            border-radius: 8px;
+            padding: 6px 12px;
+            margin: 3px 0;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 12px;
+            color: #2a4a60;
+            border-left: 2px solid #d5e0e8;
+            transition: all 0.3s;
+            cursor: pointer;
+        }
+
+        .subtopic-item:hover {
+            background: #ecf3f8;
+            transform: translateX(4px);
+            border-left-color: #1a9a82;
+        }
+
+        .subtopic-item .sub-progress {
+            font-size: 10px;
+            color: #5a7a8f;
+            font-weight: 500;
+        }
+
+        .subtopic-item .sub-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+        }
+
+        .toggle-icon {
+            transition: transform 0.3s;
+            font-size: 12px;
+            color: #5a8aaa;
+            margin-left: 6px;
+        }
+
+        .section-item .toggle-icon.rotated {
+            transform: rotate(180deg);
+        }
+
+        /* ===== АДАПТИВНЫЙ ПЛАН ===== */
+        .plan-panel {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 20px 22px 18px;
+            border: 1px solid #e2ecf5;
+            display: flex;
+            flex-direction: column;
+            transition: border-color 0.3s;
+        }
+
+        .plan-panel:hover {
+            border-color: #c5d8e8;
+        }
+
+        .plan-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+        }
+
+        .plan-header h3 {
+            font-size: 17px;
+            font-weight: 600;
+            color: #1a3a50;
+            letter-spacing: -0.2px;
+        }
+
+        .plan-header .badge-ai {
+            background: #e0f5ee;
+            color: #1a7a6a;
+            font-size: 11px;
+            font-weight: 600;
+            padding: 4px 12px;
+            border-radius: 60px;
+            letter-spacing: 0.3px;
+            animation: glowPulse 2s infinite;
+        }
+
+        .task-group {
+            margin-bottom: 12px;
+        }
+
+        .task-group .group-label {
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+            color: #5a8aaa;
+            margin-bottom: 6px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .task-item {
+            background: #ffffff;
+            border-radius: 12px;
+            padding: 8px 14px;
+            margin-bottom: 5px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-left: 4px solid transparent;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+            font-size: 13px;
+            color: #1a3a50;
+            cursor: pointer;
+            position: relative;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.02);
+        }
+
+        .task-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(0, 150, 120, 0.04), transparent);
+            transition: left 0.5s;
+        }
+
+        .task-item:hover::before {
+            left: 100%;
+        }
+
+        .task-item:hover {
+            background: #f2f7fc;
+            transform: translateX(4px);
+            box-shadow: 0 4px 16px rgba(0, 20, 40, 0.06);
+        }
+
+        .task-item .task-info {
+            display: flex;
+            align-items: baseline;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .task-item .task-tag {
+            font-size: 10px;
+            background: #e2ecf5;
+            padding: 1px 10px;
+            border-radius: 30px;
+            color: #3d6f8b;
+        }
+
+        .task-item .task-badge {
+            font-size: 10px;
+            padding: 1px 10px;
+            border-radius: 30px;
+            transition: all 0.3s;
+        }
+
+        .task-item .task-badge.danger {
+            background: #fde8e8;
+            color: #b03a3a;
+        }
+
+        .task-item .task-badge.warning {
+            background: #fdf4e0;
+            color: #a07a2a;
+        }
+
+        .task-item .task-badge.success {
+            background: #e0f5ee;
+            color: #1a7a6a;
+        }
+
+        .task-item .task-badge.done {
+            background: #dde8f5;
+            color: #2a5a7a;
+        }
+
+        .task-item .check-mark {
+            display: none;
+            color: #1a9a82;
+            margin-left: 6px;
+            animation: pulse 0.5s ease;
+        }
+
+        .task-item.completed {
+            opacity: 0.5;
+            border-left-color: #1a9a82;
+            background: #f5f8fb;
+        }
+
+        .task-item.completed .check-mark {
+            display: inline;
+        }
+
+        .task-item .click-hint {
+            font-size: 9px;
+            color: #8aaec0;
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .task-item:hover .click-hint {
+            opacity: 1;
+        }
+
+        .task-item.critical {
+            border-left-color: #d66a6a;
+        }
+        .task-item.growth {
+            border-left-color: #d6a84a;
+        }
+        .task-item.fix {
+            border-left-color: #1a9a82;
+        }
+
+        /* ===== СЛАЙДЕР ===== */
+        .slider-section {
+            background: #f2f7fc;
+            border-radius: 40px;
+            padding: 10px 20px 14px;
+            margin-top: 6px;
+            border: 1px solid #dde8f0;
+            transition: border-color 0.3s;
+        }
+
+        .slider-section:hover {
+            border-color: #b3d0e0;
+        }
+
+        .slider-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px 12px;
+        }
+
+        .slider-row label {
+            color: #3d6f8b;
+            font-weight: 450;
+            font-size: 13px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .slider-track {
+            flex: 2;
+            min-width: 120px;
+            height: 6px;
+            background: #dde8f0;
+            border-radius: 20px;
+            position: relative;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .slider-track:hover {
+            height: 8px;
+        }
+
+        .slider-track .fill {
+            height: 100%;
+            background: linear-gradient(90deg, #1a9a82, #4ac0a8);
+            border-radius: 20px;
+            box-shadow: 0 0 20px rgba(26, 154, 130, 0.25);
+            transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .slider-track .dot {
+            position: absolute;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            width: 18px;
+            height: 18px;
+            background: #ffffff;
+            border-radius: 50%;
+            border: 3px solid #1a9a82;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+            transition: left 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            pointer-events: none;
+        }
+
+        .slider-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 10px;
+            color: #5a8aaa;
+            margin-top: 2px;
+            padding: 0 2px;
+        }
+
+        /* ===== ГИСТОГРАММА ПРОГРЕССА ПО РАЗДЕЛАМ ===== */
+        .progress-chart {
+            background: #f8fafc;
+            border-radius: 24px;
+            padding: 16px 24px 14px;
+            border: 1px solid #e2ecf5;
+            margin-top: 12px;
+            transition: border-color 0.3s;
+        }
+
+        .progress-chart:hover {
+            border-color: #c5d8e8;
+        }
+
+        .chart-header {
+            display: flex;
+            justify-content: space-between;
+            color: #1a4058;
+            font-weight: 500;
+            font-size: 14px;
+            margin-bottom: 12px;
+        }
+
+        .chart-container {
+            display: flex;
+            justify-content: space-around;
+            align-items: flex-end;
+            height: 120px;
+            padding: 0 8px;
+            gap: 6px;
+        }
+
+        .chart-bar-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            height: 100%;
+            justify-content: flex-end;
+        }
+
+        .chart-bar {
+            width: 100%;
+            max-width: 48px;
+            min-width: 24px;
+            border-radius: 6px 6px 0 0;
+            transition: height 1s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+            min-height: 4px;
+        }
+
+        .chart-bar .bar-value {
+            position: absolute;
+            top: -18px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 10px;
+            font-weight: 600;
+            color: #1a3a50;
+        }
+
+        .chart-label {
+            font-size: 10px;
+            color: #5a8aaa;
+            margin-top: 6px;
+            text-align: center;
+            font-weight: 500;
+            line-height: 1.2;
+        }
+
+        .chart-legend {
+            display: flex;
+            justify-content: center;
+            gap: 20px;
+            font-size: 11px;
+            color: #5a8aaa;
+            margin-top: 10px;
+            padding-top: 10px;
+            border-top: 1px solid #e2ecf5;
+        }
+
+        .chart-legend i {
+            font-style: normal;
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 4px;
+            margin-right: 4px;
+            vertical-align: middle;
+        }
+
+        .footer-info {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 12px;
+            gap: 16px;
+            font-size: 12px;
+            color: #5a8aaa;
+            flex-wrap: wrap;
+            border-top: 1px solid #e2ecf5;
+            padding-top: 14px;
+        }
+
+        #saveStatus {
+            color: #3d7a9a;
+            font-weight: 500;
+        }
+
+        /* ===== МОДАЛКА ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 20, 40, 0.5);
+            backdrop-filter: blur(4px);
+            z-index: 1000;
+            justify-content: center;
+            align-items: center;
+            animation: fadeSlideUp 0.3s ease;
+        }
+
+        .modal-overlay.active {
+            display: flex;
+        }
+
+        .modal {
+            background: #ffffff;
+            border-radius: 32px;
+            max-width: 540px;
+            width: 90%;
+            padding: 28px 32px;
+            border: 1px solid #dde8f0;
+            box-shadow: 0 30px 80px rgba(0, 20, 40, 0.15);
+            animation: fadeSlideUp 0.4s ease;
+            max-height: 80vh;
+            overflow-y: auto;
+            transition: all 0.3s;
+        }
+
+        .modal h2 {
+            color: #0b2b4a;
+            font-size: 20px;
+            margin-bottom: 4px;
+        }
+
+        .modal .sub {
+            color: #3d6f8b;
+            font-size: 14px;
+            margin-bottom: 16px;
+        }
+
+        .modal .detail-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e2ecf5;
+            color: #1a3a50;
+            font-size: 14px;
+            animation: fadeSlideUp 0.3s ease;
+        }
+
+        .modal .detail-row .label {
+            color: #5a8aaa;
+            font-weight: 300;
+        }
+
+        .modal .topic-tree {
+            background: #f5f8fb;
+            border-radius: 12px;
+            padding: 12px 16px;
+            margin: 12px 0;
+            color: #3d6f8b;
+            font-size: 13px;
+            line-height: 1.7;
+            animation: fadeSlideUp 0.4s ease;
+        }
+
+        .modal .topic-tree .highlight {
+            color: #1a7a6a;
+            font-weight: 600;
+        }
+
+        .modal .action-buttons {
+            display: flex;
+            gap: 12px;
+            margin-top: 20px;
+        }
+
+        .modal .btn {
+            flex: 1;
+            padding: 11px;
+            border: none;
+            border-radius: 14px;
+            font-weight: 600;
+            font-size: 14px;
+            cursor: pointer;
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+
+        .modal .btn-primary {
+            background: #1a9a82;
+            color: #ffffff;
+        }
+
+        .modal .btn-primary:hover {
+            background: #1a8a72;
+            transform: scale(1.02);
+            box-shadow: 0 4px 20px rgba(26, 154, 130, 0.3);
+        }
+
+        .modal .btn-primary:active {
+            transform: scale(0.97);
+        }
+
+        .modal .btn-secondary {
+            background: #e2ecf5;
+            color: #1a3a50;
+        }
+
+        .modal .btn-secondary:hover {
+            background: #c5d8e8;
+            transform: scale(1.02);
+        }
+
+        /* ===== TOAST ===== */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            background: #ffffff;
+            color: #1a3a50;
+            padding: 14px 24px;
+            border-radius: 20px;
+            border-left: 5px solid #1a9a82;
+            box-shadow: 0 10px 40px rgba(0, 20, 40, 0.12);
+            transform: translateY(100px);
+            opacity: 0;
+            transition: all 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 2000;
+            max-width: 380px;
+        }
+
+        .toast.show {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        .toast .title {
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        .toast .desc {
+            font-size: 12px;
+            color: #5a8aaa;
+            margin-top: 3px;
+        }
+
+        /* ===== СКРОЛЛ ===== */
+        .modal::-webkit-scrollbar {
+            width: 4px;
+        }
+        .modal::-webkit-scrollbar-track {
+            background: #f0f5fa;
+            border-radius: 10px;
+        }
+        .modal::-webkit-scrollbar-thumb {
+            background: #b3d0e0;
+            border-radius: 10px;
+        }
+
+        /* ===== АДАПТИВ ===== */
+        @media (max-width: 950px) {
+            .grid-main {
+                grid-template-columns: 1fr;
+                gap: 20px;
+            }
+            .container {
+                padding: 18px;
+            }
+            .stats-mini {
+                flex-wrap: wrap;
+                gap: 12px;
+            }
+            .modal {
+                padding: 20px;
+            }
+            .subtopics-container {
+                margin-left: 20px;
+            }
+            .chart-container {
+                height: 100px;
+            }
+            .top-bar {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            .user-info {
+                justify-content: center;
+            }
+            .badge-level,
+            .stats-mini {
+                justify-content: center;
+            }
+            .global-progress-wrapper {
+                flex-direction: column;
+                align-items: stretch;
+                gap: 12px;
+            }
+            .global-progress-percent {
+                text-align: left;
+            }
+        }
+
+        @media (max-width: 500px) {
+            .section-item .s-left {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 4px;
+            }
+            .section-item .s-progress {
+                flex-direction: column;
+                align-items: flex-end;
+                gap: 4px;
+            }
+            .section-item .progress-bar {
+                width: 60px;
+            }
+            .task-item {
+                flex-wrap: wrap;
+                gap: 4px;
+            }
+            .task-item .task-info {
+                flex-wrap: wrap;
+            }
+            .stats-mini {
+                font-size: 12px;
+                padding: 6px 14px;
+                gap: 12px;
+            }
+            .brand h1 {
+                font-size: 18px;
+            }
+            .chart-container {
+                height: 80px;
+                gap: 4px;
+            }
+            .chart-bar {
+                min-width: 16px;
+            }
+            .chart-label {
+                font-size: 8px;
+            }
+            .chart-bar .bar-value {
+                font-size: 8px;
+                top: -14px;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+
+        <!-- ======= ВЕРХНЯЯ ПАНЕЛЬ ======= -->
+        <div class="top-bar">
+            <div class="brand" onclick="showToast('📚', 'Шкала обучения', 'Главная страница')">
+                <svg viewBox="0 0 40 40" fill="none">
+                    <path d="M8 32 L12 18 L18 24 L24 14 L30 22 L34 16 L34 32 L8 32Z" stroke="#1a7a6a" stroke-width="2.5" stroke-linejoin="round" fill="#e0f5ee"/>
+                    <circle cx="20" cy="20" r="8" stroke="#1a7a6a" stroke-width="1.8" fill="#ffffff"/>
+                    <circle cx="20" cy="20" r="3" fill="#1a9a82"/>
+                </svg>
+                <h1>Шкала <span>обучения</span></h1>
+            </div>
+
+            <div class="user-info">
+                <div class="user-avatar">А</div>
+                <div class="user-details">
+                    <span class="user-name">Иванов А.А.</span>
+                    <span class="user-group">Группа 632 · Медицинский факультет</span>
+                </div>
+            </div>
+
+            <div class="badge-level" onclick="showToast('📊', 'Уровень', 'Продвинутый · 78% точности')">
+                <span></span> Уровень: Продвинутый (Интерн)
+            </div>
+
+            <div class="stats-mini" id="statsDisplay">
+                <span class="stat-item">📊 <strong id="casesCount">184</strong> кейса</span>
+                <span class="stat-item">🎯 <strong id="accuracyDisplay">78.4</strong>% <span class="up" id="accuracyChange">▲2.1%</span></span>
+                <span class="stat-item">⏱️ <strong>47</strong> с</span>
+                <span class="stat-item">🏅 <strong id="rankDisplay">4-й</strong> в группе</span>
+            </div>
+        </div>
+
+        <!-- ======= ОБЩИЙ ПРОГРЕСС ======= -->
+        <div class="global-progress-wrapper" id="globalProgressWrapper">
+            <div class="global-progress-label">
+                📈 Общий прогресс курса
+                <span id="globalProgressBadge">среднее</span>
+            </div>
+            <div class="global-track" id="globalTrack">
+                <div class="global-fill" id="globalFill" style="width: 0%;"></div>
+                <div class="global-dot" id="globalDot" style="left: 0%;"></div>
+            </div>
+            <div class="global-progress-percent" id="globalPercent">
+                0<small>%</small>
+            </div>
+        </div>
+
+        <!-- ======= ОСНОВНАЯ СЕТКА ======= -->
+        <div class="grid-main">
+
+            <!-- ЛЕВАЯ КОЛОНКА: КАРТА РАЗДЕЛОВ -->
+            <div class="sections-map">
+                <div class="map-title">
+                    <span>📚 Карта разделов курса</span>
+                    <span style="font-weight:400; color:#3d8aaa;" id="lastUpdate">обновлено сегодня</span>
+                </div>
+
+                <div id="sectionsContainer">
+                    <!-- Секции будут вставлены JS -->
+                </div>
+
+                <div style="margin-top:12px; font-size:11px; color:#5a8aaa; text-align:center; border-top:1px solid #e2ecf5; padding-top:10px;">
+                    <span>🟢 освоено · 🟠 в процессе · 🔴 требует внимания</span>
+                    <span style="display:block; margin-top:4px;">💡 Клик по разделу → раскрывает подтемы</span>
+                </div>
+            </div>
+
+            <!-- ПРАВАЯ КОЛОНКА: АДАПТИВНЫЙ ПЛАН -->
+            <div class="plan-panel">
+                <div class="plan-header">
+                    <h3>🎯 Адаптивный план · сегодня</h3>
+                    <span class="badge-ai">⚡ AI-рекомендация</span>
+                </div>
+
+                <div id="tasksContainer">
+                    <!-- Задачи будут вставлены JS -->
+                </div>
+
+                <!-- СЛАЙДЕР СЛОЖНОСТИ -->
+                <div class="slider-section">
+                    <div class="slider-row">
+                        <label>⚙️ Сложность <span style="color:#3d8aaa;">следующего</span></label>
+                        <div class="slider-track" onclick="adjustDifficulty(event)">
+                            <div class="fill" id="difficultyFill" style="width:48%;"></div>
+                            <div class="dot" id="difficultyDot" style="left:48%;"></div>
+                        </div>
+                        <span style="font-size:13px; color:#1a4058; min-width:45px; text-align:right;" id="difficultyLabel">48%</span>
+                    </div>
+                    <div class="slider-labels">
+                        <span>Легко · повтор</span>
+                        <span style="color:#1a9a82;" id="streakLabel">3 правильных → ↑</span>
+                        <span>Сложно · микст</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ======= ГИСТОГРАММА ПРОГРЕССА ПО РАЗДЕЛАМ ======= -->
+        <div class="progress-chart">
+            <div class="chart-header">
+                <span>📊 Прогресс по разделам курса</span>
+                <span style="font-weight:300; font-size:13px; color:#5a8aaa;">освоение материала</span>
+            </div>
+            <div class="chart-container" id="chartContainer">
+                <!-- Столбцы будут вставлены JS -->
+            </div>
+            <div class="chart-legend">
+                <span><i style="background:#1a9a82;"></i> Освоено (>80%)</span>
+                <span><i style="background:#d6a84a;"></i> В процессе (40-80%)</span>
+                <span><i style="background:#d66a6a;"></i> Требует внимания (<40%)</span>
+            </div>
+        </div>
+
+        <div class="footer-info">
+            <span>🧬 20 000 кейсов · 7 разделов · 150+ тем</span>
+            <span>⚡ алгоритм Leitner + адаптивная выборка</span>
+            <span id="saveStatus">💾 Данные сохранены</span>
+        </div>
+    </div>
+
+    <!-- ======= МОДАЛЬНОЕ ОКНО ======= -->
+    <div class="modal-overlay" id="caseModal">
+        <div class="modal">
+            <h2 id="modalTitle">#12 458 · Полная БЛНПГ + ОИМ</h2>
+            <div class="sub" id="modalSub">Раздел 4 · Нарушения проводимости</div>
+            <div id="modalDetails">
+                <div class="detail-row"><span class="label">Сложность</span> <span>8/10</span></div>
+                <div class="detail-row"><span class="label">Тема</span> <span>Блокады ножек пучка Гиса</span></div>
+                <div class="detail-row"><span class="label">Клинический контекст</span> <span>Мужчина 64г, боль в груди</span></div>
+            </div>
+            <div class="topic-tree" id="modalTree">
+                📖 <span class="highlight">Раздел 4</span> → Нарушения проводимости → <span class="highlight">4.10</span> Блокады ножек и ветвей пучка Гиса
+            </div>
+            <div class="action-buttons">
+                <button class="btn btn-primary" onclick="markAsDone()">✅ Отметить как решённое</button>
+                <button class="btn btn-secondary" onclick="closeModal()">Закрыть</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======= TOAST ======= -->
+    <div class="toast" id="toast">
+        <div class="title" id="toastTitle">✅ Кейс решён</div>
+        <div class="desc" id="toastDesc">Прогресс обновлён</div>
+    </div>
+
+    <script>
+        // ============================================================
+        // 1. ПОЛНАЯ СТРУКТУРА КУРСА С ПОДРАЗДЕЛАМИ
+        // ============================================================
+        const fullCourseData = [{
+            id: 1,
+            name: 'Теоретические основы и техника регистрации ЭКГ',
+            progress: 92,
+            status: 'good',
+            subtopics: [
+                { id: '1.1', name: 'Мембранная теория биопотенциалов', progress: 95 },
+                { id: '1.2', name: 'Основные функции сердца', progress: 90 },
+                { id: '1.3', name: 'Формирование нормальной ЭКГ', progress: 88 },
+                { id: '1.4', name: 'ЭКГ-аппаратура', progress: 92 },
+                { id: '1.5', name: 'ЭКГ-отведения', progress: 90 },
+                { id: '1.6', name: 'Техника регистрации ЭКГ', progress: 94 },
+                { id: '1.7', name: 'Функциональные пробы', progress: 85 },
+                { id: '1.8', name: 'Дополнительные методы', progress: 80 }
+            ]
+        }, {
+            id: 2,
+            name: 'Анализ нормальной ЭКГ',
+            progress: 85,
+            status: 'good',
+            subtopics: [
+                { id: '2.1', name: 'Зубец P', progress: 88 },
+                { id: '2.2', name: 'Интервал P–Q(R)', progress: 85 },
+                { id: '2.3', name: 'Желудочковый комплекс QRST', progress: 82 },
+                { id: '2.4', name: 'Анализ ритма и проводимости', progress: 80 },
+                { id: '2.5', name: 'Повороты сердца вокруг осей', progress: 78 },
+                { id: '2.6', name: 'Анализ предсердного зубца P', progress: 90 },
+                { id: '2.7', name: 'Анализ желудочкового комплекса', progress: 85 },
+                { id: '2.8', name: 'ЭКГ-заключение', progress: 82 }
+            ]
+        }, {
+            id: 3,
+            name: 'Нарушения ритма сердца',
+            progress: 45,
+            status: 'warning',
+            subtopics: [
+                { id: '3.1', name: 'Нарушения автоматизма СА-узла', progress: 55 },
+                { id: '3.2', name: 'Эктопические (гетеротопные) ритмы', progress: 45 },
+                { id: '3.3', name: 'Экстрасистолия', progress: 40 },
+                { id: '3.4', name: 'Пароксизмальная тахикардия', progress: 35 },
+                { id: '3.5', name: 'Трепетание предсердий', progress: 30 },
+                { id: '3.6', name: 'Фибрилляция предсердий', progress: 25 },
+                { id: '3.7', name: 'Трепетание и фибрилляция желудочков', progress: 20 },
+                { id: '3.8', name: 'Холтеровское мониторирование', progress: 50 }
+            ]
+        }, {
+            id: 4,
+            name: 'Нарушения функции проводимости',
+            progress: 30,
+            status: 'critical',
+            subtopics: [
+                { id: '4.1', name: 'Синдром слабости СА-узла', progress: 35 },
+                { id: '4.2', name: 'Синоатриальная блокада', progress: 30 },
+                { id: '4.3', name: 'Остановка СА-узла', progress: 25 },
+                { id: '4.4', name: 'Синдром брадикардии-тахикардии', progress: 28 },
+                { id: '4.5', name: 'Межпредсердная блокада', progress: 20 },
+                { id: '4.6', name: 'АВ-блокады (I, II, III степени)', progress: 25 },
+                { id: '4.7', name: 'Синдром Морганьи–Адамса–Стокса', progress: 30 },
+                { id: '4.8', name: 'Синдром Фредерика', progress: 20 },
+                { id: '4.9', name: 'Электрограмма пучка Гиса', progress: 15 },
+                { id: '4.10', name: 'Блокады ножек пучка Гиса', progress: 25 },
+                { id: '4.11', name: 'Синдромы преждевременного возбуждения', progress: 20 }
+            ]
+        }, {
+            id: 5,
+            name: 'Гипертрофия предсердий и желудочков',
+            progress: 65,
+            status: 'warning',
+            subtopics: [
+                { id: '5.1', name: 'Гипертрофия левого предсердия', progress: 70 },
+                { id: '5.2', name: 'Гипертрофия правого предсердия', progress: 65 },
+                { id: '5.3', name: 'Перегрузка предсердий', progress: 60 },
+                { id: '5.4', name: 'Гипертрофия левого желудочка', progress: 68 },
+                { id: '5.5', name: 'Гипертрофия правого желудочка', progress: 55 },
+                { id: '5.6', name: 'Комбинированная гипертрофия', progress: 50 },
+                { id: '5.7', name: 'Перегрузка желудочков', progress: 60 }
+            ]
+        }, {
+            id: 6,
+            name: 'Ишемическая болезнь сердца и инфаркт',
+            progress: 55,
+            status: 'warning',
+            subtopics: [
+                { id: '6.1', name: 'Общие сведения об ИБС', progress: 65 },
+                { id: '6.2', name: 'ЭКГ при ишемии и повреждении', progress: 55 },
+                { id: '6.3', name: 'ЭКГ при остром ИМ с ST↑', progress: 50 },
+                { id: '6.4', name: 'Локализация ИМ (передняя/задняя)', progress: 45 },
+                { id: '6.5', name: 'Аневризма сердца', progress: 40 },
+                { id: '6.6', name: 'ИМ без подъема ST', progress: 45 },
+                { id: '6.7', name: 'Нестабильная стенокардия', progress: 55 },
+                { id: '6.8', name: 'Стабильная стенокардия', progress: 60 },
+                { id: '6.9', name: 'Хроническая ИБС', progress: 50 }
+            ]
+        }, {
+            id: 7,
+            name: 'ЭКГ при заболеваниях сердца и синдромах',
+            progress: 20,
+            status: 'critical',
+            subtopics: [
+                { id: '7.1', name: 'Приобретенные пороки сердца', progress: 25 },
+                { id: '7.2', name: 'Острое легочное сердце', progress: 20 },
+                { id: '7.3', name: 'Перикардиты', progress: 18 },
+                { id: '7.4', name: 'Миокардиты', progress: 15 },
+                { id: '7.5', name: 'Нарушения электролитного обмена', progress: 20 },
+                { id: '7.6', name: 'Передозировка гликозидов', progress: 10 },
+                { id: '7.7', name: 'Имплантированный ЭКС', progress: 15 }
+            ]
+        }];
+
+        // ============================================================
+        // 2. РАБОТА С СОХРАНЕНИЕМ (localStorage)
+        // ============================================================
+        const STORAGE_KEY = 'ecg_adaptive_progress_light';
+
+        function loadProgress() {
+            try {
+                const saved = localStorage.getItem(STORAGE_KEY);
+                if (saved) {
+                    const data = JSON.parse(saved);
+                    data.sections.forEach(savedSection => {
+                        const section = fullCourseData.find(s => s.id === savedSection.id);
+                        if (section) {
+                            section.progress = savedSection.progress;
+                            section.status = savedSection.status;
+                            if (savedSection.subtopics) {
+                                savedSection.subtopics.forEach(savedSub => {
+                                    const sub = section.subtopics.find(s => s.id === savedSub.id);
+                                    if (sub) {
+                                        sub.progress = savedSub.progress;
+                                    }
+                                });
+                            }
+                        }
+                    });
+                    if (data.completedTasks) {
+                        completedTasks = new Set(data.completedTasks);
+                    }
+                    return true;
+                }
+            } catch (e) { console.warn('Ошибка загрузки:', e); }
+            return false;
+        }
+
+        function saveProgress() {
+            try {
+                const data = {
+                    sections: fullCourseData.map(s => ({
+                        id: s.id,
+                        progress: s.progress,
+                        status: s.status,
+                        subtopics: s.subtopics.map(sub => ({
+                            id: sub.id,
+                            progress: sub.progress
+                        }))
+                    })),
+                    completedTasks: Array.from(completedTasks)
+                };
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+                document.getElementById('saveStatus').textContent = '💾 Сохранено ' + new Date().toLocaleTimeString();
+            } catch (e) { console.warn('Ошибка сохранения:', e); }
+        }
+
+        setInterval(saveProgress, 5000);
+
+        // ============================================================
+        // 3. ГЕНЕРАЦИЯ ЗАДАЧ
+        // ============================================================
+        let completedTasks = new Set();
+
+        function generateTasks() {
+            const tasks = [];
+            const allSubtopics = [];
+            fullCourseData.forEach(section => {
+                section.subtopics.forEach(sub => {
+                    allSubtopics.push({
+                        section: section,
+                        subtopic: sub,
+                        progress: sub.progress
+                    });
+                });
+            });
+
+            allSubtopics.sort((a, b) => a.progress - b.progress);
+
+            const critical = allSubtopics.filter(item => item.progress < 30);
+            const growth = allSubtopics.filter(item => item.progress >= 30 && item.progress < 60);
+            const fix = allSubtopics.filter(item => item.progress >= 70);
+
+            const take = (arr, n) => arr.slice(0, n);
+
+            const criticalTasks = take(critical, 3).map(item => ({
+                id: `c-${item.section.id}-${item.subtopic.id}`,
+                sectionId: item.section.id,
+                sectionName: item.section.name,
+                subtopicId: item.subtopic.id,
+                subtopicName: item.subtopic.name,
+                type: 'critical',
+                label: 'Критический пробел',
+                badge: 'danger',
+                badgeText: `ошибка ${Math.round(100 - item.progress)}%`,
+                detail: `Раздел ${item.section.id} · ${item.section.name}`,
+                progress: item.progress
+            }));
+
+            const growthTasks = take(growth, 2).map(item => ({
+                id: `g-${item.section.id}-${item.subtopic.id}`,
+                sectionId: item.section.id,
+                sectionName: item.section.name,
+                subtopicId: item.subtopic.id,
+                subtopicName: item.subtopic.name,
+                type: 'growth',
+                label: 'Зона роста',
+                badge: 'warning',
+                badgeText: `${Math.round(item.progress)}%`,
+                detail: `Раздел ${item.section.id} · ${item.section.name}`,
+                progress: item.progress
+            }));
+
+            const fixTasks = take(fix, 2).map(item => ({
+                id: `f-${item.section.id}-${item.subtopic.id}`,
+                sectionId: item.section.id,
+                sectionName: item.section.name,
+                subtopicId: item.subtopic.id,
+                subtopicName: item.subtopic.name,
+                type: 'fix',
+                label: 'Закрепление',
+                badge: 'success',
+                badgeText: 'повтор',
+                detail: `Раздел ${item.section.id} · ${item.section.name}`,
+                progress: item.progress
+            }));
+
+            const allTasks = [...criticalTasks, ...growthTasks, ...fixTasks];
+            const order = { critical: 0, growth: 1, fix: 2 };
+            allTasks.sort((a, b) => order[a.type] - order[b.type]);
+
+            return allTasks.filter(t => !completedTasks.has(t.id));
+        }
+
+        // ============================================================
+        // 4. ОТРИСОВКА ИНТЕРФЕЙСА
+        // ============================================================
+
+        function renderSections() {
+            const container = document.getElementById('sectionsContainer');
+
+            container.innerHTML = fullCourseData.map(s => {
+                const statusMap = { good: '🟢', warning: '🟠', critical: '🔴' };
+                const statusLabel = { good: 'good', warning: 'warning', critical: 'critical' };
+                const colorMap = { good: '#1a9a82', warning: '#d6a84a', critical: '#d66a6a' };
+
+                const subtopicsHtml = s.subtopics.map(sub => `
+                    <div class="subtopic-item" onclick="openSubtopic(${s.id}, '${sub.id}')">
+                        <span>
+                            <span class="sub-dot" style="background:${sub.progress >= 70 ? '#1a9a82' : sub.progress >= 40 ? '#d6a84a' : '#d66a6a'};"></span>
+                            ${sub.id} ${sub.name}
+                        </span>
+                        <span class="sub-progress">${sub.progress}%</span>
+                    </div>
+                `).join('');
+
+                return `
+                    <div class="section-item" onclick="toggleSection(${s.id})">
+                        <div class="s-left">
+                            <span class="s-num">${s.id}</span>
+                            <span class="s-name">${s.name}</span>
+                            <span class="s-badge ${statusLabel[s.status]}">${statusMap[s.status]} ${s.progress}%</span>
+                            <span class="toggle-icon" id="toggleIcon_${s.id}">▼</span>
+                        </div>
+                        <div class="s-progress">
+                            <div class="progress-bar">
+                                <div class="fill" style="width:${s.progress}%; background:${colorMap[s.status]};"></div>
+                            </div>
+                            <span class="s-percent">${s.progress}%</span>
+                        </div>
+                    </div>
+                    <div class="subtopics-container" id="subtopics_${s.id}">
+                        ${subtopicsHtml}
+                    </div>
+                `;
+            }).join('');
+
+            try {
+                const saved = localStorage.getItem('ecg_sections_state_light');
+                if (saved) {
+                    const openSections = JSON.parse(saved);
+                    openSections.forEach(id => {
+                        const container = document.getElementById(`subtopics_${id}`);
+                        const icon = document.getElementById(`toggleIcon_${id}`);
+                        if (container) container.classList.add('open');
+                        if (icon) icon.classList.add('rotated');
+                    });
+                }
+            } catch (e) {}
+        }
+
+        function toggleSection(id) {
+            const container = document.getElementById(`subtopics_${id}`);
+            const icon = document.getElementById(`toggleIcon_${id}`);
+
+            if (container) {
+                container.classList.toggle('open');
+                if (icon) icon.classList.toggle('rotated');
+
+                try {
+                    const openSections = [];
+                    document.querySelectorAll('.subtopics-container.open').forEach(el => {
+                        const sectionId = parseInt(el.id.replace('subtopics_', ''));
+                        openSections.push(sectionId);
+                    });
+                    localStorage.setItem('ecg_sections_state_light', JSON.stringify(openSections));
+                } catch (e) {}
+            }
+        }
+
+        function openSubtopic(sectionId, subtopicId) {
+            const section = fullCourseData.find(s => s.id === sectionId);
+            const subtopic = section ? section.subtopics.find(s => s.id === subtopicId) : null;
+            if (section && subtopic) {
+                showToast('📖', `${subtopicId}: ${subtopic.name}`,
+                    `Раздел ${sectionId} · Прогресс: ${subtopic.progress}%`);
+            }
+        }
+
+        function renderTasks() {
+            const container = document.getElementById('tasksContainer');
+            const tasks = generateTasks();
+
+            if (tasks.length === 0) {
+                container.innerHTML = `
+                    <div style="text-align:center; padding:30px 0; color:#5a8aaa; animation: fadeSlideUp 0.5s ease;">
+                        <div style="font-size:40px; margin-bottom:10px;">🎉</div>
+                        <div style="font-size:18px; font-weight:500; color:#1a3a50;">Все задачи выполнены!</div>
+                        <div style="font-size:13px; margin-top:8px;">Поздравляем, вы освоили все разделы курса</div>
+                        <div style="font-size:12px; margin-top:12px; color:#5a8aaa;">Новые задачи появятся после обновления курса</div>
+                    </div>
+                `;
+                return;
+            }
+
+            const groups = {
+                critical: { label: '🔴 Критические пробелы (немедленно)', items: [] },
+                growth: { label: '🟠 Зона роста (скорость)', items: [] },
+                fix: { label: '✅ Закрепление (автоматизм)', items: [] }
+            };
+
+            tasks.forEach(task => {
+                if (groups[task.type]) groups[task.type].items.push(task);
+            });
+
+            let html = '';
+            Object.values(groups).forEach(group => {
+                if (group.items.length === 0) return;
+                html += `
+                    <div class="task-group">
+                        <div class="group-label">${group.label}</div>
+                        ${group.items.map(task => {
+                            const isCompleted = completedTasks.has(task.id);
+                            return `
+                                <div class="task-item ${task.type} ${isCompleted ? 'completed' : ''}" 
+                                     data-task-id="${task.id}" onclick="openTask('${task.id}')">
+                                    <div class="task-info">
+                                        <span><strong>${task.subtopicName}</strong></span>
+                                        <span class="task-tag">${task.sectionName}</span>
+                                        <span class="task-badge ${task.badge}">${task.badgeText}</span>
+                                        <span class="check-mark">✅</span>
+                                    </div>
+                                    <span class="click-hint">🔍 клик</span>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        // ============================================================
+        // 5. ГИСТОГРАММА ПРОГРЕССА
+        // ============================================================
+        function renderChart() {
+            const container = document.getElementById('chartContainer');
+            const maxProgress = 100;
+
+            container.innerHTML = fullCourseData.map(s => {
+                const color = s.progress >= 80 ? '#1a9a82' :
+                    s.progress >= 40 ? '#d6a84a' : '#d66a6a';
+                const height = Math.max(s.progress, 4);
+
+                return `
+                    <div class="chart-bar-wrapper">
+                        <div class="chart-bar" style="height: ${height}%; background: ${color};">
+                            <span class="bar-value">${s.progress}%</span>
+                        </div>
+                        <div class="chart-label">Разд. ${s.id}</div>
+                    </div>
+                `;
+            }).join('');
+
+            setTimeout(() => {
+                document.querySelectorAll('.chart-bar').forEach(bar => {
+                    const height = bar.style.height;
+                    bar.style.height = '0%';
+                    setTimeout(() => {
+                        bar.style.height = height;
+                    }, 50);
+                });
+            }, 100);
+        }
+
+        // ============================================================
+        // 6. ОБЩИЙ ПРОГРЕСС (среднее)
+        // ============================================================
+        function updateGlobalProgress() {
+            const total = fullCourseData.reduce((sum, s) => sum + s.progress, 0);
+            const avg = total / fullCourseData.length;
+            const percent = Math.round(avg);
+
+            const fill = document.getElementById('globalFill');
+            const dot = document.getElementById('globalDot');
+            const percentLabel = document.getElementById('globalPercent');
+
+            fill.style.width = percent + '%';
+            dot.style.left = percent + '%';
+            percentLabel.innerHTML = percent + '<small>%</small>';
+        }
+
+        // ============================================================
+        // 7. ВЗАИМОДЕЙСТВИЕ
+        // ============================================================
+
+        let currentCaseId = null;
+
+        function openTask(taskId) {
+            const tasks = generateTasks();
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (completedTasks.has(taskId)) {
+                showToast('ℹ️', 'Задача уже решена', 'Отличная работа! Перейдите к следующей');
+                return;
+            }
+
+            currentCaseId = taskId;
+
+            document.getElementById('modalTitle').textContent = `${task.subtopicName}`;
+            document.getElementById('modalSub').textContent = task.detail;
+
+            const detailsContainer = document.getElementById('modalDetails');
+            const section = fullCourseData.find(s => s.id === task.sectionId);
+            const subtopic = section ? section.subtopics.find(s => s.id === task.subtopicId) : null;
+
+            detailsContainer.innerHTML = `
+                <div class="detail-row"><span class="label">Раздел</span> <span>${task.sectionName}</span></div>
+                <div class="detail-row"><span class="label">Подраздел</span> <span>${task.subtopicId} ${task.subtopicName}</span></div>
+                <div class="detail-row"><span class="label">Тип</span> <span>${task.label}</span></div>
+                <div class="detail-row"><span class="label">Текущий прогресс</span> <span>${task.progress}%</span></div>
+                <div class="detail-row"><span class="label">Сложность</span> <span>${task.type === 'critical' ? '8/10' : task.type === 'growth' ? '6/10' : '3/10'}</span></div>
+            `;
+
+            document.getElementById('modalTree').innerHTML = `
+                📖 <span class="highlight">Раздел ${task.sectionId}</span> → ${task.sectionName} → 
+                <span class="highlight">${task.subtopicId}</span> ${task.subtopicName}
+            `;
+
+            document.getElementById('caseModal').classList.add('active');
+        }
+
+        function markAsDone() {
+            if (!currentCaseId || completedTasks.has(currentCaseId)) {
+                closeModal();
+                return;
+            }
+
+            const tasks = generateTasks();
+            const task = tasks.find(t => t.id === currentCaseId);
+            if (!task) { closeModal(); return; }
+
+            completedTasks.add(currentCaseId);
+
+            const section = fullCourseData.find(s => s.id === task.sectionId);
+            if (section) {
+                const subtopic = section.subtopics.find(s => s.id === task.subtopicId);
+                if (subtopic) {
+                    subtopic.progress = Math.min(100, subtopic.progress + 8);
+                }
+
+                const totalProgress = section.subtopics.reduce((sum, sub) => sum + sub.progress, 0);
+                section.progress = Math.round(totalProgress / section.subtopics.length);
+
+                if (section.progress >= 80) section.status = 'good';
+                else if (section.progress >= 50) section.status = 'warning';
+                else section.status = 'critical';
+            }
+
+            renderSections();
+            renderTasks();
+            renderChart();
+            updateStats();
+            updateGlobalProgress();
+
+            showToast('✅', 'Кейс решён!',
+                `Раздел ${task.sectionId}: ${task.sectionName} → ${section ? section.progress : 0}%`);
+
+            saveProgress();
+            closeModal();
+        }
+
+        function updateStats() {
+            const totalDone = completedTasks.size;
+            const cases = 184 + totalDone;
+            document.getElementById('casesCount').textContent = cases;
+
+            const avgProgress = fullCourseData.reduce((sum, s) => sum + s.progress, 0) / fullCourseData.length;
+            const accuracy = 78.4 + (avgProgress - 50) * 0.2;
+            document.getElementById('accuracyDisplay').textContent = accuracy.toFixed(1);
+
+            const change = document.getElementById('accuracyChange');
+            if (totalDone > 0) {
+                change.textContent = `▲${(2.1 + totalDone * 0.1).toFixed(1)}%`;
+                change.style.color = '#1a9a82';
+            }
+
+            const ranks = ['6-й', '5-й', '4-й', '3-й', '2-й', '1-й', '🏆'];
+            const rankIndex = Math.min(Math.floor(totalDone / 1.5), ranks.length - 1);
+            document.getElementById('rankDisplay').textContent = ranks[rankIndex];
+
+            document.getElementById('lastUpdate').textContent = 'обновлено сейчас';
+        }
+
+        function closeModal() {
+            document.getElementById('caseModal').classList.remove('active');
+        }
+
+        // ============================================================
+        // 8. СЛАЙДЕР
+        // ============================================================
+        function adjustDifficulty(event) {
+            const track = event.currentTarget;
+            const rect = track.getBoundingClientRect();
+            const x = (event.clientX - rect.left) / rect.width;
+            const percent = Math.min(Math.max(x * 100, 5), 95);
+
+            document.getElementById('difficultyFill').style.width = percent + '%';
+            document.getElementById('difficultyDot').style.left = percent + '%';
+            document.getElementById('difficultyLabel').textContent = Math.round(percent) + '%';
+
+            if (percent > 70) {
+                document.getElementById('streakLabel').textContent = '🔴 высокий уровень';
+                document.getElementById('streakLabel').style.color = '#d66a6a';
+            } else if (percent > 40) {
+                document.getElementById('streakLabel').textContent = '🟡 средний уровень';
+                document.getElementById('streakLabel').style.color = '#d6a84a';
+            } else {
+                document.getElementById('streakLabel').textContent = '🟢 лёгкий уровень';
+                document.getElementById('streakLabel').style.color = '#1a9a82';
+            }
+
+            showToast('⚙️', 'Сложность изменена', 'Уровень: ' + Math.round(percent) + '%');
+        }
+
+        // ============================================================
+        // 9. TOAST
+        // ============================================================
+        let toastTimeout;
+
+        function showToast(emoji, title, desc) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastTitle').textContent = emoji + ' ' + title;
+            document.getElementById('toastDesc').textContent = desc;
+
+            toast.classList.add('show');
+            clearTimeout(toastTimeout);
+            toastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // ============================================================
+        // 10. КЛАВИАТУРА
+        // ============================================================
+        document.addEventListener('keydown', function(e) {
+            if (e.key === 'Escape') closeModal();
+            if (e.key === 'Enter' && document.getElementById('caseModal').classList.contains('active')) {
+                markAsDone();
+            }
+        });
+
+        document.getElementById('caseModal').addEventListener('click', function(e) {
+            if (e.target === this) closeModal();
+        });
+
+        // ============================================================
+        // 11. ИНИЦИАЛИЗАЦИЯ
+        // ============================================================
+        const hasSaved = loadProgress();
+
+        renderSections();
+        renderTasks();
+        renderChart();
+        updateStats();
+        updateGlobalProgress();
+
+        setTimeout(() => {
+            if (hasSaved) {
+                showToast('💾', 'Прогресс загружен', 'Продолжайте обучение с того места, где остановились');
+            } else {
+                showToast('👋', 'Добро пожаловать!', 'Кликните на любой кейс для начала');
+            }
+        }, 500);
+
+        window.addEventListener('beforeunload', saveProgress);
+    </script>
+
+</body>
+</html>

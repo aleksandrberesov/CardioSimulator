@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<title>Логика переходов ритмов — Симулятор ЭКГ</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'Segoe UI', Arial, sans-serif;
+    background: #1a1a2e;
+    color: #fff;
+    padding: 20px;
+    min-height: 100vh;
+  }
+  h1 {
+    text-align: center;
+    margin-bottom: 30px;
+    font-size: 24px;
+  }
+  .container {
+    max-width: 1400px;
+    margin: 0 auto;
+  }
+  .section {
+    background: #16213e;
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .section h2 {
+    font-size: 18px;
+    margin-bottom: 15px;
+    color: #4a7c23;
+    border-bottom: 2px solid #0f3460;
+    padding-bottom: 8px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+  th, td {
+    padding: 10px;
+    text-align: left;
+    border-bottom: 1px solid #0f3460;
+  }
+  th {
+    background: #0f3460;
+    font-weight: bold;
+  }
+  tr:hover { background: #1a2a4e; }
+  
+  .rhythm-badge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 4px;
+    font-size: 11px;
+    font-weight: bold;
+  }
+  .rhythm-normal { background: #2d5016; color: #fff; }
+  .rhythm-danger { background: #5c1a1a; color: #fff; }
+  .rhythm-warning { background: #5c3a1a; color: #fff; }
+  
+  .action-type {
+    display: inline-block;
+    padding: 3px 6px;
+    border-radius: 3px;
+    font-size: 10px;
+    margin: 2px;
+  }
+  .action-med { background: #4a7c23; }
+  .action-elec { background: #c33; }
+  .action-mech { background: #3a7ca5; }
+  .action-vagal { background: #c7c53a; color: #000; }
+  
+  .transition-arrow {
+    color: #4a7c23;
+    font-weight: bold;
+    font-size: 16px;
+  }
+  
+  .rules-list {
+    list-style: none;
+    padding: 0;
+  }
+  .rules-list li {
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    background: #0f3460;
+    border-radius: 6px;
+    border-left: 4px solid #4a7c23;
+    font-size: 13px;
+  }
+  .rules-list li strong {
+    color: #4a7c23;
+  }
+  
+  .timing-info {
+    background: #0a0a1e;
+    padding: 10px;
+    border-radius: 6px;
+    margin-top: 10px;
+    font-size: 12px;
+    font-family: monospace;
+  }
+  
+  .flowchart {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 15px;
+    justify-content: center;
+    margin-top: 20px;
+  }
+  .flow-node {
+    background: #16213e;
+    border: 2px solid #3a7ca5;
+    border-radius: 8px;
+    padding: 12px;
+    min-width: 150px;
+    text-align: center;
+    font-size: 12px;
+  }
+  .flow-node.critical {
+    border-color: #c33;
+    background: #5c1a1a;
+  }
+  .flow-node.normal {
+    border-color: #4a7c23;
+    background: #2d5016;
+  }
+  .flow-arrow {
+    font-size: 24px;
+    color: #4a7c23;
+    align-self: center;
+  }
+  
+  .code-block {
+    background: #0a0a1e;
+    padding: 15px;
+    border-radius: 6px;
+    font-family: 'Courier New', monospace;
+    font-size: 12px;
+    overflow-x: auto;
+    margin-top: 10px;
+  }
+  .code-block .comment { color: #6a6a8a; }
+  .code-block .keyword { color: #c33; }
+  .code-block .string { color: #4a7c23; }
+</style>
+</head>
+<body>
+
+<h1>🔄 Логика переходов ритмов — Симулятор ЭКГ</h1>
+
+<div class="container">
+
+  <!-- СЕКЦИЯ 1: ТАБЛИЦА ПЕРЕХОДОВ -->
+  <div class="section">
+    <h2>📊 Таблица переходов ритмов</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Текущий ритм</th>
+          <th>Действие</th>
+          <th>Результат</th>
+          <th>Время эффекта</th>
+          <th>Условия</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="rhythm-badge rhythm-danger">Фибрилляция желудочков (ФЖ)</span></td>
+          <td>
+            <span class="action-type action-elec">ДФБ 200 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>Успех 70-80%</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-danger">ФЖ</span></td>
+          <td>
+            <span class="action-type action-elec">ДФБ 200 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-danger">Асистолия</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>Неудача 20-30%</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-danger">ФЖ</span></td>
+          <td>
+            <span class="action-type action-med">Адреналин 1 мг</span>
+            <br>
+            <span class="action-type action-mech">СЛР 2 мин</span>
+            <br>
+            <span class="action-type action-elec">ДФБ 200 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>2-3 мин</td>
+          <td>Повышает шанс успеха ДФБ</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-danger">ФЖ</span></td>
+          <td>
+            <span class="action-type action-med">Амиодарон 300 мг</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-warning">ЖТ</span>
+            <br>или
+            <br>
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>5-10 мин</td>
+          <td>После 3-го неудачного ДФБ</td>
+        </tr>
+        
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">Желудочковая тахикардия (ЖТ) с пульсом</span></td>
+          <td>
+            <span class="action-type action-elec">Синхр. кардиоверсия 100 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>Успех 85-90%</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">ЖТ с пульсом</span></td>
+          <td>
+            <span class="action-type action-med">Амиодарон 150 мг</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>10-20 мин</td>
+          <td>Медленный эффект</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">ЖТ с пульсом</span></td>
+          <td>
+            <span class="action-type action-elec">ДФБ 200 Дж (асинхронно)</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-danger">ФЖ</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>️ Ошибка! Риск R-on-T</td>
+        </tr>
+        
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">Фибрилляция предсердий (ФП)</span></td>
+          <td>
+            <span class="action-type action-elec">Синхр. кардиоверсия 200 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>Успех 70-80%</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">ФП</span></td>
+          <td>
+            <span class="action-type action-med">Амиодарон 300 мг</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>30-60 мин</td>
+          <td>Медленная конверсия</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">ФП</span></td>
+          <td>
+            <span class="action-type action-med">Метопролол 5 мг</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-warning">ФП с ЧЖС ↓</span>
+          </td>
+          <td>5-10 мин</td>
+          <td>Контроль ЧСС, не конверсия</td>
+        </tr>
+        
+        <tr>
+          <td><span class="rhythm-badge rhythm-danger">Асистолия</span></td>
+          <td>
+            <span class="action-type action-med">Адреналин 1 мг</span>
+            <br>
+            <span class="action-type action-mech">СЛР 2 мин</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-danger">ФЖ/бЖТ</span>
+          </td>
+          <td>2-3 мин</td>
+          <td>Редко, но возможно</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-danger">Асистолия</span></td>
+          <td>
+            <span class="action-type action-elec">ДФБ</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-danger">Асистолия</span>
+          </td>
+          <td>Мгновенно</td>
+          <td> Неэффективно!</td>
+        </tr>
+        
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">АВ-блокада III степени</span></td>
+          <td>
+            <span class="action-type action-med">Атропин 0.5 мг</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>5-10 мин</td>
+          <td>Если блокада функциональная</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">АВ-блокада III степени</span></td>
+          <td>
+            <span class="action-type action-mech">ЭКС 70 уд/мин, 50 мА</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Искусственный ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>При захвате миокарда</td>
+        </tr>
+        
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">СВТ (наджелудочковая тахикардия)</span></td>
+          <td>
+            <span class="action-type action-vagal">Проба Вальсальвы</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>Успех 20-25%</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">СВТ</span></td>
+          <td>
+            <span class="action-type action-med">Аденозин 6 мг</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>10-30 сек</td>
+          <td>Успех 90-95%</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">СВТ</span></td>
+          <td>
+            <span class="action-type action-elec">Синхр. кардиоверсия 50 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>При нестабильности</td>
+        </tr>
+        
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">Пируэтная тахикардия (Torsades)</span></td>
+          <td>
+            <span class="action-type action-med">Магния сульфат 2 г</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>5-15 мин</td>
+          <td>Препарат выбора</td>
+        </tr>
+        <tr>
+          <td><span class="rhythm-badge rhythm-warning">Torsades</span></td>
+          <td>
+            <span class="action-type action-elec">ДФБ 200 Дж</span>
+          </td>
+          <td>
+            <span class="transition-arrow">→</span> 
+            <span class="rhythm-badge rhythm-danger">ФЖ</span>
+            <br>или
+            <br>
+            <span class="rhythm-badge rhythm-normal">Синусовый ритм</span>
+          </td>
+          <td>Мгновенно</td>
+          <td>Если нестабильна</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- СЕКЦИЯ 2: ПРАВИЛА ВАЛИДАЦИИ -->
+  <div class="section">
+    <h2>⚠️ Правила валидации действий</h2>
+    <ul class="rules-list">
+      <li>
+        <strong>ДФБ при асистолии:</strong> 
+        Заблокировать кнопку или показать предупреждение "Дефибрилляция не показана при асистолии". 
+        Эффект: ритм не меняется.
+      </li>
+      <li>
+        <strong>Асинхронный ДФБ при ЖТ с пульсом:</strong> 
+        Предупреждение "Риск R-on-T → ФЖ". Если пользователь подтверждает — переход в ФЖ.
+      </li>
+      <li>
+        <strong>Адреналин при ФЖ/асистолии:</strong> 
+        Только в комбинации с СЛР. Без СЛР эффект снижается на 50%.
+      </li>
+      <li>
+        <strong>Амиодарон:</strong> 
+        Максимальная суточная доза 2.2 г. Превышение → риск брадикардии/асистолии.
+      </li>
+      <li>
+        <strong>Атропин:</strong> 
+        Максимальная доза 3 мг. При передозировке → тахикардия, делирий.
+      </li>
+      <li>
+        <strong>ЭКС:</strong> 
+        Ток < 30 мА — нет захвата. Ток > 150 мА — риск фибрилляции. 
+        Частота должна быть выше собственного ритма пациента.
+      </li>
+      <li>
+        <strong>СЛР:</strong> 
+        При ФЖ/асистолии — обязательна. Без СЛР шанс успеха ДФБ снижается с каждым циклом.
+      </li>
+      <li>
+        <strong>Кислород/ИВЛ:</strong> 
+        При гипоксии (SpO2 < 90%) — приоритетное действие. Без оксигенации ритм не нормализуется.
+      </li>
+    </ul>
+  </div>
+
+  <!-- СЕКЦИЯ 3: АЛГОРИТМ ACLS -->
+  <div class="section">
+    <h2>🏥 Алгоритм ACLS для ФЖ/бЖТ (упрощённый)</h2>
+    <div class="flowchart">
+      <div class="flow-node critical">
+        <strong>ФЖ/бЖТ</strong><br>
+        Обнаружена
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <strong>1. ДФБ 200 Дж</strong><br>
+        Немедленно
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <strong>2. СЛР 2 мин</strong><br>
+        + Кислород
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <strong>3. Проверка ритма</strong><br>
+        Если ФЖ persists
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <strong>4. ДФБ 200 Дж</strong><br>
+        + Адреналин 1 мг
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <strong>5. СЛР 2 мин</strong>
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node">
+        <strong>6. ДФБ 200 Дж</strong><br>
+        + Амиодарон 300 мг
+      </div>
+      <div class="flow-arrow">→</div>
+      <div class="flow-node normal">
+        <strong>Синусовый ритм</strong><br>
+        ✅ Успех
+      </div>
+    </div>
+    
+    <div class="timing-info">
+      <strong>Тайминги:</strong><br>
+      • ДФБ → оценка ритма: мгновенно<br>
+      • Адреналин → эффект: 1-2 мин (пик через 5 мин)<br>
+      • Амиодарон → эффект: 5-10 мин (болюс), затем инфузия<br>
+      • СЛР → непрерывно, паузы < 10 сек для ДФБ
+    </div>
+  </div>
+
+  <!-- СЕКЦИЯ 4: ПРИМЕР КОДА -->
+  <div class="section">
+    <h2> Пример кода логики переходов (JavaScript)</h2>
+    <div class="code-block">
+<pre><span class="comment">// Объект переходов ритмов</span>
+<span class="keyword">const</span> rhythmTransitions = {
+  <span class="string">'ФЖ'</span>: {
+    <span class="string">'ДФБ_200'</span>: {
+      result: [<span class="string">'Синусовый ритм'</span>, <span class="string">'Асистолия'</span>],
+      probabilities: [<span class="number">0.75</span>, <span class="number">0.25</span>],
+      time: <span class="string">'instant'</span>,
+      conditions: { cpr: <span class="keyword">false</span> }
+    },
+    <span class="string">'Адреналин_1мг'</span>: {
+      result: [<span class="string">'ФЖ'</span>],  <span class="comment">// без эффекта, только подготовка к ДФБ</span>
+      probabilities: [<span class="number">1.0</span>],
+      time: <span class="string">'2min'</span>,
+      conditions: { cpr: <span class="keyword">true</span> },  <span class="comment">// требует СЛР</span>
+      effect: <span class="string">'increases_defib_success'</span>
+    },
+    <span class="string">'Амиодарон_300мг'</span>: {
+      result: [<span class="string">'ЖТ'</span>, <span class="string">'Синусовый ритм'</span>],
+      probabilities: [<span class="number">0.6</span>, <span class="number">0.4</span>],
+      time: <span class="string">'10min'</span>,
+      conditions: { failed_defibs: <span class="number">3</span> }  <span class="comment">// после 3 неудачных ДФБ</span>
+    }
+  },
+  
+  <span class="string">'Асистолия'</span>: {
+    <span class="string">'ДФБ'</span>: {
+      result: [<span class="string">'Асистолия'</span>],
+      probabilities: [<span class="number">1.0</span>],
+      time: <span class="string">'instant'</span>,
+      warning: <span class="string">'Дефибрилляция не показана!'</span>
+    },
+    <span class="string">'Адреналин_1мг'</span>: {
+      result: [<span class="string">'ФЖ'</span>, <span class="string">'Асистолия'</span>],
+      probabilities: [<span class="number">0.1</span>, <span class="number">0.9</span>],  <span class="comment">// редко работает</span>
+      time: <span class="string">'3min'</span>,
+      conditions: { cpr: <span class="keyword">true</span> }
+    }
+  },
+  
+  <span class="string">'ЖТ_с_пульсом'</span>: {
+    <span class="string">'Синхр_кардиоверсия_100Дж'</span>: {
+      result: [<span class="string">'Синусовый ритм'</span>],
+      probabilities: [<span class="number">0.9</span>],
+      time: <span class="string">'instant'</span>
+    },
+    <span class="string">'ДФБ_асинхронно'</span>: {
+      result: [<span class="string">'ФЖ'</span>],
+      probabilities: [<span class="number">0.8</span>],
+      time: <span class="string">'instant'</span>,
+      warning: <span class="string">'Ошибка! Риск R-on-T'</span>
+    }
+  }
+};
+
+<span class="comment">// Функция применения действия</span>
+<span class="keyword">function</span> <span class="string">applyAction</span>(currentRhythm, action, context) {
+  <span class="keyword">const</span> transition = rhythmTransitions[currentRhythm]?.[action];
+  
+  <span class="keyword">if</span> (!transition) {
+    <span class="keyword">return</span> { error: <span class="string">'Действие не определено для этого ритма'</span> };
+  }
+  
+  <span class="comment">// Проверка условий</span>
+  <span class="keyword">if</span> (transition.conditions) {
+    <span class="keyword">if</span> (transition.conditions.cpr && !context.cprActive) {
+      <span class="keyword">return</span> { warning: <span class="string">'Требуется СЛР для эффективности'</span> };
+    }
+    <span class="keyword">if</span> (transition.conditions.failed_defibs && context.defibCount < transition.conditions.failed_defibs) {
+      <span class="keyword">return</span> { warning: <span class="string'>`Рекомендуется после ${transition.conditions.failed_defibs} неудачных ДФБ`</span> };
+    }
+  }
+  
+  <span class="comment">// Выбор результата по вероятности</span>
+  <span class="keyword">const</span> rand = Math.random();
+  <span class="keyword">let</span> cumulativeProb = <span class="number">0</span>;
+  <span class="keyword">let</span> selectedIndex = <span class="number">0</span>;
+  
+  <span class="keyword">for</span> (<span class="keyword">let</span> i = <span class="number">0</span>; i < transition.probabilities.length; i++) {
+    cumulativeProb += transition.probabilities[i];
+    <span class="keyword">if</span> (rand <= cumulativeProb) {
+      selectedIndex = i;
+      <span class="keyword">break</span>;
+    }
+  }
+  
+  <span class="keyword">return</span> {
+    newRhythm: transition.result[selectedIndex],
+    time: transition.time,
+    warning: transition.warning || <span class="keyword">null</span>
+  };
+}</pre>
+    </div>
+  </div>
+
+  <!-- СЕКЦИЯ 5: ДОЗИРОВКИ -->
+  <div class="section">
+    <h2>💊 Стандартные дозировки для симулятора</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Препарат</th>
+          <th>Показание</th>
+          <th>Доза</th>
+          <th>Путь введения</th>
+          <th>Повтор</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Адреналин</td>
+          <td>ФЖ/бЖТ, асистолия, PEA</td>
+          <td>1 мг</td>
+          <td>в/в болюс</td>
+          <td>Каждые 3-5 мин</td>
+        </tr>
+        <tr>
+          <td>Амиодарон</td>
+          <td>ФЖ/бЖТ (рефрактерная)</td>
+          <td>300 мг (1-я доза), 150 мг (2-я)</td>
+          <td>в/в болюс</td>
+          <td>Макс 2.2 г/сут</td>
+        </tr>
+        <tr>
+          <td>Атропин</td>
+          <td>Брадикардия, АВ-блокада</td>
+          <td>0.5 мг</td>
+          <td>в/в болюс</td>
+          <td>Каждые 3-5 мин, макс 3 мг</td>
+        </tr>
+        <tr>
+          <td>Магния сульфат</td>
+          <td>Torsades de Pointes</td>
+          <td>1-2 г</td>
+          <td>в/в болюс</td>
+          <td>Однократно</td>
+        </tr>
+        <tr>
+          <td>Аденозин</td>
+          <td>СВТ</td>
+          <td>6 мг (1-я), 12 мг (2-я)</td>
+          <td>в/в быстро + flush</td>
+          <td>Макс 2 дозы</td>
+        </tr>
+        <tr>
+          <td>Метопролол</td>
+          <td>ФП с высокой ЧЖС</td>
+          <td>5 мг</td>
+          <td>в/в медленно</td>
+          <td>Каждые 5 мин, макс 15 мг</td>
+        </tr>
+        <tr>
+          <td>Нитроглицерин</td>
+          <td>Острый коронарный синдром</td>
+          <td>0.4 мг</td>
+          <td>сублингвально</td>
+          <td>Каждые 5 мин, макс 3 дозы</td>
+        </tr>
+        <tr>
+          <td>Аспирин</td>
+          <td>ОКС</td>
+          <td>250-325 мг</td>
+          <td>per os (жевать)</td>
+          <td>Однократно</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+
+</body>
+</html>
