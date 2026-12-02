@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "anchors": [
+    { "key": "heart_base", "position": [-0.01296, 0.02703, -0.04104], "skin": "both" },
+    { "key": "apex", "position": [0.04090, -0.03333, 0.02839], "skin": "whole" },
+    { "key": "right_atrium", "position": [-0.04917, 0.00289, 0.01186], "skin": "both" },
+    { "key": "right_ventricle", "position": [-0.00739, -0.01569, 0.04048], "skin": "whole" },
+    { "key": "left_atrium", "position": [-0.01110, 0.01867, -0.04594], "skin": "both" },
+    { "key": "left_ventricle", "position": [0.04456, -0.01197, 0.00571], "skin": "whole" },
+    { "key": "aorta", "position": [-0.02503, 0.03631, 0.00689], "skin": "both" },
+    { "key": "pulmonary_trunk", "position": [-0.00274, 0.03539, 0.01098], "skin": "whole" },
+    { "key": "svc", "position": [-0.04267, 0.04003, -0.00196], "skin": "both" },
+    { "key": "ivc", "position": [-0.03710, -0.03147, -0.01315], "skin": "both" },
+    { "key": "pulmonary_veins", "position": [-0.04187, 0.01477, -0.03570], "skin": "both" },
+    { "key": "rca", "position": [-0.03010, 0.00437, 0.02317], "skin": "whole" },
+    { "key": "lad", "position": [0.03217, -0.01940, 0.03802], "skin": "whole" },
+    { "key": "lcx", "position": [0.02451, 0.01273, -0.00264], "skin": "whole" }
+  ]
+}

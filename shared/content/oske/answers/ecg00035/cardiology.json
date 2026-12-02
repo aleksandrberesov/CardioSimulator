@@ -1,0 +1,45 @@
+{
+  "ecgId": "ecg00035",
+  "formId": "cardiology",
+  "correctOptionIds": {
+    "rhythm": [
+      "sinus"
+    ],
+    "eos": [
+      "normal"
+    ],
+    "heart_rate": [
+      "from_50_to_101"
+    ],
+    "nzhes": [
+      "none"
+    ],
+    "zhes": [
+      "none"
+    ],
+    "av_conduction": [
+      "none"
+    ],
+    "iv_conduction": [
+      "none"
+    ],
+    "lvh": [
+      "none"
+    ],
+    "st_dynamics": [
+      "none"
+    ],
+    "pathological_q": [
+      "none"
+    ],
+    "t_wave": [
+      "none"
+    ],
+    "mi_st": [
+      "none"
+    ],
+    "additional_info": [
+      "none"
+    ]
+  }
+}

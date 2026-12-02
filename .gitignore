@@ -8,6 +8,7 @@
 !/Implementation/
 !/Marketing/
 !/Tools/
+!/shared/
 
 # Build output and caches
 bin/
