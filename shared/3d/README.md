@@ -1,22 +1,29 @@
 # shared/3d — 3D heart model
 
-The canonical cross-platform 3D heart asset set used by the 3D Heart viewer (anatomy pins, conduction pathway animation, and anterior-apical myocardial infarction shading). Contract and target multi-layer spec: [Docs/asset-spec-3d-heart.md](../../Docs/asset-spec-3d-heart.md).
+The canonical cross-platform 3D heart asset set used by the 3D Heart viewer (anatomy pins, conduction pathway animation, and anterior-apical myocardial infarction shading). Contract and target multi-layer spec: [Docs/asset-spec-3d-heart.md](../../Docs/asset-spec-3d-heart.md). How the set is being brought up to that spec without a 3D artist: [Docs/plans/2026-12-3d-heart-asset-spec-conformity.md](../../Docs/plans/2026-12-3d-heart-asset-spec-conformity.md).
+
+The set is stored with **Git LFS** (`*.glb`, `*.blend`; see the root `.gitattributes`): install [git-lfs](https://git-lfs.com) and run `git lfs install` once, or a clone gets small pointer files instead of `heart.glb` and `heart.blend`. Versions committed before LFS was enabled stay ordinary git objects.
 
 | Path | Contents |
 |---|---|
-| `heart.glb` | Exported 3D heart model (glTF 2.0 binary, ~38.3 MB): meshes `hear` (whole outer skin), `heart_half` (cutaway skin), `ECG_Leads_System`, `ECG_Leads_Text`, and `Human_Silhouette`, with embedded 2048² PBR textures |
+| `heart.manifest.json` | Entry point of the set (asset-spec §10): titles, model, default view, and every other file under its key; written by the build |
+| `heart.glb` | 3D heart model (glTF 2.0 binary, ~30.3 MB), built from `source/heart.blend` by `tools/blender/build_heart.py`: meshes `heart_real_myocardium` and `heart_real_veins` (whole outer skin), `heart_cutaway_myocardium` (cutaway skin), `leads_electrodes`, `leads_labels`, and `scaffold_silhouette`, with embedded 2048² PBR textures |
 | `heart.anatomy.json` | Model-specific 3D anchor coordinates (`position`, `skin`: `whole` / `cutaway` / `both`) pinning the heart anatomy reference structures onto `heart.glb` |
 | `heart.conduction.json` | Cardiac conduction pathway nodes (`sa`, `atria`, `av`, `his`, `bundles`, `purkinje`, `apex`), their 3D anchors, EN/RU labels, and depolarization arrival times (`ArrivalMs`) |
 | `heart.hotspots.json` | Optional custom annotation hotspot sidecar (currently empty `[]`; ready for authored pins) |
-| `heart.healthy.jpg` | Extracted healthy base-color UV atlas (2048²) of the `hear` mesh — renders at infarct progress `0` |
+| `heart.healthy.jpg` | Extracted healthy base-color UV atlas (2048²) of the outer skin — renders at infarct progress `0` |
 | `heart.infarct.jpg` | Derived necrotic myocardium UV atlas (2048²) — blended with `heart.healthy.jpg` via `heart.mask.png` |
 | `heart.mask.png` | Anterior-apical (LAD) infarct UV mask (2048² grayscale) used both for texture blending and non-conducting scar masking in the depolarization solver |
 | `source/` | Raw artist-delivered 2048² PBR maps (`AO_*`, `BaseColor_*`, `Metallic_*`, `Normal_*`, `Roughness_*` for both whole and cutaway meshes) plus `heart.glb.log` (the original 3ds Max export log) |
-| `source/heart.blend` | Editable Blender master of `heart.glb` (~4.4 MB; its textures are linked from the maps beside it, not packed) — see [Editing the model in Blender](#editing-the-model-in-blender) |
-| `tools/export-heart-glb.py` | Blender script that checks `source/heart.blend` against the asset spec and exports it to `heart.glb` with the settings the viewers expect |
-| `runtime/cardiosim3d.js` | How the preview and web/WebView viewers drive the file: mesh classification, anatomy catalog & pins, conduction pathway & ECG beat synthesis, Fast Marching eikonal wavefront & streamlines, infarct shader blending, and `HeartModelDriver` (Three.js); `cardiosim3d.test.mjs` tests it against `heart.glb` and the sidecars (`node --test shared/3d/runtime/cardiosim3d.test.mjs`) |
+| `source/heart.blend` | Editable Blender master of `heart.glb` (~4.4 MB; its textures are linked from the maps beside it, not packed), split into the collections `base`, `guides` and `export` — see [Editing the model in Blender](#editing-the-model-in-blender) |
+| `source/heart.build.json` | Build parameters: the manifest's titles and default view (`manifest`), which `base` object becomes which exported mesh and how a part is split (`parts`), the timing of the `beat` clip, and the probe's amplitudes |
+| `tools/blender/` | The build pipeline: `build_heart.py` (command line, and the CardioSim panel inside Blender) and the `cardiosim_heart` package it runs (also a Blender add-on) |
+| `tools/export-heart-glb.py` | The older entry point, kept so existing commands work: runs the same build, with only `--check` and `--out` |
+| `runtime/cardiosim3d.js` | How the preview and web/WebView viewers drive the file: mesh classification, the manifest (`parseManifest()`, `MANIFEST_FILE_KEYS`), anatomy catalog & pins, conduction pathway & ECG beat synthesis, Fast Marching eikonal wavefront & streamlines, infarct shader blending, and `HeartModelDriver` (Three.js) |
+| `runtime/*.test.mjs` | `cardiosim3d.test.mjs` tests the runtime against `heart.glb` and the sidecars; `package.test.mjs` checks the set against the acceptance checklist of asset-spec §14 (items the set does not meet yet are reported as `todo`); `gltf-reader.mjs` is the GLB/image reader they share |
 | `tools/make-heart-infarct-maps.py` | Reproducible Python script that derives `heart.healthy.jpg`, `heart.infarct.jpg`, and `heart.mask.png` directly from `heart.glb` |
 | `tools/preview/` | Three.js preview page (`index.html`) and Windows launcher (`launch.bat`) that drives `heart.glb` and all sidecars through `runtime/cardiosim3d.js`: four app modes, whole/cutaway skin swap, X-ray, ECG leads scaffold, anatomy pins & reference cards, conduction playback + synchronized ECG strip + eikonal wavefront & streamlines, infarct progression + scar block, anatomical camera presets, EN/RU labels, and light/dark theme |
+| `build/` | Build output, not committed: `review/` (review renders) and `probe/` (the platform probe) |
 
 ## 3D preview tool
 
@@ -29,43 +36,99 @@ Serve `shared/` over HTTP and open `/3d/tools/preview/`:
 python -m http.server 8767 --bind 127.0.0.1 --directory shared
 ```
 
-Then open http://127.0.0.1:8767/3d/tools/preview/ . Query parameters: `?model=<url>`, `?mode=anatomy|leads|conduction|acs`, `?view=anterior|posterior|left|right|superior|inferior|leads`, `?cutaway=1`, `?cut=coronal|sagittal|axial|ventricles|center|purkinje`, `?xray=1`, `?leads=1`, `?infarct=0.7`, `?wavefront=1`, `?streamlines=1`, `?pathway=1`, `?play=1`, `?anatomy=lad`, `?dark=1`, `?lang=ru`. Console handle: `window.cardiosim.set({...})` / `.cut(...)` / `.info()`.
+Then open http://127.0.0.1:8767/3d/tools/preview/ . The page reads `heart.manifest.json` first and takes the model, the sidecars, the title and the default view from it; `?manifest=<url>` points it at another set. `?model=<url>` opens a bare model instead, with its sidecars looked up beside it by the conventional names. If the page fails after an update with a "does not provide an export" error, the browser kept an old copy of the runtime: reload with the cache bypassed (Cmd/Ctrl+Shift+R). Other query parameters: `?mode=anatomy|leads|conduction|acs`, `?view=anterior|posterior|left|right|superior|inferior|leads`, `?cutaway=1`, `?cut=coronal|sagittal|axial|ventricles|center|purkinje`, `?xray=1`, `?leads=1`, `?infarct=0.7`, `?wavefront=1`, `?streamlines=1`, `?pathway=1`, `?play=1`, `?anatomy=lad`, `?dark=1`, `?lang=ru`. Console handle: `window.cardiosim.set({...})` / `.cut(...)` / `.info()`.
 
-Run the runtime tests against `heart.glb` and its sidecars:
+Run the runtime tests and the §14 checklist against `heart.glb` and its sidecars:
 
 ```bash
-node --test shared/3d/runtime/cardiosim3d.test.mjs
+node --test "shared/3d/runtime/*.test.mjs"
+```
+
+To run the checklist on another folder laid out the same way (the platform probe, a delivery), set `CARDIOSIM_ASSET_DIR`:
+
+```bash
+CARDIOSIM_ASSET_DIR=shared/3d/build/probe node --test shared/3d/runtime/package.test.mjs
 ```
 
 ## Editing the model in Blender
 
 `source/heart.blend` is the editable master of `heart.glb` (Blender 5.3). It was built on 2026-12-02 from the original 3ds Max `heart.glb`: the 3ds Max pivot helpers were removed and their rotation and the mm → m scale applied, so every part sits at the origin with scale 1, in metres. Its textures are linked from the PNG maps in `source/`, so keep `heart.blend` and those maps together.
 
+`heart.blend` has three collections:
+
+| Collection | Contents | Who changes it | Exported |
+|---|---|---|---|
+| `base` | The artist's meshes, named `base_<name>` (`base_hear`, `base_heart_half`, ...) | nobody | no |
+| `guides` | Helper objects the build reads, such as points and planes; empty until the plan's later stages add them | a developer, by moving them | no |
+| `export` | Exactly what `heart.glb` contains | only the build | yes |
+
+The build deletes `export`, makes it again from `base`, `guides` and `source/heart.build.json`, checks it against the asset spec, and exports only that collection. With the same inputs and Blender version it writes a byte-identical `heart.glb`. `heart.blend` is always saved with `export` empty, so it only changes when `base` or `guides` change.
+
 Rules the viewers and tools depend on:
 
-- **Names:** keep `hear` (outer skin) and `heart_half` (cutaway skin); the viewers assign each part's role from its mesh name (`classifyMesh()`). Name new parts with the asset-spec §4.1 prefixes (`coro_<CODE>_*`, `cond_*`, `leads_*`, `scaffold_*`). An object and its mesh data must have the same name.
-- **Infarct maps:** keep a single material on `hear`, and rebuild the infarct maps (next section) whenever its UV layout or base colour changes.
+- **Names:** the viewers assign each part's role from its mesh name (`classifyMesh()`). Exported names come from `parts` in `heart.build.json` and follow asset-spec §4.1: `base_heart_half` → `heart_cutaway_myocardium`, `base_ECG_Leads_System` → `leads_electrodes`, `base_ECG_Leads_Text` → `leads_labels`, `base_Human_Silhouette` → `scaffold_silhouette`. Rename a `base_*` object only together with its entry there. The build gives every exported object and its mesh data the same name. Name new parts with the §4.1 prefixes (`coro_<CODE>_*`, `cond_*`, `leads_*`, `scaffold_*`).
+- **Splitting a part:** the artist's `hear` holds the myocardium with the great vessels and, as separate tubes, the coronary arteries and veins. Its entry exports it as `heart_real_myocardium` and moves the pieces a `split` rule takes into a mesh of their own. The rule picks pieces by mesh density and by their average colour in the base-colour texture: `{"export": "heart_real_veins", "min_faces_per_cm2": 300, "min_blue_minus_red": 0.0}` takes the 6 dense, bluish vein tubes; the limits a rule can set are `min_`/`max_faces_per_cm2` and `min_`/`max_blue_minus_red`. The build prints how many pieces went where and warns when a rule takes none. Split meshes keep the material, UVs and normals.
+- **New parts:** put the mesh in `base` and add it to `parts`; the build warns about `base` meshes that `parts` leaves out, and ignores objects outside the three collections.
+- **Infarct maps:** keep `heart_real_myocardium` and `heart_real_veins` on their one shared material, and rebuild the infarct maps (next section) whenever its UV layout or base colour changes.
 - **Size and orientation:** model at real size in metres (scene unit scale 1.0; the UI shows millimetres). The front of the heart faces Blender's Front view (−Y) and the base points up (+Z); the exporter turns that into glTF +Z anterior, +Y up.
-- **What gets exported:** every mesh and empty in the scene, hidden or not; cameras and lights are skipped. Delete reference objects before exporting.
 
-Export (checks first, writes `shared/3d/heart.glb` only if they pass):
+### Build from the command line
+
+Checks first, then writes `shared/3d/heart.glb` and `heart.manifest.json` only if they pass:
 
 ```bash
-/Applications/Blender.app/Contents/MacOS/Blender -b shared/3d/source/heart.blend -P shared/3d/tools/export-heart-glb.py
+/Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup shared/3d/source/heart.blend -P shared/3d/tools/blender/build_heart.py
 ```
 
-On Windows: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b shared\3d\source\heart.blend -P shared\3d\tools\export-heart-glb.py`. Or, with `heart.blend` open in Blender, open the script in the Scripting workspace (Text › Open) and click Run Script; this exports the scene as it is in Blender, including unsaved changes. Add `-- --check` to run the checks only, or `-- --out <path>` to write somewhere else.
+On Windows: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --factory-startup shared\3d\source\heart.blend -P shared\3d\tools\blender\build_heart.py`. `--factory-startup` keeps your own Blender add-ons out of the build. Options go after `--`:
 
-The script refuses to export if there is no outer skin, a skin has no UV map, the heart is not about 0.12 m across (a scale or units slip), an object and its mesh data are named differently, a linked texture file is missing, `hear` has more than one material, or the scene exceeds 500k triangles. It warns about a missing cutaway skin, a missing `hear`, an incomplete set of `cond_node_*` locators, and animations without one named `beat`. It writes GLB with +Y up, modifiers applied (unless a mesh has shape keys), textures embedded, and no Draco compression (the viewers have no Draco decoder).
+| Option | Effect |
+|---|---|
+| `--check` | build and check only, write no `.glb` |
+| `--out PATH` | write the `.glb` there instead of `shared/3d/heart.glb` |
+| `--stage S` | build up to stage `S` (`layout`, `parts`) and stop: no checks, no `.glb` |
+| `--review` | also render the review views (below) |
+| `--probe` | write the platform probe (below) instead of `heart.glb` |
+| `--save` | save `heart.blend` afterwards, with `export` empty (needed after changing `guides` from a script) |
 
-After exporting:
+The older command, `-P shared/3d/tools/export-heart-glb.py` with `-- --check` or `-- --out <path>`, runs the same build.
 
-1. Run `node --test shared/3d/runtime/cardiosim3d.test.mjs`.
-2. Rebuild the infarct maps if `hear`'s UVs or base colour changed (next section).
+The build refuses to export, and exits with status 1, if `heart.build.json` names a `base` object that does not exist or lacks the manifest titles, there is no outer skin, a skin has no UV map, the heart is not about 0.12 m across (a scale or units slip), an exported object and its mesh data are named differently, a linked texture file is missing, `heart_real_myocardium` or `heart_real_veins` has more than one material or they differ, `export` holds something other than meshes and empties, or the model exceeds 500k triangles. It warns about a missing cutaway skin, a missing `heart_real_myocardium` or `heart_real_veins`, a split rule that takes no piece, an incomplete set of `cond_node_*` locators, animations other than one named `beat`, `base` meshes not listed in `parts`, objects outside the three collections, and a Blender version other than the one in `heart.build.json`. It also refuses to delete anything in `export` it did not make. It writes GLB with +Y up, modifiers applied (unless a mesh has shape keys), textures embedded, and no Draco compression (the viewers have no Draco decoder).
+
+### Build inside Blender: the CardioSim panel
+
+Open `heart.blend`, then in the Scripting workspace open `shared/3d/tools/blender/build_heart.py` (Text › Open) and click Run Script. The 3D view's sidebar (press N) gets a **CardioSim** tab:
+
+- **Rebuild** (optionally only up to a stage): fills `export` and shows it instead of `base`;
+- **Check**: rebuild and check; errors and warnings appear in the status bar and the Info editor;
+- **Export heart.glb**: rebuild, check, write `shared/3d/heart.glb` and `heart.manifest.json`;
+- **Review renders**: rebuild and render the review views;
+- **Clear**: empty `export` and show `base` again.
+
+Working with guides comes down to moving an object in `guides` and pressing Rebuild. While the panel is loaded, saving `heart.blend` empties `export` first, so press Rebuild after saving to see it again.
+
+### After exporting
+
+1. Run `node --test "shared/3d/runtime/*.test.mjs"`.
+2. Rebuild the infarct maps if the outer skin's UVs or base colour changed (next section).
 3. Look at the model in the 3D preview tool and in the platform apps. Their own importers are not covered by these tests.
-4. Commit `source/heart.blend` and `heart.glb` together. There is no Git LFS, so each commit adds about 4.4 MB and 30 MB respectively to the repository history.
+4. Commit what changed together: `heart.glb`, `heart.manifest.json`, `source/heart.build.json`, and `source/heart.blend` if `base` or `guides` changed. Git LFS keeps `heart.glb` (~30 MB) and `heart.blend` (~4.4 MB) out of the ordinary history.
 
-The first export from `heart.blend` is laid out differently from the 3ds Max file: vertices are in metres with plain node transforms, AO/roughness/metallic are packed into one texture, and the file is ~30 MB instead of ~38 MB. It renders the same: positions, texture pixels and all but two normals match the 3ds Max file, and the runtime tests pass.
+Since 2026-12-02 `heart.glb` is the export of `heart.blend`; before, it was the 3ds Max file. The two hold the same geometry (every vertex of every mesh in the same place), materials and texture pixels, and the preview renders them the same, with one exception: the leads view now frames the scene about 16 % tighter. The 3ds Max file put `ECG_Leads_Text` under a pivot rotated by about 74°, which inflated the bounding box the viewers frame the leads view by. The Blender file has vertices in metres with plain node transforms, AO/roughness/metallic packed into one texture, mipmapped texture sampling, and is ~30 MB instead of ~38 MB. Its meshes carry the §4.1 names since plan stage 1; the 3ds Max names (`hear`, `heart_half`, `ECG_Leads_System`, `ECG_Leads_Text`, `Human_Silhouette`) are still classified the same way, so older files keep working.
+
+### Review renders
+
+`--review` (or Review renders) writes front, back, left and cutaway views of `export` as 1024² PNGs to `shared/3d/build/review/`, rendered with EEVEE in a temporary scene, for the customer to check anatomy without opening Blender. The cutaway view looks into the opening from the direction the viewers use (`computeCutawayViewDirection()`).
+
+### Platform probe
+
+`--probe` writes `shared/3d/build/probe/`: a `heart.glb` that adds to the normal model what later stages of the plan will put in it, with copies of the sidecars beside it:
+
+- a morph-target clip `beat` (0.8 s at 30 fps) that drives the shape keys `atrial_systole` and `ventricular_systole` on every heart mesh (`heart_real_*`, `heart_cutaway_myocardium`, `cond_probe_path`) at once;
+- empties `cond_node_sa` … `cond_node_apex` at the anchors of `heart.conduction.json`;
+- `cond_probe_path`, a tube through them with a bright yellow base colour and the same colour as emission.
+
+The probe folder has its own `heart.manifest.json`. The shapes are deliberately crude; only the file structure is under test. The shared runtime plays its `beat` clip in sync with the cardiac cycle. The Windows and Android apps should load it (as a model in Settings) before plan stages 4 and 6, to check that the heart moves while conduction plays, that the `cond_node_*` names arrive, and that the tube looks bright without emission.
 
 ## Rebuilding infarct sidecar maps
 
@@ -76,10 +139,10 @@ python -m pip install numpy pillow
 python shared/3d/tools/make-heart-infarct-maps.py
 ```
 
-The script reads `shared/3d/heart.glb` (`hear` mesh) and overwrites `heart.healthy.jpg`, `heart.infarct.jpg`, and `heart.mask.png` deterministically.
+or, with [uv](https://docs.astral.sh/uv/), without installing anything: `uv run --no-project --with numpy --with pillow python shared/3d/tools/make-heart-infarct-maps.py`. The script reads `shared/3d/heart.glb` (the outer skin: `heart_real_myocardium` and `heart_real_veins`) and overwrites `heart.healthy.jpg`, `heart.infarct.jpg`, and `heart.mask.png` deterministically. The names stay the same, so `heart.manifest.json` needs no update.
 
 ## Coordinate frame & mesh conventions
 
 - **Axes (glTF 2.0):** right-handed, `+Y` up (base of the heart), `+Z` anterior (toward the viewer), `+X` subject's left; real-world scale in metres (~0.12 m).
-- **Skins:** `hear` (whole outer heart) and `heart_half` (cutaway interior). Scaffold meshes (`Human_Silhouette`, `ECG_Leads_System`, `ECG_Leads_Text`) are toggled separately by the viewer.
+- **Skins:** `heart_real_*` (whole outer heart: `heart_real_myocardium` and `heart_real_veins`) and `heart_cutaway_*` (cutaway interior). Scaffold meshes (`scaffold_silhouette`, `leads_electrodes`, `leads_labels`) are toggled separately by the viewer.
 - **Sidecar tolerance:** every `.json` / image sidecar is optional; missing sidecars gracefully disable only the corresponding overlay/feature in the viewer.

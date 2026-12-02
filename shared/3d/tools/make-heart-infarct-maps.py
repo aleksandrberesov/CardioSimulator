@@ -38,7 +38,10 @@ from PIL import Image, ImageFilter
 MODELS = Path(__file__).resolve().parent.parent
 GLB = MODELS / "heart.glb"
 
-HEART_MESH = "hear"          # the realistic outer skin; the cutaway skin has its own atlas
+# The realistic outer skin, split from the artist's `hear` into myocardium and veins; both use one
+# texture atlas (the cutaway skin has its own). Keep in step with INFARCT_MESHES in
+# tools/blender/cardiosim_heart/validate.py.
+HEART_MESHES = ("heart_real_myocardium", "heart_real_veins")
 SIZE = 2048                  # must match the model's base-colour atlas
 
 COMPONENT = {5120: "b", 5121: "B", 5122: "h", 5123: "H", 5125: "I", 5126: "f"}
@@ -223,10 +226,19 @@ def necrotic(healthy):
     return np.clip(out * (0.80 + 0.40 * noise)[:, :, None], 0, 255)
 
 
+def skin_world(gltf, blob, names):
+    """mesh_world() of several meshes joined into one (positions, triangles, UVs)."""
+    parts = [mesh_world(gltf, blob, name) for name in names]
+    offsets = np.cumsum([0] + [len(V) for V, _, _ in parts[:-1]])
+    return (np.concatenate([V for V, _, _ in parts]),
+            np.concatenate([T + off for (_, T, _), off in zip(parts, offsets)]),
+            np.concatenate([uv for _, _, uv in parts]))
+
+
 def main():
     gltf, blob = read_glb(GLB)
-    V, T, uv = mesh_world(gltf, blob, HEART_MESH)
-    print(f"{HEART_MESH}: {len(V)} verts, {len(T)} tris")
+    V, T, uv = skin_world(gltf, blob, HEART_MESHES)
+    print(f"{' + '.join(HEART_MESHES)}: {len(V)} verts, {len(T)} tris")
 
     weight = territory_weight(V, T)
     print(f"  weight >0.5 on {100 * (weight > 0.5).mean():.1f}% of verts")
@@ -235,7 +247,7 @@ def main():
     coverage = np.asarray(mask).astype(np.float32) / 255.0
     print(f"  atlas coverage >0.5: {100 * (coverage > 0.5).mean():.2f}%")
 
-    healthy = base_colour_atlas(gltf, blob, HEART_MESH)
+    healthy = base_colour_atlas(gltf, blob, HEART_MESHES[0])
     if healthy.shape[:2] != (SIZE, SIZE):
         sys.exit(f"base-colour atlas is {healthy.shape[:2]}, expected {(SIZE, SIZE)}")
 
