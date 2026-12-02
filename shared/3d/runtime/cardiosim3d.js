@@ -1105,11 +1105,15 @@ export class HeartModelDriver {
     }
 
     // Polish non-textured lead/text materials so roughness=0 doesn't glint darkly without an envmap
+    this.untexturedLeadMaterials = [];
     for (const mesh of this.meshesByRole.leads) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {
         if (!m) continue;
         if ('roughness' in m && !m.roughnessMap && m.roughness < 0.25) m.roughness = 0.45;
+        if (!m.map && m.color && !this.untexturedLeadMaterials.includes(m)) {
+          this.untexturedLeadMaterials.push(m);
+        }
         m.needsUpdate = true;
       }
     }
@@ -1570,6 +1574,15 @@ export class HeartModelDriver {
     }
 
     return { phaseText };
+  }
+
+  /** Adjusts untextured lead/text contrast for light vs dark viewport background. */
+  setTheme(dark) {
+    const col = dark ? 0xe8edf3 : 0x3b444f;
+    for (const m of this.untexturedLeadMaterials) {
+      m.color.setHex(col);
+      m.needsUpdate = true;
+    }
   }
 
   /** Meshes that count as visible heart tissue for anatomy-pin occlusion raycasting. */
