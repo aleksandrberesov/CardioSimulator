@@ -14,10 +14,12 @@ import {
   CUT_PRESETS,
   SurfaceMesh,
   WAVEFRONT_SCHEMES,
+  areaWeightedCentroid,
   buildEcgTiming,
   buildStreamlines,
   classifyMesh,
   computeCutPlaneSpec,
+  computeCutawayViewDirection,
   ecgSampleAt,
   isAnatomySkinShown,
   normalizeConductionNodes,
@@ -51,6 +53,69 @@ const anatomyRaw = readFileSync(here('../heart.anatomy.json'), 'utf8');
 const conductionRaw = readFileSync(here('../heart.conduction.json'), 'utf8');
 const hotspotsRaw = readFileSync(here('../heart.hotspots.json'), 'utf8');
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
+
+/** Reads a glTF accessor as a flat typed array, de-interleaving strided buffer views (heart.glb's are). */
+function readAccessor(idx) {
+  const acc = glb.accessors[idx];
+  const bv = glb.bufferViews[acc.bufferView];
+  const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
+  const kinds = {
+    5126: [Float32Array, 4, 'getFloat32'],
+    5125: [Uint32Array, 4, 'getUint32'],
+    5123: [Uint16Array, 2, 'getUint16'],
+  };
+  if (!kinds[acc.componentType]) throw new Error(`unexpected componentType ${acc.componentType}`);
+  const [TypedArray, size, get] = kinds[acc.componentType];
+  const base = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
+  const stride = bv.byteStride ?? comps * size;
+  const view = new DataView(glbBin.buffer, glbBin.byteOffset, glbBin.byteLength);
+  const out = new TypedArray(acc.count * comps);
+  for (let i = 0; i < acc.count; i++) {
+    for (let c = 0; c < comps; c++) out[i * comps + c] = view[get](base + i * stride + c * size, true);
+  }
+  return out;
+}
+
+// Column-major 4x4 helpers for glTF node transforms (`matrix` from 3ds Max, TRS from Blender).
+const mat4Mul = (a, b) => Array.from({ length: 16 }, (_, i) => {
+  const c = Math.floor(i / 4), r = i % 4;
+  return a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
+});
+function nodeLocalMatrix(node) {
+  if (node.matrix) return node.matrix;
+  const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1];
+  const [sx, sy, sz] = node.scale ?? [1, 1, 1];
+  const [tx, ty, tz] = node.translation ?? [0, 0, 0];
+  return [
+    (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
+    (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
+    (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
+    tx, ty, tz, 1,
+  ];
+}
+
+/** Surface parts (positions, indices, world matrix) of every node in heart.glb using the named mesh. */
+function meshWorldParts(meshName) {
+  const meshIndex = glb.meshes.findIndex((m) => m.name === meshName);
+  const parts = [];
+  const visit = (nodeIndex, parent) => {
+    const node = glb.nodes[nodeIndex];
+    const world = mat4Mul(parent, nodeLocalMatrix(node));
+    if (node.mesh === meshIndex) {
+      for (const prim of glb.meshes[meshIndex].primitives) {
+        parts.push({
+          positions: readAccessor(prim.attributes.POSITION),
+          indices: prim.indices === undefined ? null : readAccessor(prim.indices),
+          matrix: world,
+        });
+      }
+    }
+    for (const child of node.children ?? []) visit(child, world);
+  };
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
+  for (const root of glb.scenes[glb.scene ?? 0].nodes) visit(root, identity);
+  return parts;
+}
 
 // ----------------------------------------------------------------------------- mesh classification
 
@@ -247,6 +312,61 @@ test('computeCutPlaneSpec anchors ventricles, center, and purkinje cuts to heart
   assert.deepEqual(computeCutPlaneSpec('axial', boxMin, boxMax, nodes).normal, [0, -1, 0]);
 });
 
+// ----------------------------------------------------------------------------- authored cutaway view
+
+test('areaWeightedCentroid and computeCutawayViewDirection point at the missing wall of a cube', () => {
+  // Unit cube surface as 12 triangles; dropping the +X face leaves an opening facing +X.
+  const corner = (i) => [i & 1, (i >> 1) & 1, (i >> 2) & 1];
+  const faces = {
+    '-x': [0, 4, 6, 2], '+x': [1, 3, 7, 5], '-y': [0, 1, 5, 4],
+    '+y': [2, 6, 7, 3], '-z': [0, 2, 3, 1], '+z': [4, 5, 7, 6],
+  };
+  const cube = (omit) => {
+    const pos = [];
+    for (const [key, [a, b, c, d]] of Object.entries(faces)) {
+      if (key === omit) continue;
+      for (const v of [a, b, c, a, c, d]) pos.push(...corner(v));
+    }
+    return [{ positions: Float32Array.from(pos) }];
+  };
+
+  const whole = areaWeightedCentroid(cube(null));
+  near(whole.area, 6);
+  whole.centroid.forEach((v) => near(v, 0.5));
+  const open = areaWeightedCentroid(cube('+x'));
+  near(open.area, 5);
+  near(open.centroid[0], 0.4);
+
+  assert.deepEqual(computeCutawayViewDirection(cube(null), cube('+x')).map((v) => +v.toFixed(9)), [1, 0, 0]);
+  assert.deepEqual(computeCutawayViewDirection(cube(null), cube('-y')).map((v) => +v.toFixed(9)), [0, -1, 0]);
+
+  // A transform moves the centroid; rotating both skins rotates the direction with them.
+  const shifted = cube(null).map((p) => ({ ...p, matrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 10, 0, 0, 1] }));
+  near(areaWeightedCentroid(shifted).centroid[0], 10.5);
+  const rotZ90 = [0, 1, 0, 0, -1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1]; // +X -> +Y
+  const rotated = (omit) => cube(omit).map((p) => ({ ...p, matrix: rotZ90 }));
+  assert.deepEqual(computeCutawayViewDirection(rotated(null), rotated('+x')).map((v) => +v.toFixed(9)), [0, 1, 0]);
+
+  // No usable opening: identical skins, an offset under minOffset, or no area at all.
+  assert.equal(computeCutawayViewDirection(cube(null), cube(null)), null);
+  assert.equal(computeCutawayViewDirection(cube(null), cube('+x'), 0.2), null);
+  assert.equal(computeCutawayViewDirection([], cube('+x')), null);
+  assert.equal(areaWeightedCentroid([{ positions: new Float32Array(9) }]), null);
+});
+
+test('computeCutawayViewDirection looks into the heart_half opening of heart.glb', () => {
+  const dir = computeCutawayViewDirection(meshWorldParts('hear'), meshWorldParts('heart_half'), 0.001);
+  assert.ok(dir, 'heart_half should differ from hear by a removed wall');
+  near(Math.hypot(...dir), 1, 1e-9);
+  // Heart3DDialog.ComputeCutawayViewDirection gives about (0.83, 0.38, 0.40) for this model; the
+  // visibility search put the best views on a broad plateau around (0.74, 0.49, 0.46).
+  const unit = (v) => { const l = Math.hypot(...v); return v.map((x) => x / l); };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  assert.ok(dot(dir, unit([0.83, 0.38, 0.40])) > 0.999, `direction ${dir.map((v) => v.toFixed(3))}`);
+  assert.ok(dot(dir, unit([0.74, 0.49, 0.46])) > 0.97);
+  assert.ok(dot(dir, [0, 0, 1]) < 0.5, 'the opening is not seen from the anterior view');
+});
+
 // ----------------------------------------------------------------------------- SurfaceMesh & EikonalSolver
 
 test('SurfaceMesh.weld + solveEikonal propagate geodesically and route around blocked scar', () => {
@@ -301,18 +421,6 @@ test('wavefrontIntensity and sampleWavefrontScheme cover all schemes', () => {
 test('real heart_half mesh from heart.glb welds and solves eikonal wavefront quickly', () => {
   const halfMesh = glb.meshes.find((m) => m.name === 'heart_half');
   const prim = halfMesh.primitives[0];
-  const readAccessor = (idx) => {
-    const acc = glb.accessors[idx];
-    const bv = glb.bufferViews[acc.bufferView];
-    const off = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-    const comps = { SCALAR: 1, VEC2: 2, VEC3: 3 }[acc.type];
-    const count = acc.count * comps;
-    const slice = glbBin.subarray(off, off + count * (acc.componentType === 5123 ? 2 : 4));
-    if (acc.componentType === 5126) return new Float32Array(slice.buffer, slice.byteOffset, count);
-    if (acc.componentType === 5125) return new Uint32Array(slice.buffer, slice.byteOffset, count);
-    if (acc.componentType === 5123) return new Uint16Array(slice.buffer, slice.byteOffset, count);
-    throw new Error(`unexpected componentType ${acc.componentType}`);
-  };
   const pos = readAccessor(prim.attributes.POSITION);
   const idx = readAccessor(prim.indices);
   const t0 = performance.now();

@@ -7,6 +7,7 @@
 //   sampleConduction(nodes, tMs)   pure: travelling depolarization pulse position + active stage
 //   buildEcgTiming / ecgSampleAt   pure: conduction-anchored synthetic ECG waveform (periodic)
 //   SurfaceMesh / solveEikonal     pure: welded surface graph + Fast Marching eikonal wavefront solver
+//   computeCutawayViewDirection    pure: whole + cutaway skin geometry -> camera direction into the opening
 //   resolveViewState(caps, state)  pure: viewer inputs -> skin, scaffold, cutaway, xray, wavefront intent
 //   HeartModelDriver               applies that to a loaded glTF with Three.js
 //
@@ -190,6 +191,73 @@ export function computeCutPlaneSpec(presetId, boxMin, boxMax, conductionNodes = 
     defaultCutPosition,
     viewDir: [...preset.viewDir],
   };
+}
+
+// --------------------------------------------------------------------------- authored cutaway view
+
+/**
+ * Pure: area-weighted centroid of one or more triangle-mesh surfaces.
+ * parts: [{ positions: xyz array, indices?: triangle index array (non-indexed if absent),
+ *           matrix?: 16-element column-major transform applied to positions (Three.js / glTF order) }]
+ * Returns { centroid: [x, y, z], area }, or null when the surfaces have no area.
+ */
+export function areaWeightedCentroid(parts) {
+  let sx = 0, sy = 0, sz = 0, total = 0;
+  for (const { positions, indices = null, matrix = null } of parts) {
+    const p = positions;
+    const m = matrix;
+    const at = (v, out) => {
+      const x = p[v * 3], y = p[v * 3 + 1], z = p[v * 3 + 2];
+      if (m) {
+        out[0] = m[0] * x + m[4] * y + m[8] * z + m[12];
+        out[1] = m[1] * x + m[5] * y + m[9] * z + m[13];
+        out[2] = m[2] * x + m[6] * y + m[10] * z + m[14];
+      } else {
+        out[0] = x; out[1] = y; out[2] = z;
+      }
+    };
+    const a = [0, 0, 0], b = [0, 0, 0], c = [0, 0, 0];
+    const triCount = Math.floor((indices ? indices.length : p.length / 3) / 3);
+    for (let t = 0; t < triCount; t++) {
+      at(indices ? indices[t * 3] : t * 3, a);
+      at(indices ? indices[t * 3 + 1] : t * 3 + 1, b);
+      at(indices ? indices[t * 3 + 2] : t * 3 + 2, c);
+      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
+      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
+      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      const area = 0.5 * Math.hypot(cx, cy, cz);
+      if (!(area > 0)) continue;
+      sx += area * (a[0] + b[0] + c[0]) / 3;
+      sy += area * (a[1] + b[1] + c[1]) / 3;
+      sz += area * (a[2] + b[2] + c[2]) / 3;
+      total += area;
+    }
+  }
+  if (!(total > 0)) return null;
+  return { centroid: [sx / total, sy / total, sz / total], area: total };
+}
+
+/**
+ * Pure: the camera direction that looks into the opening of an authored cutaway skin
+ * (port of Heart3DDialog.ComputeCutawayViewDirection).
+ *
+ * The cutaway skin (heart_half) is the whole skin with its wall removed on one side, so its
+ * area-weighted centroid sits away from that side compared with the whole skin's (hear). The offset
+ * from the cutaway centroid to the whole-skin centroid therefore points at the opening. It is derived
+ * from geometry rather than hard-coded so a re-authored cutaway still frames correctly; for the
+ * current heart.glb it is about (0.83, 0.38, 0.40), versus (0, 0, 1) for the anterior view.
+ *
+ * wholeParts / cutawayParts: as for areaWeightedCentroid. Returns a unit [x, y, z], or null when
+ * either skin has no area or the centroids are closer than minOffset (no usable opening).
+ */
+export function computeCutawayViewDirection(wholeParts, cutawayParts, minOffset = 0) {
+  const whole = areaWeightedCentroid(wholeParts);
+  const cut = areaWeightedCentroid(cutawayParts);
+  if (!whole || !cut) return null;
+  const d = [0, 1, 2].map((i) => whole.centroid[i] - cut.centroid[i]);
+  const len = Math.hypot(d[0], d[1], d[2]);
+  if (!(len > 0) || len < minOffset) return null;
+  return d.map((v) => v / len);
 }
 
 // --------------------------------------------------------------------------- anatomy catalog & anchors
@@ -1100,6 +1168,18 @@ export function resolveViewState(caps = {}, state = {}) {
 
 // --------------------------------------------------------------------------- Three.js driver
 
+/** A position attribute as a flat xyz array (copies interleaved or normalized attributes). */
+function flatPositions(attr) {
+  if (!attr.isInterleavedBufferAttribute && !attr.normalized && attr.itemSize === 3) return attr.array;
+  const out = new Float32Array(attr.count * 3);
+  for (let i = 0; i < attr.count; i++) {
+    out[i * 3] = attr.getX(i);
+    out[i * 3 + 1] = attr.getY(i);
+    out[i * 3 + 2] = attr.getZ(i);
+  }
+  return out;
+}
+
 const SILHOUETTE_ALPHA = 0.20;
 const XRAY_ALPHA = 0.28;
 const LEADS_FRAME_PADDING = 1.15;
@@ -1226,6 +1306,21 @@ export class HeartModelDriver {
     this.sceneCentroid = this.fullBox.getCenter(new THREE.Vector3());
     const sceneSize = this.fullBox.getSize(new THREE.Vector3());
     this.sceneMaxDim = Math.max(sceneSize.x, sceneSize.y, sceneSize.z) || this.heartMaxDim;
+
+    // Camera direction into the authored cutaway's opening (Heart3DDialog.ComputeCutawayViewDirection).
+    // An offset under 1% of the heart's size means the two skins don't differ by a removed wall.
+    const surfaceParts = (meshes) => meshes.map((mesh) => ({
+      positions: flatPositions(mesh.geometry.attributes.position),
+      indices: mesh.geometry.index?.array ?? null,
+      matrix: mesh.matrixWorld.elements,
+    }));
+    this.cutawayViewDir = this.meshesByRole.cutaway.length && this.meshesByRole.outer.length
+      ? computeCutawayViewDirection(
+        surfaceParts(this.meshesByRole.outer),
+        surfaceParts(this.meshesByRole.cutaway),
+        0.01 * this.heartMaxDim,
+      )
+      : null;
 
     // Torso framing for ECG leads scheme (matching Heart3DDialog.ComputeLeadsFraming)
     this._computeLeadsFraming();
@@ -1560,6 +1655,19 @@ export class HeartModelDriver {
         mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(times.length * 3), 3));
       }
     }
+  }
+
+  /**
+   * Camera direction for a cut preset. A preset that shows the authored cutaway skin looks into its
+   * opening (cutawayViewDir); every other preset, or a model without a usable cutaway, uses the
+   * preset's own viewDir.
+   */
+  cutViewDirection(presetId = 'center') {
+    const preset = CUT_PRESETS[presetId] ?? CUT_PRESETS.center;
+    if (preset.useAuthoredCutaway && this.capabilities.hasAuthoredCutaway && this.cutawayViewDir) {
+      return [...this.cutawayViewDir];
+    }
+    return [...preset.viewDir];
   }
 
   /** Returns the anatomically calibrated default slider position (0..1) for a cut preset. */

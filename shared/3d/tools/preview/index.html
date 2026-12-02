@@ -507,7 +507,7 @@ function setMode(mode, { frame = true } = {}) {
   apply();
   if (frame) {
     if (state.leadsScheme) frameView('leads');
-    else if (mode === 'conduction') frameView(CUT_PRESETS[state.cutPreset].viewDir);
+    else if (mode === 'conduction') frameView(driver.cutViewDirection(state.cutPreset));
     else frameView('anterior');
   }
 }
@@ -520,7 +520,7 @@ function selectCutPreset(presetId, { frame = true } = {}) {
   state.cutPosition = driver.defaultCutPosition(preset.key);
   syncUI();
   apply();
-  if (frame) frameView(preset.viewDir);
+  if (frame) frameView(driver.cutViewDirection(preset.key));
 }
 
 function selectAnatomy(key, { orbit = true } = {}) {
@@ -856,7 +856,14 @@ $('infarct').addEventListener('input', (e) => {
   apply();
 });
 
-$('cutaway').addEventListener('change', (e) => { state.cutaway = e.target.checked; syncUI(); apply(); });
+$('cutaway').addEventListener('change', (e) => {
+  state.cutaway = e.target.checked;
+  syncUI();
+  apply();
+  // Like Heart3DDialog: turn to face the cut, and back to the anterior view when it closes.
+  // The leads scheme frames the whole scene, so the camera stays put there.
+  if (!state.leadsScheme) frameView(state.cutaway ? driver.cutViewDirection(state.cutPreset) : 'anterior');
+});
 $('cutPosition').addEventListener('input', (e) => {
   state.cutPosition = +e.target.value;
   $('cutPosition_out').textContent = `${Math.round(state.cutPosition * 100)}%`;
@@ -930,6 +937,7 @@ function info() {
     cutaway: !!r.cutaway,
     cutPreset: r.cutPreset ?? state.cutPreset,
     authoredCutaway: caps.hasAuthoredCutaway,
+    cutawayViewDir: driver.cutawayViewDir ? driver.cutawayViewDir.map((v) => +v.toFixed(3)) : null,
     leadsScheme: !!r.leadsScheme,
     xray: !!r.xray,
     infarct: +(r.infarct ?? 0).toFixed(2),
@@ -1032,7 +1040,7 @@ if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
 syncUI();
 apply();
 const initialView = params.get('view')
-  || (state.leadsScheme ? 'leads' : (state.cutaway ? CUT_PRESETS[state.cutPreset].viewDir : 'anterior'));
+  || (state.leadsScheme ? 'leads' : (state.cutaway ? driver.cutViewDirection(state.cutPreset) : 'anterior'));
 frameView(initialView, true);
 if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
 if (params.get('play') === '1') setPlaying(true);
