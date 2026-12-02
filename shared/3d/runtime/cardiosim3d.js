@@ -53,6 +53,145 @@ export function upForViewDirection(dir) {
   return Math.abs(dir[1]) > 0.97 ? [0, 0, dir[1] > 0 ? -1 : 1] : [0, 1, 0];
 }
 
+// --------------------------------------------------------------------------- cut presets
+
+export const CONDUCTION_CUT_ORDER = ['ventricles', 'center', 'purkinje'];
+export const ANATOMICAL_CUT_ORDER = ['coronal', 'sagittal', 'axial'];
+
+/**
+ * Anatomical section presets for inspecting cardiac conduction in 3D:
+ *  - ventricles: transverse short-axis cut across the mid-ventricles (RV + LV + septum)
+ *  - center:     central four-chamber cutaway (authored heart_half when present, else coronal plane)
+ *  - purkinje:   oblique apical/subendocardial cut passing directly through the Purkinje fibers anchor
+ */
+export const CONDUCTION_CUT_PRESETS = {
+  ventricles: {
+    key: 'ventricles',
+    name: { en: 'Ventricles', ru: 'По желудочкам' },
+    useAuthoredCutaway: false,
+    normal: [0, -1, 0],
+    viewDir: [0.16, 0.78, 0.60],
+  },
+  center: {
+    key: 'center',
+    name: { en: 'Center', ru: 'По центру' },
+    useAuthoredCutaway: true,
+    normal: [0, 0, -1],
+    viewDir: [0, 0, 1],
+  },
+  purkinje: {
+    key: 'purkinje',
+    name: { en: 'Purkinje fibers', ru: 'По волокнам Пуркинье' },
+    useAuthoredCutaway: false,
+    normal: [-0.42, -0.45, -0.79],
+    viewDir: [0.42, 0.45, 0.79],
+  },
+};
+
+/**
+ * Standard anatomical section planes for general 3D inspection (all use interactive runtime clip):
+ *  - coronal:  frontal plane (front-to-back along Z)
+ *  - sagittal: left-to-right plane (along X)
+ *  - axial:    transverse/horizontal plane (top-to-bottom along Y)
+ */
+export const ANATOMICAL_CUT_PRESETS = {
+  coronal: {
+    key: 'coronal',
+    name: { en: 'Coronal', ru: 'Фронтальный' },
+    useAuthoredCutaway: false,
+    normal: [0, 0, -1],
+    viewDir: [0, 0, 1],
+  },
+  sagittal: {
+    key: 'sagittal',
+    name: { en: 'Sagittal', ru: 'Сагиттальный' },
+    useAuthoredCutaway: false,
+    normal: [-1, 0, 0],
+    viewDir: [1, 0, 0],
+  },
+  axial: {
+    key: 'axial',
+    name: { en: 'Axial', ru: 'Аксиальный' },
+    useAuthoredCutaway: false,
+    normal: [0, -1, 0],
+    viewDir: [0, 0.85, 0.52],
+  },
+};
+
+export const CUT_PRESETS = {
+  ...CONDUCTION_CUT_PRESETS,
+  ...ANATOMICAL_CUT_PRESETS,
+};
+
+/**
+ * Pure: computes the world-space clipping plane and default slider position for a cut preset.
+ * Three.js Plane keeps points where dot(normal, p) + constant >= 0.
+ * If cutPosition is null/undefined, uses the preset's anatomically anchored defaultCutPosition.
+ */
+export function computeCutPlaneSpec(presetId, boxMin, boxMax, conductionNodes = [], cutPosition = null) {
+  const preset = CUT_PRESETS[presetId] ?? CUT_PRESETS.center;
+  const nLen = Math.hypot(preset.normal[0], preset.normal[1], preset.normal[2]) || 1;
+  const nx = preset.normal[0] / nLen;
+  const ny = preset.normal[1] / nLen;
+  const nz = preset.normal[2] / nLen;
+
+  let near = Infinity;
+  let far = -Infinity;
+  for (let i = 0; i < 8; i++) {
+    const x = (i & 1) ? boxMax[0] : boxMin[0];
+    const y = (i & 2) ? boxMax[1] : boxMin[1];
+    const z = (i & 4) ? boxMax[2] : boxMin[2];
+    const d = nx * x + ny * y + nz * z;
+    if (d < near) near = d;
+    if (d > far) far = d;
+  }
+  const span = Math.max(far - near, 1e-6);
+  const cx = (boxMin[0] + boxMax[0]) * 0.5;
+  const cy = (boxMin[1] + boxMax[1]) * 0.5;
+  const cz = (boxMin[2] + boxMax[2]) * 0.5;
+
+  const findNode = (key) => conductionNodes.find((n) => n.key === key)?.anchor ?? null;
+  let anchor;
+  if (preset.key === 'ventricles') {
+    const bundles = findNode('bundles');
+    const his = findNode('his');
+    if (bundles && his) {
+      anchor = [
+        bundles[0] * 0.75 + his[0] * 0.25,
+        bundles[1] * 0.75 + his[1] * 0.25,
+        bundles[2] * 0.75 + his[2] * 0.25,
+      ];
+    } else if (bundles) {
+      anchor = bundles;
+    } else {
+      anchor = [cx, boxMin[1] + 0.35 * (boxMax[1] - boxMin[1]), cz];
+    }
+  } else if (preset.key === 'purkinje') {
+    const purkinje = findNode('purkinje');
+    anchor = purkinje ?? [
+      boxMin[0] + 0.65 * (boxMax[0] - boxMin[0]),
+      boxMin[1] + 0.18 * (boxMax[1] - boxMin[1]),
+      cz,
+    ];
+  } else {
+    anchor = [cx, cy, cz];
+  }
+
+  const anchorProj = nx * anchor[0] + ny * anchor[1] + nz * anchor[2];
+  const defaultCutPosition = clamp((anchorProj - near) / span, 0.05, 0.95);
+  const pos = cutPosition === null || cutPosition === undefined ? defaultCutPosition : clamp(cutPosition, 0, 1);
+  const margin = span * 1e-3;
+  const depth = (near - margin) + pos * (span + 2 * margin);
+
+  return {
+    preset: preset.key,
+    normal: [nx, ny, nz],
+    constant: -depth,
+    defaultCutPosition,
+    viewDir: [...preset.viewDir],
+  };
+}
+
 // --------------------------------------------------------------------------- anatomy catalog & anchors
 
 const s = (key, en, ru, latin, abbrEn, abbrRu, view, interior, noteEn, noteRu) => ({
@@ -918,6 +1057,8 @@ export function buildStreamlines(mesh, activation, directions, lengthScale, maxS
 export function resolveViewState(caps = {}, state = {}) {
   const mode = ['anatomy', 'leads', 'conduction', 'acs'].includes(state.mode) ? state.mode : 'anatomy';
   const cutaway = !!state.cutaway;
+  const rawPreset = typeof state.cutPreset === 'string' ? state.cutPreset.toLowerCase() : 'center';
+  const cutPreset = CUT_PRESETS[rawPreset] ? rawPreset : 'center';
   const hasAuthoredCutaway = !!caps.hasAuthoredCutaway;
   const hasScaffold = !!caps.hasScaffold;
   const leadsScheme = hasScaffold && !!state.leadsScheme;
@@ -931,13 +1072,15 @@ export function resolveViewState(caps = {}, state = {}) {
   const pathwayGlyph = !!caps.hasConduction && !!state.pathwayGlyph;
   const scheme = WAVEFRONT_SCHEMES[state.wavefrontScheme] ? state.wavefrontScheme : 'classic';
   const orientation = state.streamlineOrientation === 'fiber' ? 'fiber' : 'propagation';
-  const showOuterSkin = !(hasAuthoredCutaway && cutaway);
-  const showCutawaySkin = hasAuthoredCutaway && cutaway;
-  const useRuntimeClip = !hasAuthoredCutaway && cutaway;
+  const useAuthored = hasAuthoredCutaway && CUT_PRESETS[cutPreset].useAuthoredCutaway;
+  const showOuterSkin = !(useAuthored && cutaway);
+  const showCutawaySkin = useAuthored && cutaway;
+  const useRuntimeClip = !useAuthored && cutaway;
 
   return {
     mode,
     cutaway,
+    cutPreset,
     showOuterSkin,
     showCutawaySkin,
     useRuntimeClip,
@@ -1389,7 +1532,10 @@ export class HeartModelDriver {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-    const mat = new THREE.LineBasicMaterial({ vertexColors: true });
+    const mat = new THREE.LineBasicMaterial({
+      vertexColors: true,
+      clippingPlanes: this.last?.useRuntimeClip ? [this.clipPlane] : [],
+    });
     this.streamlineLines = new THREE.LineSegments(geo, mat);
     this.streamlineLines.renderOrder = 3;
     this.overlayGroup.add(this.streamlineLines);
@@ -1416,29 +1562,26 @@ export class HeartModelDriver {
     }
   }
 
-  /** Updates runtime clipping plane from camera look direction (only used when model has no authored cutaway). */
+  /** Returns the anatomically calibrated default slider position (0..1) for a cut preset. */
+  defaultCutPosition(presetId = 'center') {
+    const mn = this.heartBox.min, mx = this.heartBox.max;
+    const spec = computeCutPlaneSpec(presetId, [mn.x, mn.y, mn.z], [mx.x, mx.y, mx.z], this.conductionNodes, null);
+    return spec.defaultCutPosition;
+  }
+
+  /** Updates runtime clipping plane for the active anatomical cut preset. */
   updateRuntimeCutPlane(camera, cutPosition) {
     if (!this.last?.useRuntimeClip) return;
     const { THREE } = this;
-    const view = new THREE.Vector3();
-    camera.getWorldDirection(view);
-    if (view.lengthSq() < 1e-12) view.set(0, 0, -1);
-    view.normalize();
-
     const mn = this.heartBox.min, mx = this.heartBox.max;
-    let near = Infinity, far = -Infinity;
-    const corner = new THREE.Vector3();
-    for (let i = 0; i < 8; i++) {
-      corner.set((i & 1) ? mx.x : mn.x, (i & 2) ? mx.y : mn.y, (i & 4) ? mx.z : mn.z);
-      const d = view.dot(corner);
-      if (d < near) near = d;
-      if (d > far) far = d;
-    }
-    const span = Math.max(far - near, 1e-6);
-    const margin = span * 1e-3;
-    const depth = (near - margin) + cutPosition * (span + 2 * margin);
-    // Three.js Plane keeps dot(normal, x) + constant >= 0; we keep dot(view, x) >= depth
-    this.clipPlane.set(view, -depth);
+    const spec = computeCutPlaneSpec(
+      this.last.cutPreset,
+      [mn.x, mn.y, mn.z],
+      [mx.x, mx.y, mx.z],
+      this.conductionNodes,
+      cutPosition,
+    );
+    this.clipPlane.set(new THREE.Vector3(...spec.normal), spec.constant);
   }
 
   /** Applies resolved viewer state to the Three.js scene. */
@@ -1496,8 +1639,12 @@ export class HeartModelDriver {
 
     for (const [mat, orig] of this.originalMatState.entries()) applyMatFlags(mat, orig);
     applyMatFlags(this.wavefrontMaterial, null);
+    if (this.streamlineLines?.material) {
+      this.streamlineLines.material.clippingPlanes = planes;
+      this.streamlineLines.material.needsUpdate = true;
+    }
 
-    if (r.useRuntimeClip && camera) this.updateRuntimeCutPlane(camera, r.cutPosition);
+    if (r.useRuntimeClip) this.updateRuntimeCutPlane(camera, r.cutPosition);
 
     return r;
   }

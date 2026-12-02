@@ -180,6 +180,7 @@
       <option value="fiber">By fibres</option>
     </select>
   </div>
+  <div class="row row2" id="cutPresetRow"><span id="cutPresetLabel">Section</span><div class="btns" id="cutPresets" style="margin:0"></div></div>
 
   <h2>Infarct (ACS)</h2>
   <div class="btns">
@@ -196,6 +197,7 @@
     <label class="check"><input id="leadsScheme" type="checkbox"> ECG leads</label>
     <label class="check"><input id="dark" type="checkbox"> Dark bg</label>
   </div>
+  <div class="row row2" id="viewCutRow"><span id="viewCutLabel">Plane</span><div class="btns" id="viewCutPresets" style="margin:0"></div></div>
   <div class="row hidden" id="cutPosRow"><span>Cut pos</span><input id="cutPosition" type="range" min="0" max="1" step="0.01" value="0.5"><output id="cutPosition_out">50%</output></div>
 
   <div id="info"></div>
@@ -207,9 +209,12 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import {
+  ANATOMICAL_CUT_ORDER,
   ANATOMY_BY_KEY,
   ANATOMY_GROUPS,
   ANATOMY_GROUP_OF_KEY,
+  CONDUCTION_CUT_ORDER,
+  CUT_PRESETS,
   HeartModelDriver,
   VIEW_DIRECTIONS,
   WAVEFRONT_SCHEMES,
@@ -372,9 +377,9 @@ const caps = driver.capabilities;
 let orbitAnim = null;
 controls.addEventListener('start', () => { orbitAnim = null; });
 
-function frameView(name, instant = false) {
-  const isLeads = name === 'leads';
-  const dirArr = VIEW_DIRECTIONS[name] ?? VIEW_DIRECTIONS.anterior;
+function frameView(nameOrDir, instant = false) {
+  const isLeads = nameOrDir === 'leads';
+  const dirArr = Array.isArray(nameOrDir) ? nameOrDir : (VIEW_DIRECTIONS[nameOrDir] ?? VIEW_DIRECTIONS.anterior);
   const target = isLeads ? driver.leadsCentroid : driver.heartCentroid;
   const maxDim = isLeads ? driver.leadsMaxDim : driver.heartMaxDim;
   const dist = maxDim * 1.6;
@@ -450,6 +455,7 @@ const state = {
   lang: params.get('lang') === 'ru' ? 'ru' : 'en',
   mode: 'anatomy',
   cutaway: false,
+  cutPreset: 'center',
   cutPosition: 0.5,
   xray: false,
   leadsScheme: false,
@@ -486,17 +492,35 @@ function setMode(mode, { frame = true } = {}) {
   state.leadsScheme = mode === 'leads' && caps.hasScaffold;
   if (mode === 'conduction') {
     state.cutaway = true;
+    state.cutPosition = driver.defaultCutPosition(state.cutPreset);
   } else if (mode === 'anatomy') {
     const sel = ANATOMY_BY_KEY.get(state.anatomyKey);
+    state.cutPreset = 'center';
     state.cutaway = !!sel?.interior;
     state.pathwayGlyph = false;
   } else {
+    state.cutPreset = 'center';
     state.cutaway = false;
     state.pathwayGlyph = false;
   }
   syncUI();
   apply();
-  if (frame) frameView(state.leadsScheme ? 'leads' : 'anterior');
+  if (frame) {
+    if (state.leadsScheme) frameView('leads');
+    else if (mode === 'conduction') frameView(CUT_PRESETS[state.cutPreset].viewDir);
+    else frameView('anterior');
+  }
+}
+
+function selectCutPreset(presetId, { frame = true } = {}) {
+  const preset = CUT_PRESETS[presetId];
+  if (!preset) return;
+  state.cutPreset = preset.key;
+  state.cutaway = true;
+  state.cutPosition = driver.defaultCutPosition(preset.key);
+  syncUI();
+  apply();
+  if (frame) frameView(preset.viewDir);
 }
 
 function selectAnatomy(key, { orbit = true } = {}) {
@@ -743,6 +767,33 @@ function populateSchemes() {
   sel.value = state.wavefrontScheme;
 }
 
+function populateCutPresets() {
+  $('cutPresetLabel').textContent = state.lang === 'ru' ? 'Разрез' : 'Section';
+  const condHost = $('cutPresets');
+  condHost.innerHTML = '';
+  for (const key of CONDUCTION_CUT_ORDER) {
+    const preset = CUT_PRESETS[key];
+    const b = document.createElement('button');
+    b.dataset.cut = key;
+    b.textContent = preset.name[state.lang];
+    b.disabled = !caps.hasConduction;
+    b.addEventListener('click', () => selectCutPreset(key));
+    condHost.append(b);
+  }
+
+  $('viewCutLabel').textContent = state.lang === 'ru' ? 'Срез' : 'Plane';
+  const viewHost = $('viewCutPresets');
+  viewHost.innerHTML = '';
+  for (const key of ANATOMICAL_CUT_ORDER) {
+    const preset = CUT_PRESETS[key];
+    const b = document.createElement('button');
+    b.dataset.cut = key;
+    b.textContent = preset.name[state.lang];
+    b.addEventListener('click', () => selectCutPreset(key));
+    viewHost.append(b);
+  }
+}
+
 for (const name of ['anterior', 'posterior', 'left', 'right', 'superior', 'inferior', ...(caps.hasScaffold ? ['leads'] : [])]) {
   const b = document.createElement('button');
   b.textContent = name[0].toUpperCase() + name.slice(1);
@@ -767,6 +818,7 @@ $('langBtn').addEventListener('click', () => {
   populateAnatomyGroups();
   populateAnatomyStructures();
   populateSchemes();
+  populateCutPresets();
   if (state.anatomyKey) showAnatomyCard(ANATOMY_BY_KEY.get(state.anatomyKey));
   syncUI();
   updatePins(true);
@@ -804,7 +856,7 @@ $('infarct').addEventListener('input', (e) => {
   apply();
 });
 
-$('cutaway').addEventListener('change', (e) => { state.cutaway = e.target.checked; apply(); });
+$('cutaway').addEventListener('change', (e) => { state.cutaway = e.target.checked; syncUI(); apply(); });
 $('cutPosition').addEventListener('input', (e) => {
   state.cutPosition = +e.target.value;
   $('cutPosition_out').textContent = `${Math.round(state.cutPosition * 100)}%`;
@@ -859,6 +911,9 @@ function syncUI() {
         : (state.lang === 'ru' ? `Инфаркт: ${pct}%` : `Infarct: ${pct}%`);
   }
   $('cutaway').checked = state.cutaway;
+  for (const btn of document.querySelectorAll('#cutPresets button, #viewCutPresets button')) {
+    btn.classList.toggle('on', state.cutaway && btn.dataset.cut === state.cutPreset);
+  }
   $('cutPosition').value = state.cutPosition;
   $('cutPosition_out').textContent = `${Math.round(state.cutPosition * 100)}%`;
   $('xray').checked = state.xray;
@@ -873,6 +928,7 @@ function info() {
     mode: state.mode,
     skin: r.showCutawaySkin ? 'cutaway' : 'whole',
     cutaway: !!r.cutaway,
+    cutPreset: r.cutPreset ?? state.cutPreset,
     authoredCutaway: caps.hasAuthoredCutaway,
     leadsScheme: !!r.leadsScheme,
     xray: !!r.xray,
@@ -895,7 +951,7 @@ function info() {
 function showInfo() {
   const i = info();
   $('info').textContent =
-    `mode ${i.mode} · skin ${i.skin}${i.leadsScheme ? ' + leads' : ''}${i.xray ? ' · x-ray' : ''}\n` +
+    `mode ${i.mode} · skin ${i.skin}${i.cutaway ? ` (${i.cutPreset})` : ''}${i.leadsScheme ? ' + leads' : ''}${i.xray ? ' · x-ray' : ''}\n` +
     `meshes shown: ${i.visibleMeshes.join(', ') || 'none'}\n` +
     `infarct ${Math.round(i.infarct * 100)}% · wavefront ${i.wavefront ? state.wavefrontScheme : 'off'}\n` +
     `triangles drawn: ${i.triangles}\n` +
@@ -912,8 +968,6 @@ renderer.setAnimationLoop((now) => {
 
   stepOrbitAnim(now);
   controls.update();
-
-  if (driver.last?.useRuntimeClip) driver.updateRuntimeCutPlane(camera, state.cutPosition);
 
   if (state.playing && caps.hasConduction) {
     const cycleMs = 60000 / state.bpm;
@@ -957,9 +1011,15 @@ ready = true;
 populateAnatomyGroups();
 populateAnatomyStructures();
 populateSchemes();
+populateCutPresets();
 setDark(params.get('dark') === '1' || params.get('dark') === 'true');
 
 if (params.get('mode')) setMode(params.get('mode'), { frame: false });
+if (params.get('cut') && CUT_PRESETS[params.get('cut')]) {
+  state.cutPreset = params.get('cut');
+  state.cutaway = true;
+  state.cutPosition = driver.defaultCutPosition(state.cutPreset);
+}
 if (params.get('cutaway') === '1') state.cutaway = true;
 if (params.get('xray') === '1') state.xray = true;
 if (params.get('leads') === '1') state.leadsScheme = true;
@@ -971,7 +1031,9 @@ if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
 
 syncUI();
 apply();
-frameView(params.get('view') || (state.leadsScheme ? 'leads' : 'anterior'), true);
+const initialView = params.get('view')
+  || (state.leadsScheme ? 'leads' : (state.cutaway ? CUT_PRESETS[state.cutPreset].viewDir : 'anterior'));
+frameView(initialView, true);
 if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
 if (params.get('play') === '1') setPlaying(true);
 drawEcgStrip();
@@ -989,7 +1051,12 @@ window.cardiosim = {
     if ('dark' in patch) setDark(patch.dark);
     if ('lang' in patch) {
       state.lang = patch.lang === 'ru' ? 'ru' : 'en';
-      populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes();
+      populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes(); populateCutPresets();
+    }
+    if ('cutPreset' in patch && CUT_PRESETS[patch.cutPreset]) {
+      state.cutPreset = patch.cutPreset;
+      if (!('cutaway' in patch)) state.cutaway = true;
+      if (!('cutPosition' in patch)) state.cutPosition = driver.defaultCutPosition(state.cutPreset);
     }
     for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed',
                      'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins']) {
@@ -1004,6 +1071,7 @@ window.cardiosim = {
     return info();
   },
   mode: (m) => { setMode(m); return info(); },
+  cut: (preset, frame = true) => { selectCutPreset(preset, { frame }); return info(); },
   view: (v, instant = false) => { frameView(v, instant); return info(); },
   anatomy: (k) => { selectAnatomy(k); return info(); },
   play: (on = true) => { setPlaying(on); return info(); },

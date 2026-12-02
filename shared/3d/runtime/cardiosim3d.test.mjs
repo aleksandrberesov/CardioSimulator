@@ -5,14 +5,19 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
+  ANATOMICAL_CUT_ORDER,
   ANATOMY_BY_KEY,
   ANATOMY_GROUPS,
+  CONDUCTION_CUT_ORDER,
+  CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
+  CUT_PRESETS,
   SurfaceMesh,
   WAVEFRONT_SCHEMES,
   buildEcgTiming,
   buildStreamlines,
   classifyMesh,
+  computeCutPlaneSpec,
   ecgSampleAt,
   isAnatomySkinShown,
   normalizeConductionNodes,
@@ -171,6 +176,75 @@ test('resolveViewState handles authored cutaway, fallback clip, scaffold, infarc
   assert.equal(sFallback.leadsScheme, false);
   assert.equal(sFallback.infarct, 0);
   assert.equal(sFallback.wavefront, false);
+
+  // Conduction cut presets: ventricles and purkinje always slice the whole outer skin via runtime clip
+  const sVent = resolveViewState(fullCaps, { mode: 'conduction', cutaway: true, cutPreset: 'ventricles' });
+  assert.equal(sVent.cutPreset, 'ventricles');
+  assert.equal(sVent.showOuterSkin, true);
+  assert.equal(sVent.showCutawaySkin, false);
+  assert.equal(sVent.useRuntimeClip, true);
+
+  const sPurk = resolveViewState(fullCaps, { mode: 'conduction', cutaway: true, cutPreset: 'purkinje' });
+  assert.equal(sPurk.cutPreset, 'purkinje');
+  assert.equal(sPurk.showOuterSkin, true);
+  assert.equal(sPurk.showCutawaySkin, false);
+  assert.equal(sPurk.useRuntimeClip, true);
+
+  // Standard anatomical planes always use runtime clipping on the whole outer skin
+  for (const plane of ANATOMICAL_CUT_ORDER) {
+    const sPlane = resolveViewState(fullCaps, { mode: 'anatomy', cutaway: true, cutPreset: plane });
+    assert.equal(sPlane.cutPreset, plane);
+    assert.equal(sPlane.showOuterSkin, true);
+    assert.equal(sPlane.showCutawaySkin, false);
+    assert.equal(sPlane.useRuntimeClip, true);
+  }
+
+  // Unknown cut preset falls back cleanly to 'center'
+  const sUnknown = resolveViewState(fullCaps, { mode: 'conduction', cutaway: true, cutPreset: 'invalid' });
+  assert.equal(sUnknown.cutPreset, 'center');
+  assert.equal(sUnknown.showCutawaySkin, true);
+  assert.equal(sUnknown.useRuntimeClip, false);
+});
+
+test('computeCutPlaneSpec anchors ventricles, center, and purkinje cuts to heart.conduction.json', () => {
+  assert.deepEqual(CONDUCTION_CUT_ORDER, ['ventricles', 'center', 'purkinje']);
+  for (const key of CONDUCTION_CUT_ORDER) {
+    assert.ok(CONDUCTION_CUT_PRESETS[key].name.en);
+    assert.ok(CONDUCTION_CUT_PRESETS[key].name.ru);
+  }
+  const nodes = normalizeConductionNodes(conductionRaw);
+  const boxMin = [-0.05482, -0.04438, -0.04669];
+  const boxMax = [0.04684, 0.06643, 0.04365];
+
+  const vSpec = computeCutPlaneSpec('ventricles', boxMin, boxMax, nodes);
+  assert.deepEqual(vSpec.normal, [0, -1, 0]);
+  assert.ok(vSpec.defaultCutPosition > 0.5 && vSpec.defaultCutPosition < 0.8);
+  // SA node (upper atrium) is clipped away (dot < 0); apex (ventricle) is kept (dot > 0)
+  const sa = nodes.find((n) => n.key === 'sa').anchor;
+  const apex = nodes.find((n) => n.key === 'apex').anchor;
+  const evalPlane = (spec, pt) => spec.normal[0] * pt[0] + spec.normal[1] * pt[1] + spec.normal[2] * pt[2] + spec.constant;
+  assert.ok(evalPlane(vSpec, sa) < 0, 'SA node should be clipped in ventricles cut');
+  assert.ok(evalPlane(vSpec, apex) > 0, 'Apex should remain visible in ventricles cut');
+
+  const pSpec = computeCutPlaneSpec('purkinje', boxMin, boxMax, nodes);
+  const purk = nodes.find((n) => n.key === 'purkinje').anchor;
+  near(evalPlane(pSpec, purk), 0, 1e-3);
+  assert.ok(evalPlane(pSpec, apex) > 0, 'Apex should remain visible in purkinje cut');
+
+  const cSpec = computeCutPlaneSpec('center', boxMin, boxMax, nodes);
+  near(cSpec.defaultCutPosition, 0.5, 1e-3);
+
+  // Standard anatomical planes (Coronal, Sagittal, Axial) center on the heart bounding box
+  assert.deepEqual(ANATOMICAL_CUT_ORDER, ['coronal', 'sagittal', 'axial']);
+  for (const key of ANATOMICAL_CUT_ORDER) {
+    assert.ok(CUT_PRESETS[key].name.en);
+    assert.ok(CUT_PRESETS[key].name.ru);
+    const spec = computeCutPlaneSpec(key, boxMin, boxMax, nodes);
+    near(spec.defaultCutPosition, 0.5, 1e-3);
+  }
+  assert.deepEqual(computeCutPlaneSpec('coronal', boxMin, boxMax, nodes).normal, [0, 0, -1]);
+  assert.deepEqual(computeCutPlaneSpec('sagittal', boxMin, boxMax, nodes).normal, [-1, 0, 0]);
+  assert.deepEqual(computeCutPlaneSpec('axial', boxMin, boxMax, nodes).normal, [0, -1, 0]);
 });
 
 // ----------------------------------------------------------------------------- SurfaceMesh & EikonalSolver

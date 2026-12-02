@@ -27,7 +27,7 @@ Serve `shared/` over HTTP and open `/3d/tools/preview/`:
 python -m http.server 8767 --bind 127.0.0.1 --directory shared
 ```
 
-Then open http://127.0.0.1:8767/3d/tools/preview/ . Query parameters: `?model=<url>`, `?mode=anatomy|leads|conduction|acs`, `?view=anterior|posterior|left|right|superior|inferior|leads`, `?cutaway=1`, `?xray=1`, `?leads=1`, `?infarct=0.7`, `?wavefront=1`, `?streamlines=1`, `?pathway=1`, `?play=1`, `?anatomy=lad`, `?dark=1`, `?lang=ru`. Console handle: `window.cardiosim.set({...})` / `.info()`.
+Then open http://127.0.0.1:8767/3d/tools/preview/ . Query parameters: `?model=<url>`, `?mode=anatomy|leads|conduction|acs`, `?view=anterior|posterior|left|right|superior|inferior|leads`, `?cutaway=1`, `?cut=coronal|sagittal|axial|ventricles|center|purkinje`, `?xray=1`, `?leads=1`, `?infarct=0.7`, `?wavefront=1`, `?streamlines=1`, `?pathway=1`, `?play=1`, `?anatomy=lad`, `?dark=1`, `?lang=ru`. Console handle: `window.cardiosim.set({...})` / `.cut(...)` / `.info()`.
 
 Run the runtime tests against `heart.glb` and its sidecars:
 
