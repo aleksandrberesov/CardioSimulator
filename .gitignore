@@ -3,6 +3,7 @@
 # and Data / DataViewer / Emulator are kept out of here too.
 /*
 !/.gitignore
+!/.gitattributes
 !/README.md
 !/Docs/
 !/Implementation/
@@ -16,6 +17,7 @@
 # Build output and caches
 bin/
 obj/
+/shared/3d/build/
 __pycache__/
 *.pyc
 

@@ -1,5 +1,5 @@
 // Tests for cardiosim3d.js against shared/3d/heart.glb and its sidecar JSON files:
-//   node --test shared/3d/runtime/
+//   node --test "shared/3d/runtime/*.test.mjs"
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -12,6 +12,7 @@ import {
   CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
   CUT_PRESETS,
+  MANIFEST_FILE_KEYS,
   SurfaceMesh,
   WAVEFRONT_SCHEMES,
   areaWeightedCentroid,
@@ -24,6 +25,7 @@ import {
   isAnatomySkinShown,
   normalizeConductionNodes,
   parseAnatomyAnchors,
+  parseManifest,
   phaseCaptionForKey,
   resolveViewState,
   sampleConduction,
@@ -31,110 +33,80 @@ import {
   solveEikonal,
   wavefrontIntensity,
 } from './cardiosim3d.js';
+import { meshWorldParts as modelMeshWorldParts, readAccessor as readModelAccessor, readGlb } from './gltf-reader.mjs';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-function readGlb(path) {
-  const buf = readFileSync(path);
-  assert.equal(buf.subarray(0, 4).toString('ascii'), 'glTF');
-  let off = 12, js = null, bin = null;
-  while (off < buf.length) {
-    const len = buf.readUInt32LE(off);
-    const kind = buf.subarray(off + 4, off + 8).toString('ascii');
-    off += 8;
-    if (kind === 'JSON') js = JSON.parse(buf.subarray(off, off + len).toString('utf8'));
-    else if (kind === 'BIN\0') bin = buf.subarray(off, off + len);
-    off += len;
-  }
-  return { js, bin };
-}
-
-const { js: glb, bin: glbBin } = readGlb(here('../heart.glb'));
+const model = readGlb(here('../heart.glb'));
+const glb = model.json;
 const anatomyRaw = readFileSync(here('../heart.anatomy.json'), 'utf8');
 const conductionRaw = readFileSync(here('../heart.conduction.json'), 'utf8');
 const hotspotsRaw = readFileSync(here('../heart.hotspots.json'), 'utf8');
+const manifestRaw = readFileSync(here('../heart.manifest.json'), 'utf8');
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 
-/** Reads a glTF accessor as a flat typed array, de-interleaving strided buffer views (heart.glb's are). */
-function readAccessor(idx) {
-  const acc = glb.accessors[idx];
-  const bv = glb.bufferViews[acc.bufferView];
-  const comps = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[acc.type];
-  const kinds = {
-    5126: [Float32Array, 4, 'getFloat32'],
-    5125: [Uint32Array, 4, 'getUint32'],
-    5123: [Uint16Array, 2, 'getUint16'],
-  };
-  if (!kinds[acc.componentType]) throw new Error(`unexpected componentType ${acc.componentType}`);
-  const [TypedArray, size, get] = kinds[acc.componentType];
-  const base = (bv.byteOffset ?? 0) + (acc.byteOffset ?? 0);
-  const stride = bv.byteStride ?? comps * size;
-  const view = new DataView(glbBin.buffer, glbBin.byteOffset, glbBin.byteLength);
-  const out = new TypedArray(acc.count * comps);
-  for (let i = 0; i < acc.count; i++) {
-    for (let c = 0; c < comps; c++) out[i * comps + c] = view[get](base + i * stride + c * size, true);
-  }
-  return out;
-}
-
-// Column-major 4x4 helpers for glTF node transforms (`matrix` from 3ds Max, TRS from Blender).
-const mat4Mul = (a, b) => Array.from({ length: 16 }, (_, i) => {
-  const c = Math.floor(i / 4), r = i % 4;
-  return a[r] * b[c * 4] + a[4 + r] * b[c * 4 + 1] + a[8 + r] * b[c * 4 + 2] + a[12 + r] * b[c * 4 + 3];
-});
-function nodeLocalMatrix(node) {
-  if (node.matrix) return node.matrix;
-  const [x, y, z, w] = node.rotation ?? [0, 0, 0, 1];
-  const [sx, sy, sz] = node.scale ?? [1, 1, 1];
-  const [tx, ty, tz] = node.translation ?? [0, 0, 0];
-  return [
-    (1 - 2 * (y * y + z * z)) * sx, (2 * (x * y + z * w)) * sx, (2 * (x * z - y * w)) * sx, 0,
-    (2 * (x * y - z * w)) * sy, (1 - 2 * (x * x + z * z)) * sy, (2 * (y * z + x * w)) * sy, 0,
-    (2 * (x * z + y * w)) * sz, (2 * (y * z - x * w)) * sz, (1 - 2 * (x * x + y * y)) * sz, 0,
-    tx, ty, tz, 1,
-  ];
-}
-
+/** A glTF accessor of heart.glb as a flat typed array. */
+const readAccessor = (idx) => readModelAccessor(model, idx);
 /** Surface parts (positions, indices, world matrix) of every node in heart.glb using the named mesh. */
-function meshWorldParts(meshName) {
-  const meshIndex = glb.meshes.findIndex((m) => m.name === meshName);
-  const parts = [];
-  const visit = (nodeIndex, parent) => {
-    const node = glb.nodes[nodeIndex];
-    const world = mat4Mul(parent, nodeLocalMatrix(node));
-    if (node.mesh === meshIndex) {
-      for (const prim of glb.meshes[meshIndex].primitives) {
-        parts.push({
-          positions: readAccessor(prim.attributes.POSITION),
-          indices: prim.indices === undefined ? null : readAccessor(prim.indices),
-          matrix: world,
-        });
-      }
-    }
-    for (const child of node.children ?? []) visit(child, world);
-  };
-  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1];
-  for (const root of glb.scenes[glb.scene ?? 0].nodes) visit(root, identity);
-  return parts;
-}
+const meshWorldParts = (meshName) => modelMeshWorldParts(model, meshName);
+/** Surface parts of every mesh with the given role (classifyMesh), as the driver collects them. */
+const roleWorldParts = (role) => glb.meshes.filter((m) => classifyMesh(m.name) === role).flatMap((m) => meshWorldParts(m.name));
 
 // ----------------------------------------------------------------------------- mesh classification
 
 test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
   const roles = Object.fromEntries(glb.meshes.map((m) => [m.name, classifyMesh(m.name)]));
-  assert.equal(roles.hear, 'outer');
-  assert.equal(roles.heart_half, 'cutaway');
-  assert.equal(roles.Human_Silhouette, 'silhouette');
-  assert.equal(roles.ECG_Leads_System, 'leads');
-  assert.equal(roles.ECG_Leads_Text, 'leads');
+  assert.deepEqual(roles, {
+    heart_real_myocardium: 'outer',
+    heart_real_veins: 'outer',
+    heart_cutaway_myocardium: 'cutaway',
+    leads_electrodes: 'leads',
+    leads_labels: 'leads',
+    scaffold_silhouette: 'silhouette',
+  });
 });
 
-test('classifyMesh also handles asset-spec-3d-heart.md §4.1 prefix names', () => {
-  assert.equal(classifyMesh('heart_real_myocardium'), 'outer');
-  assert.equal(classifyMesh('heart_edu_myocardium'), 'cutaway');
+test('classifyMesh also handles other §4.1 names and those of the 3ds Max model', () => {
+  assert.equal(classifyMesh('heart_edu_myocardium'), 'cutaway'); // obsolete synonym of heart_cutaway_*
   assert.equal(classifyMesh('coro_LAD_prox'), 'coronary');
   assert.equal(classifyMesh('cond_purkinje'), 'conduction');
   assert.equal(classifyMesh('leads_V1_V6'), 'leads');
   assert.equal(classifyMesh('scaffold_body'), 'silhouette');
+  // shared/3d/heart.glb before plan stage 1
+  assert.equal(classifyMesh('hear'), 'outer');
+  assert.equal(classifyMesh('heart_half'), 'cutaway');
+  assert.equal(classifyMesh('Human_Silhouette'), 'silhouette');
+  assert.equal(classifyMesh('ECG_Leads_System'), 'leads');
+  assert.equal(classifyMesh('ECG_Leads_Text'), 'leads');
+});
+
+// ----------------------------------------------------------------------------- manifest
+
+test('parseManifest reads heart.manifest.json: model, titles, default view and every sidecar', () => {
+  const m = parseManifest(manifestRaw);
+  assert.ok(m);
+  assert.equal(m.model, 'heart.glb');
+  assert.equal(m.defaultView, 'anterior');
+  assert.ok(m.titleRu && m.titleEn);
+  for (const [key, name] of Object.entries(m.files)) {
+    assert.ok(MANIFEST_FILE_KEYS[key].includes(name), `${key}: ${name} is not a conventional name`);
+  }
+  assert.deepEqual(Object.keys(m.files).sort(), ['anatomy', 'conduction', 'healthy', 'hotspots', 'infarct', 'mask']);
+});
+
+test('parseManifest rejects what is not a version-1 manifest and drops bad file entries', () => {
+  assert.equal(parseManifest('{bad json'), null);
+  assert.equal(parseManifest([]), null);
+  assert.equal(parseManifest({ version: 2, model: 'heart.glb' }), null);
+  assert.equal(parseManifest({ version: 1, model: '../heart.glb' }), null);
+  const m = parseManifest({
+    version: 1,
+    defaultView: 'sideways',
+    files: { anatomy: 'heart.anatomy.json', mask: 'sub/heart.mask.png', bogus: 'x.json', hotspots: 3 },
+  });
+  assert.equal(m.model, 'heart.glb'); // conventional default
+  assert.equal(m.defaultView, null);
+  assert.equal(m.titleEn, null);
+  assert.deepEqual(m.files, { anatomy: 'heart.anatomy.json' });
 });
 
 // ----------------------------------------------------------------------------- anatomy sidecar
@@ -354,9 +326,9 @@ test('areaWeightedCentroid and computeCutawayViewDirection point at the missing 
   assert.equal(areaWeightedCentroid([{ positions: new Float32Array(9) }]), null);
 });
 
-test('computeCutawayViewDirection looks into the heart_half opening of heart.glb', () => {
-  const dir = computeCutawayViewDirection(meshWorldParts('hear'), meshWorldParts('heart_half'), 0.001);
-  assert.ok(dir, 'heart_half should differ from hear by a removed wall');
+test('computeCutawayViewDirection looks into the opening of the cutaway skin of heart.glb', () => {
+  const dir = computeCutawayViewDirection(roleWorldParts('outer'), roleWorldParts('cutaway'), 0.001);
+  assert.ok(dir, 'the cutaway skin should differ from the outer skin by a removed wall');
   near(Math.hypot(...dir), 1, 1e-9);
   // Heart3DDialog.ComputeCutawayViewDirection gives about (0.83, 0.38, 0.40) for this model; the
   // visibility search put the best views on a broad plateau around (0.74, 0.49, 0.46).
@@ -418,8 +390,8 @@ test('wavefrontIntensity and sampleWavefrontScheme cover all schemes', () => {
   }
 });
 
-test('real heart_half mesh from heart.glb welds and solves eikonal wavefront quickly', () => {
-  const halfMesh = glb.meshes.find((m) => m.name === 'heart_half');
+test('the real cutaway skin of heart.glb welds and solves eikonal wavefront quickly', () => {
+  const halfMesh = glb.meshes.find((m) => classifyMesh(m.name) === 'cutaway');
   const prim = halfMesh.primitives[0];
   const pos = readAccessor(prim.attributes.POSITION);
   const idx = readAccessor(prim.indices);

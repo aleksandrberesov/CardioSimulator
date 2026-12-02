@@ -6,15 +6,16 @@
 <title>CardioSim 3D Preview</title>
 <!--
   Three.js preview of shared/3d/heart.glb and its sidecars, driven the way the app drives it,
-  through shared/3d/runtime/cardiosim3d.js: whole/cutaway skins (hear / heart_half), ECG leads
-  scaffold (Human_Silhouette + ECG_Leads_*), anatomy pins (heart.anatomy.json), conduction pathway
+  through shared/3d/runtime/cardiosim3d.js: whole/cutaway skins (heart_real_* / heart_cutaway_*),
+  ECG leads scaffold (scaffold_* + leads_*), anatomy pins (heart.anatomy.json), conduction pathway
   and travelling depolarization pulse (heart.conduction.json), eikonal wavefront + streamlines,
   synchronized reference ECG strip, and anterior-apical infarct texture blending + scar block
-  (heart.infarct.jpg + heart.mask.png).
+  (heart.infarct.* + heart.mask.png). Files come from heart.manifest.json (asset-spec §10); without
+  one, or with ?model=, they are looked up beside the model by the conventional names.
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?model=<url>&mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru
   Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .info().
 -->
 <style>
@@ -135,7 +136,7 @@
 
 <div id="panel">
   <div class="head">
-    <h1>CardioSim heart model</h1>
+    <h1 id="title">CardioSim heart model</h1>
     <button id="langBtn" title="Switch EN / RU labels">EN</button>
   </div>
 
@@ -216,18 +217,32 @@ import {
   CONDUCTION_CUT_ORDER,
   CUT_PRESETS,
   HeartModelDriver,
+  MANIFEST_FILE_KEYS,
   VIEW_DIRECTIONS,
   WAVEFRONT_SCHEMES,
   buildEcgTiming,
   clamp,
   ecgSampleAt,
   isAnatomySkinShown,
+  parseManifest,
   upForViewDirection,
 } from '../../runtime/cardiosim3d.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
-const MODEL = params.get('model') || '../../heart.glb';
+
+// The set's entry point (asset-spec §10). ?model= opens a bare model the old way: sidecars beside it
+// by the conventional names, no manifest.
+const MANIFEST_URL = params.get('manifest') || (params.get('model') ? null : '../../heart.manifest.json');
+let manifest = null;
+if (MANIFEST_URL) {
+  try {
+    const res = await fetch(MANIFEST_URL);
+    if (res.ok) manifest = parseManifest(await res.text());
+  } catch { /* no manifest: conventional names */ }
+}
+const inPackage = (name) => new URL(name, new URL(MANIFEST_URL, location.href)).href;
+const MODEL = params.get('model') || (manifest ? inPackage(manifest.model) : '../../heart.glb');
 const BG = { light: '#f5f5f5', dark: '#0a0d11' };
 
 // ---------------------------------------------------------------- renderer, camera, lights (Heart3DDialog rig)
@@ -288,30 +303,39 @@ const baseUrl = MODEL.replace(/\.[^/.?#]+(\?.*)?$/, '');
 const loadedSidecars = [];
 const missingSidecars = [];
 
-async function fetchOptionalJson(suffix) {
-  try {
-    const res = await fetch(`${baseUrl}.${suffix}`);
-    if (!res.ok) { missingSidecars.push(suffix); return null; }
-    const data = await res.json();
-    loadedSidecars.push(suffix);
-    return data;
-  } catch {
-    missingSidecars.push(suffix);
-    return null;
+/** Where a sidecar can be: the file the manifest names, else its conventional names beside the model. */
+function sidecarUrls(key) {
+  if (manifest?.files[key]) return [inPackage(manifest.files[key])];
+  return MANIFEST_FILE_KEYS[key].map((name) => `${baseUrl}.${name.replace(/^heart\./, '')}`);
+}
+const fileName = (url) => decodeURIComponent(url.split(/[?#]/)[0].split('/').pop());
+
+async function fetchOptionalJson(key) {
+  for (const url of sidecarUrls(key)) {
+    try {
+      const res = await fetch(url);
+      if (!res.ok) continue;
+      const data = await res.json();
+      loadedSidecars.push(fileName(url));
+      return data;
+    } catch { /* try the next name */ }
   }
+  missingSidecars.push(key);
+  return null;
 }
 
-function loadOptionalImage(suffixes) {
+function loadOptionalImage(key) {
+  const urls = sidecarUrls(key);
   return new Promise((resolve) => {
     let idx = 0;
     const tryNext = () => {
-      if (idx >= suffixes.length) { resolve(null); return; }
-      const suffix = suffixes[idx++];
+      if (idx >= urls.length) { missingSidecars.push(key); resolve(null); return; }
+      const url = urls[idx++];
       const img = new Image();
       img.crossOrigin = 'anonymous';
-      img.onload = () => { loadedSidecars.push(suffix); resolve({ img, suffix }); };
+      img.onload = () => { loadedSidecars.push(fileName(url)); resolve({ img, url }); };
       img.onerror = tryNext;
-      img.src = `${baseUrl}.${suffix}`;
+      img.src = url;
     };
     tryNext();
   });
@@ -350,14 +374,12 @@ try {
 }
 
 const [anatomyJson, conductionJson, hotspotsJson, infarctImg, maskImg] = await Promise.all([
-  fetchOptionalJson('anatomy.json'),
-  fetchOptionalJson('conduction.json'),
-  fetchOptionalJson('hotspots.json'),
-  loadOptionalImage(['infarct.jpg', 'infarct.jpeg', 'infarct.png']),
-  loadOptionalImage(['mask.png', 'mask.jpg', 'mask.jpeg']),
+  fetchOptionalJson('anatomy'),
+  fetchOptionalJson('conduction'),
+  fetchOptionalJson('hotspots'),
+  loadOptionalImage('infarct'),
+  loadOptionalImage('mask'),
 ]);
-if (!infarctImg) missingSidecars.push('infarct.*');
-if (!maskImg) missingSidecars.push('mask.*');
 
 const sidecars = {
   anatomy: anatomyJson,
@@ -812,9 +834,16 @@ for (const name of ['anterior', 'posterior', 'left', 'right', 'superior', 'infer
 for (const btn of $('modes').querySelectorAll('button')) {
   btn.addEventListener('click', () => setMode(btn.dataset.mode));
 }
+const defaultTitle = $('title').textContent;
+/** The set's title from the manifest, in the label language. */
+function showTitle() {
+  $('title').textContent = (manifest && (state.lang === 'ru' ? manifest.titleRu : manifest.titleEn)) || defaultTitle;
+}
+
 $('langBtn').addEventListener('click', () => {
   state.lang = state.lang === 'en' ? 'ru' : 'en';
   $('langBtn').textContent = state.lang.toUpperCase();
+  showTitle();
   populateAnatomyGroups();
   populateAnatomyStructures();
   populateSchemes();
@@ -950,6 +979,7 @@ function info() {
     anatomyKey: state.anatomyKey || null,
     visibleMeshes,
     triangles: renderer.info.render.triangles,
+    manifest: manifest ? { url: MANIFEST_URL, model: manifest.model, files: Object.keys(manifest.files) } : null,
     loadedSidecars: [...loadedSidecars],
     missingSidecars: [...missingSidecars],
     problems: [...new Set(driver.problems)],
@@ -1037,10 +1067,15 @@ if (params.get('wavefront') === '1') state.wavefront = true;
 if (params.get('streamlines') === '1') state.streamlines = true;
 if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
 
+// The manifest's default view applies unless the URL picks one; its `leads` view opens the leads scheme,
+// as the Leads view button does.
+const manifestView = !params.get('view') && !state.cutaway ? manifest?.defaultView : null;
+if (manifestView === 'leads' && caps.hasScaffold) state.leadsScheme = true;
+showTitle();
 syncUI();
 apply();
 const initialView = params.get('view')
-  || (state.leadsScheme ? 'leads' : (state.cutaway ? driver.cutViewDirection(state.cutPreset) : 'anterior'));
+  || (state.leadsScheme ? 'leads' : (state.cutaway ? driver.cutViewDirection(state.cutPreset) : (manifestView ?? 'anterior')));
 frameView(initialView, true);
 if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
 if (params.get('play') === '1') setPlaying(true);
@@ -1051,7 +1086,8 @@ $('status').textContent =
   `${driver.allMeshes.length} meshes · ${driver.anatomyAnchors.size} anatomy pins · ` +
   `${driver.conductionNodes.length} conduction nodes` +
   (caps.hasInfarct ? ' · infarct maps' : '') +
-  (caps.hasBeatClip ? ' · beat clip' : '');
+  (caps.hasBeatClip ? ' · beat clip' : '') +
+  (manifest ? ' · manifest' : '');
 
 window.cardiosim = {
   set(patch = {}) {
@@ -1059,6 +1095,8 @@ window.cardiosim = {
     if ('dark' in patch) setDark(patch.dark);
     if ('lang' in patch) {
       state.lang = patch.lang === 'ru' ? 'ru' : 'en';
+      $('langBtn').textContent = state.lang.toUpperCase();
+      showTitle();
       populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes(); populateCutPresets();
     }
     if ('cutPreset' in patch && CUT_PRESETS[patch.cutPreset]) {

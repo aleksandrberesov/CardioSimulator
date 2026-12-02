@@ -1,0 +1,266 @@
+// Acceptance checklist of Docs/asset-spec-3d-heart.md §14, run against the asset set in shared/3d/:
+//   node --test "shared/3d/runtime/*.test.mjs"
+//
+// One test per checklist item (items with two parts are split). What the set does not meet yet is
+// marked `todo` with the plan stage that delivers it (Docs/plans/2026-12-3d-heart-asset-spec-conformity.md
+// §5): a todo test still runs and is reported, but does not fail the run. Plan stage 8 removes the
+// last todo. How the viewers use these files is tested in cardiosim3d.test.mjs.
+//
+// To check another folder with the same layout (the platform probe in shared/3d/build/probe/, or a
+// delivery), set CARDIOSIM_ASSET_DIR to it.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { MANIFEST_FILE_KEYS, classifyMesh, parseManifest } from './cardiosim3d.js';
+import { decodePng, embeddedImage, imageSize, meshWorldParts, readAccessor, readGlb, transformPoint } from './gltf-reader.mjs';
+
+const assetDir = process.env.CARDIOSIM_ASSET_DIR || fileURLToPath(new URL('../', import.meta.url));
+const asset = (name) => join(assetDir, name);
+const model = readGlb(asset('heart.glb'));
+const gltf = model.json;
+const meshNames = gltf.meshes.map((m) => m.name);
+const byRole = (role) => meshNames.filter((n) => classifyMesh(n) === role);
+const meshNamed = (name) => gltf.meshes.find((m) => m.name === name);
+/** Strict UTF-8 JSON (§13): invalid UTF-8 throws instead of turning into U+FFFD. */
+const readJson = (name) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(asset(name))));
+/** heart.<stem>.png / .jpg / .jpeg, whichever exists. */
+const imageFile = (stem) => ['png', 'jpg', 'jpeg'].map((ext) => `heart.${stem}.${ext}`).find((f) => existsSync(asset(f)));
+
+const LOCATORS = ['sa', 'atria', 'av', 'his', 'bundles', 'purkinje', 'apex'].map((k) => `cond_node_${k}`);
+const CORONARY_CODES = ['LM', 'LAD', 'D1', 'D2', 'S1', 'LCX', 'OM1', 'OM2', 'RCA', 'AM', 'PDA', 'PLB'];
+// §3 file names: the manifest, the model, and every file its `files` map can name
+const SPEC_FILES = ['heart.manifest.json', 'heart.glb', ...Object.values(MANIFEST_FILE_KEYS).flat()];
+
+/** World-space vertex positions of the named meshes, as one flat [x, y, z, ...] array. */
+function worldPoints(names) {
+  const out = [];
+  for (const name of names) {
+    for (const { positions, matrix } of meshWorldParts(model, name)) {
+      for (let i = 0; i < positions.length; i += 3) out.push(...transformPoint(matrix, positions[i], positions[i + 1], positions[i + 2]));
+    }
+  }
+  return out;
+}
+
+function bounds(p) {
+  const min = [Infinity, Infinity, Infinity], max = [-Infinity, -Infinity, -Infinity], sum = [0, 0, 0];
+  for (let i = 0; i < p.length; i += 3) {
+    for (let k = 0; k < 3; k++) {
+      min[k] = Math.min(min[k], p[i + k]);
+      max[k] = Math.max(max[k], p[i + k]);
+      sum[k] += p[i + k];
+    }
+  }
+  const n = p.length / 3;
+  return { min, max, centroid: sum.map((s) => s / n), maxDim: Math.max(...max.map((v, k) => v - min[k])) };
+}
+
+function nearestDistance(p, q) {
+  let best = Infinity;
+  for (let i = 0; i < p.length; i += 3) best = Math.min(best, Math.hypot(p[i] - q[0], p[i + 1] - q[1], p[i + 2] - q[2]));
+  return best;
+}
+
+/** Size of the base-colour atlas of a mesh's material, read from the embedded image. */
+function baseColourAtlasSize(meshName) {
+  const prim = meshNamed(meshName).primitives[0];
+  const info = gltf.materials[prim.material]?.pbrMetallicRoughness?.baseColorTexture;
+  assert.ok(info, `${meshName} has no base colour texture`);
+  return imageSize(embeddedImage(model, gltf.textures[info.index].source));
+}
+
+// ----------------------------------------------------------------------------- §14 items
+
+test('§14.1 heart.manifest.json is valid, points at heart.glb and lists every file of the set', () => {
+  const raw = readJson('heart.manifest.json');
+  const manifest = parseManifest(raw);
+  assert.ok(manifest, 'not a version-1 manifest (§10)');
+  assert.ok(manifest.titleRu && manifest.titleEn, 'titleRu and titleEn are required');
+  assert.equal(manifest.model, 'heart.glb');
+  assert.ok(raw.defaultView === undefined || manifest.defaultView, `unknown defaultView ${raw.defaultView}`);
+  for (const [key, file] of Object.entries(raw.files ?? {})) {
+    assert.ok(manifest.files[key] === file, `files.${key} (${file}) is not a known key with a plain file name`);
+  }
+  // Every file named exists, and every file of the set is named: the package (§12) is built from this list.
+  const named = new Set(['heart.manifest.json', manifest.model, ...Object.values(manifest.files)]);
+  for (const file of named) assert.ok(existsSync(asset(file)), `the manifest names ${file}, which is missing`);
+  for (const file of readdirSync(assetDir).filter((f) => f.startsWith('heart.'))) {
+    assert.ok(named.has(file), `${file} is not in the manifest`);
+  }
+});
+
+test('§14.2 heart.glb is glTF 2.0: front +Z, base +Y, one scale in metres', () => {
+  assert.equal(model.version, 2);
+  const outerNames = byRole('outer');
+  assert.ok(outerNames.length > 0, 'no outer heart skin');
+  const outer = worldPoints(outerNames);
+  const box = bounds(outer);
+  assert.ok(box.maxDim > 0.08 && box.maxDim < 0.16, `the outer skin is ${box.maxDim.toFixed(3)} m across, a heart is ~0.12 m`);
+
+  // Every heart layer sits in the skin's frame: same scale, centre and orientation.
+  for (const name of ['cutaway', 'coronary', 'conduction'].flatMap(byRole)) {
+    const b = bounds(worldPoints([name]));
+    for (let k = 0; k < 3; k++) {
+      assert.ok(b.min[k] >= box.min[k] - 0.01 && b.max[k] <= box.max[k] + 0.01, `${name} is outside the outer skin's frame`);
+    }
+  }
+  // Scaffold in metres too: nothing human-scale is larger than 2.5 m or smaller than 5 cm.
+  for (const name of [...byRole('leads'), ...byRole('silhouette')]) {
+    const { maxDim } = bounds(worldPoints([name]));
+    assert.ok(maxDim > 0.05 && maxDim < 2.5, `${name} is ${maxDim.toFixed(3)} m across: wrong units?`);
+  }
+
+  // Orientation, read through the anatomy anchors placed on this model: each must lie on the skin it is
+  // shown on (so a turned or mirrored model fails here), and they must sit where anatomy puts them.
+  const anchors = new Map(readJson('heart.anatomy.json').anchors.map((a) => [a.key, a]));
+  const cutaway = worldPoints(byRole('cutaway'));
+  for (const a of anchors.values()) {
+    const skins = { whole: [outer], cutaway: [cutaway], both: [outer, cutaway] }[a.skin];
+    for (const skin of skins) {
+      const d = nearestDistance(skin, a.position);
+      assert.ok(d < 0.003, `anchor ${a.key} is ${(d * 1000).toFixed(1)} mm off the ${a.skin} skin`);
+    }
+  }
+  const c = box.centroid;
+  const apex = anchors.get('apex').position;
+  assert.ok(apex[0] > c[0] && apex[1] < c[1] && apex[2] > c[2], 'the apex should point left (+X), down (-Y) and forward (+Z)');
+  for (const key of ['aorta', 'pulmonary_trunk', 'svc']) {
+    assert.ok(anchors.get(key).position[1] > c[1], `${key} should leave the heart upwards (+Y)`);
+  }
+  assert.ok(anchors.get('right_ventricle').position[2] > anchors.get('left_atrium').position[2],
+    'the right ventricle should be in front of (+Z) the left atrium');
+});
+
+test('§14.3 skins heart_real_* and heart_cutaway_* are present', () => {
+  // (that they hold up in X-ray is for the review renders and the preview, not this test)
+  assert.ok(meshNames.some((n) => n.startsWith('heart_real_')), 'no heart_real_* mesh');
+  // heart_edu_* is the obsolete synonym of heart_cutaway_* (§4.1)
+  assert.ok(meshNames.some((n) => n.startsWith('heart_cutaway_') || n.startsWith('heart_edu_')), 'no heart_cutaway_* mesh');
+  for (const name of [...byRole('outer'), ...byRole('cutaway')]) {
+    assert.ok(/^heart_(real|cutaway|edu)_/.test(name), `skin ${name} is not named heart_real_* or heart_cutaway_*`);
+  }
+});
+
+test('§14.4 coronary branches coro_<CODE>_* include LAD, LCX, RCA and match heart.coronaries.json', { todo: 'plan stage 2' }, () => {
+  const codes = new Set(meshNames.filter((n) => n.startsWith('coro_')).map((n) => n.split('_')[1]));
+  for (const code of codes) assert.ok(CORONARY_CODES.includes(code), `coro_${code}_*: ${code} is not a §5 code`);
+  for (const code of ['LAD', 'LCX', 'RCA']) assert.ok(codes.has(code), `no coro_${code}_* mesh`);
+  const vessels = readJson('heart.coronaries.json').vessels;
+  assert.deepEqual([...codes].sort(), vessels.map((v) => v.code).sort(), 'codes in heart.glb and heart.coronaries.json differ');
+});
+
+test('§14.5 all 7 cond_node_* locators are present and the cond_* meshes are bright', { todo: 'plan stage 4' }, () => {
+  const empties = new Set(gltf.nodes.filter((n) => n.mesh === undefined).map((n) => n.name));
+  for (const name of LOCATORS) assert.ok(empties.has(name), `no locator ${name}`);
+  const meshes = byRole('conduction');
+  assert.ok(meshes.length > 0, 'no cond_* meshes');
+  for (const name of meshes) {
+    const mat = gltf.materials[meshNamed(name).primitives[0].material] ?? {};
+    // The Windows importer reads base colour only (§4), so the colour itself must be bright.
+    const [r, g, b] = mat.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1];
+    assert.ok(0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45, `${name}: base colour too dark`);
+    assert.ok(Math.max(...(mat.emissiveFactor ?? [0, 0, 0])) > 0, `${name}: no emission`);
+  }
+});
+
+test('§14.6 leads and scaffold are meshes of their own', () => {
+  assert.ok(byRole('leads').length > 0, 'no lead meshes');
+  assert.ok(byRole('silhouette').length > 0, 'no scaffold (body silhouette) mesh');
+});
+
+test('§14.6 leads and scaffold meshes are named leads_* and scaffold_*', () => {
+  for (const name of byRole('leads')) assert.ok(name.startsWith('leads_'), `${name} should be leads_*`);
+  for (const name of byRole('silhouette')) assert.ok(name.startsWith('scaffold_'), `${name} should be scaffold_*`);
+});
+
+test('§14.7 each skin has one UV set in [0, 1] that every texture of its material uses', () => {
+  const skins = [...byRole('outer'), ...byRole('cutaway')];
+  assert.ok(skins.length >= 2, 'expected an outer and a cutaway skin');
+  for (const name of skins) {
+    for (const prim of meshNamed(name).primitives) {
+      assert.ok(prim.attributes.TEXCOORD_0 !== undefined, `${name} has no UV`);
+      assert.equal(prim.attributes.TEXCOORD_1, undefined, `${name} has a second UV set`);
+      const uv = readAccessor(model, prim.attributes.TEXCOORD_0);
+      for (const v of uv) assert.ok(v >= 0 && v <= 1, `${name} has a UV outside [0, 1]: ${v}`);
+      const mat = gltf.materials[prim.material];
+      const infos = [mat.pbrMetallicRoughness?.baseColorTexture, mat.pbrMetallicRoughness?.metallicRoughnessTexture,
+        mat.normalTexture, mat.occlusionTexture, mat.emissiveTexture].filter(Boolean);
+      for (const info of infos) assert.equal(info.texCoord ?? 0, 0, `${name}: a texture uses another UV set`);
+    }
+  }
+});
+
+test('§14.7 healthy and infarct maps match the skin atlas in resolution', () => {
+  const sizes = byRole('outer').map(baseColourAtlasSize);
+  const { width, height } = sizes[0];
+  for (const s of sizes) assert.deepEqual([s.width, s.height], [width, height], 'outer skins use atlases of different sizes');
+  assert.ok(width === height && [2048, 4096].includes(width), `atlas is ${width}x${height}, §4 asks for 2048² (max 4096²)`);
+  for (const stem of ['healthy', 'infarct', 'mask']) {
+    const file = imageFile(stem);
+    if (!file && stem === 'mask') continue; // optional stand-in (§7)
+    assert.ok(file, `no heart.${stem}.* map`);
+    const s = imageSize(readFileSync(asset(file)));
+    assert.deepEqual([s.width, s.height], [width, height], `${file} is ${s.width}x${s.height}, the atlas ${width}x${height}`);
+  }
+});
+
+test('§14.7 the territory atlas matches the skin atlas in resolution', { todo: 'plan stage 3' }, () => {
+  const { width, height } = baseColourAtlasSize(byRole('outer')[0]);
+  const s = imageSize(readFileSync(asset('heart.territories.png')));
+  assert.deepEqual([s.width, s.height], [width, height]);
+});
+
+test('§14.8 the territory atlas has flat colours: black and the keyColors of heart.territories.json', { todo: 'plan stage 3' }, () => {
+  const meta = readJson('heart.territories.json');
+  const png = decodePng(readFileSync(asset(meta.atlas ?? 'heart.territories.png')));
+  const hex = (r, g, b) => [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+  const keys = new Set(meta.territories.map((t) => t.keyColor.replace('#', '').toUpperCase()));
+  const seen = new Set();
+  for (let i = 0; i < png.width * png.height; i++) {
+    const o = i * png.channels;
+    const colour = png.channels >= 3 ? hex(png.data[o], png.data[o + 1], png.data[o + 2]) : hex(png.data[o], png.data[o], png.data[o]);
+    if (png.channels === 4 || png.channels === 2) assert.equal(png.data[o + png.channels - 1], 255, 'the atlas must be opaque');
+    assert.ok(colour === '000000' || keys.has(colour), `pixel ${i % png.width},${Math.floor(i / png.width)} is #${colour}: blended edge or unknown zone`);
+    seen.add(colour);
+  }
+  for (const key of keys) assert.ok(seen.has(key), `zone colour #${key} does not appear in the atlas`);
+  const vessels = new Set(readJson('heart.coronaries.json').vessels.map((v) => v.code));
+  for (const t of meta.territories) assert.ok(vessels.has(t.vessel), `zone ${t.code}: vessel ${t.vessel} is not in heart.coronaries.json`);
+});
+
+test('§14.9 one seamless `beat` clip, no root motion, about 30 fps', { todo: 'plan stage 6' }, () => {
+  const anims = gltf.animations ?? [];
+  assert.equal(anims.length, 1, `expected one animation, found ${anims.length}`);
+  const [beat] = anims;
+  assert.equal(beat.name, 'beat');
+  const roots = new Set(gltf.scenes[gltf.scene ?? 0].nodes);
+  for (const ch of beat.channels) {
+    assert.ok(!(roots.has(ch.target.node) && ch.target.path !== 'weights'),
+      `root node ${gltf.nodes[ch.target.node].name} has a ${ch.target.path} channel (root motion)`);
+  }
+  for (const s of beat.samplers) {
+    const t = readAccessor(model, s.input);
+    const v = readAccessor(model, s.output);
+    const per = v.length / t.length;
+    assert.ok(Math.abs(t[0]) < 1e-6, 'the clip should start at 0 s');
+    const steps = Array.from(t.slice(1), (x, i) => x - t[i]).sort((a, b) => a - b);
+    const step = steps[Math.floor(steps.length / 2)];
+    assert.ok(step > 1 / 40 && step < 1 / 24, `keys every ${step.toFixed(4)} s, expected ~1/30 s`);
+    for (let k = 0; k < per; k++) {
+      assert.ok(Math.abs(v[k] - v[v.length - per + k]) < 1e-3, 'the first and last frames differ: the loop has a seam');
+    }
+  }
+});
+
+test('§14.10 every heart.*.json file is valid UTF-8 JSON', () => {
+  const files = readdirSync(assetDir).filter((f) => f.startsWith('heart.') && f.endsWith('.json'));
+  assert.ok(files.length > 0);
+  for (const f of files) assert.doesNotThrow(() => readJson(f), `${f} is not valid UTF-8 JSON`);
+});
+
+test('§14.10 file names follow §3', () => {
+  const files = readdirSync(assetDir).filter((f) => f.startsWith('heart.'));
+  for (const f of files) assert.ok(SPEC_FILES.includes(f), `${f} is not a §3 file name`);
+});

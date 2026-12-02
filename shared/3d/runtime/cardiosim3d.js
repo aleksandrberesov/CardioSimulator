@@ -2,6 +2,7 @@
 // into the 3D scene of shared/3d/heart.glb and its optional sidecars.
 //
 //   classifyMesh(name)             pure: mesh name -> outer | cutaway | silhouette | leads | coronary | conduction
+//   parseManifest(json)            pure: heart.manifest.json -> model, titles, default view, file names
 //   parseAnatomyAnchors(json)      pure: heart.anatomy.json -> Map of anchors (position + skin)
 //   normalizeConductionNodes(raw)  pure: heart.conduction.json -> sorted clinical stages
 //   sampleConduction(nodes, tMs)   pure: travelling depolarization pulse position + active stage
@@ -54,6 +55,63 @@ export function upForViewDirection(dir) {
   return Math.abs(dir[1]) > 0.97 ? [0, 0, dir[1] > 0 ? -1 : 1] : [0, 1, 0];
 }
 
+// --------------------------------------------------------------------------- package manifest
+
+/**
+ * The files a heart.manifest.json `files` map can name (asset-spec §10), each with its conventional
+ * names (§3) in the order a viewer tries them when the manifest leaves the key out or is missing.
+ * The build (tools/blender/cardiosim_heart/manifest.py) writes the same keys.
+ */
+export const MANIFEST_FILE_KEYS = {
+  anatomy: ['heart.anatomy.json'],
+  conduction: ['heart.conduction.json'],
+  hotspots: ['heart.hotspots.json'],
+  healthy: ['heart.healthy.jpg', 'heart.healthy.jpeg', 'heart.healthy.png'],
+  infarct: ['heart.infarct.jpg', 'heart.infarct.jpeg', 'heart.infarct.png'],
+  mask: ['heart.mask.png'],
+  territoryAtlas: ['heart.territories.png'],
+  territories: ['heart.territories.json'],
+  coronaries: ['heart.coronaries.json'],
+  layers: ['heart.layers.json'],
+  strings: ['heart.strings.json'],
+};
+
+/** Views a manifest may open with (`defaultView`): the camera presets plus the leads scheme. */
+export const MANIFEST_VIEWS = [...Object.keys(VIEW_DIRECTIONS), 'leads'];
+
+const isPlainFileName = (v) => typeof v === 'string' && v.length > 0 && !/[\\/]/.test(v) && v !== '.' && v !== '..';
+
+/**
+ * Pure: heart.manifest.json (object or JSON text) -> { version, model, titleRu, titleEn, defaultView,
+ * files }, or null when it is not a version-1 manifest. Every file is a plain name in the manifest's
+ * own folder (asset-spec §3: all files lie side by side); `model` defaults to heart.glb, and `files`
+ * keeps only known keys (MANIFEST_FILE_KEYS) with plain names.
+ */
+export function parseManifest(raw) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { return null; }
+  }
+  if (!data || typeof data !== 'object' || Array.isArray(data) || data.version !== 1) return null;
+  const model = data.model ?? 'heart.glb';
+  if (!isPlainFileName(model)) return null;
+  const files = {};
+  if (data.files && typeof data.files === 'object' && !Array.isArray(data.files)) {
+    for (const [key, name] of Object.entries(data.files)) {
+      if (Object.hasOwn(MANIFEST_FILE_KEYS, key) && isPlainFileName(name)) files[key] = name;
+    }
+  }
+  const text = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  return {
+    version: 1,
+    model,
+    titleRu: text(data.titleRu),
+    titleEn: text(data.titleEn),
+    defaultView: MANIFEST_VIEWS.includes(data.defaultView) ? data.defaultView : null,
+    files,
+  };
+}
+
 // --------------------------------------------------------------------------- cut presets
 
 export const CONDUCTION_CUT_ORDER = ['ventricles', 'center', 'purkinje'];
@@ -62,7 +120,7 @@ export const ANATOMICAL_CUT_ORDER = ['coronal', 'sagittal', 'axial'];
 /**
  * Anatomical section presets for inspecting cardiac conduction in 3D:
  *  - ventricles: transverse short-axis cut across the mid-ventricles (RV + LV + septum)
- *  - center:     central four-chamber cutaway (authored heart_half when present, else coronal plane)
+ *  - center:     central four-chamber cutaway (authored cutaway skin heart_cutaway_* when present, else coronal plane)
  *  - purkinje:   oblique apical/subendocardial cut passing directly through the Purkinje fibers anchor
  */
 export const CONDUCTION_CUT_PRESETS = {
@@ -241,8 +299,8 @@ export function areaWeightedCentroid(parts) {
  * Pure: the camera direction that looks into the opening of an authored cutaway skin
  * (port of Heart3DDialog.ComputeCutawayViewDirection).
  *
- * The cutaway skin (heart_half) is the whole skin with its wall removed on one side, so its
- * area-weighted centroid sits away from that side compared with the whole skin's (hear). The offset
+ * The cutaway skin (heart_cutaway_*) is the whole skin with its wall removed on one side, so its
+ * area-weighted centroid sits away from that side compared with the whole skin's (heart_real_*). The offset
  * from the cutaway centroid to the whole-skin centroid therefore points at the opening. It is derived
  * from geometry rather than hard-coded so a re-authored cutaway still frames correctly; for the
  * current heart.glb it is about (0.83, 0.38, 0.40), versus (0, 0, 1) for the anterior view.
@@ -1325,7 +1383,7 @@ export class HeartModelDriver {
     // Torso framing for ECG leads scheme (matching Heart3DDialog.ComputeLeadsFraming)
     this._computeLeadsFraming();
 
-    // Make Human_Silhouette permanently translucent (matching MakeSilhouetteTranslucent)
+    // Make the body silhouette (scaffold_*) permanently translucent (matching MakeSilhouetteTranslucent)
     for (const mesh of this.meshesByRole.silhouette) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "titleRu": "Сердце — учебная модель",
+  "titleEn": "Heart — teaching model",
+  "model": "heart.glb",
+  "defaultView": "anterior",
+  "files": {
+    "anatomy": "heart.anatomy.json",
+    "conduction": "heart.conduction.json",
+    "hotspots": "heart.hotspots.json",
+    "healthy": "heart.healthy.jpg",
+    "infarct": "heart.infarct.jpg",
+    "mask": "heart.mask.png"
+  }
+}
