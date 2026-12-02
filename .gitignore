@@ -9,6 +9,9 @@
 !/Marketing/
 !/Tools/
 !/shared/
+!/.claude/
+/.claude/*
+!/.claude/launch.json
 
 # Build output and caches
 bin/

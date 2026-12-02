@@ -1,0 +1,1583 @@
+// CardioSimulator 3D heart model runtime: how the viewer turns model assets and simulator/UI state
+// into the 3D scene of shared/3d/heart.glb and its optional sidecars.
+//
+//   classifyMesh(name)             pure: mesh name -> outer | cutaway | silhouette | leads | coronary | conduction
+//   parseAnatomyAnchors(json)      pure: heart.anatomy.json -> Map of anchors (position + skin)
+//   normalizeConductionNodes(raw)  pure: heart.conduction.json -> sorted clinical stages
+//   sampleConduction(nodes, tMs)   pure: travelling depolarization pulse position + active stage
+//   buildEcgTiming / ecgSampleAt   pure: conduction-anchored synthetic ECG waveform (periodic)
+//   SurfaceMesh / solveEikonal     pure: welded surface graph + Fast Marching eikonal wavefront solver
+//   resolveViewState(caps, state)  pure: viewer inputs -> skin, scaffold, cutaway, xray, wavefront intent
+//   HeartModelDriver               applies that to a loaded glTF with Three.js
+//
+// Mirrors the MatrSimLabor shared/3d/runtime/ convention: THREE is passed into HeartModelDriver so
+// the host page decides how Three.js is loaded (import map, bundle, WebView2 resources).
+// Contract: Docs/asset-spec-3d-heart.md and Win/src/CardioSimulator.App/Controls/Heart3DDialog*.cs.
+
+export const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));
+
+// --------------------------------------------------------------------------- mesh classification
+
+export const NON_HEART_TOKENS = ['silhouette', 'human', 'ecg', 'lead', 'axes', 'text'];
+export const SILHOUETTE_TOKENS = ['silhouette', 'human', 'body', 'torso', 'mannequin'];
+export const CUTAWAY_SKIN_TOKENS = ['_half', 'half_', 'cutaway', 'cross_section', 'crosssection', 'heart_edu', '_edu'];
+
+/**
+ * Classifies a mesh name into its anatomical/viewer role, matching Heart3DDialog.IsolateHeart()
+ * and asset-spec-3d-heart.md §4.1.
+ * Returns one of: 'silhouette' | 'leads' | 'cutaway' | 'coronary' | 'conduction' | 'outer'.
+ */
+export function classifyMesh(name) {
+  const n = (name ?? '').toLowerCase();
+  if (n.startsWith('scaffold_') || SILHOUETTE_TOKENS.some((t) => n.includes(t))) return 'silhouette';
+  if (n.startsWith('leads_') || NON_HEART_TOKENS.some((t) => n.includes(t))) return 'leads';
+  if (n.startsWith('coro_')) return 'coronary';
+  if (n.startsWith('cond_')) return 'conduction';
+  if (CUTAWAY_SKIN_TOKENS.some((t) => n.includes(t))) return 'cutaway';
+  return 'outer';
+}
+
+// --------------------------------------------------------------------------- views
+
+/** Model axes per asset-spec-3d-heart.md §4: +Z anterior, +Y base, +X subject's left. */
+export const VIEW_DIRECTIONS = {
+  anterior: [0, 0, 1],
+  posterior: [0, 0, -1],
+  left: [1, 0, 0],
+  right: [-1, 0, 0],
+  superior: [0, 1, 0],
+  inferior: [0, -1, 0],
+};
+
+export function upForViewDirection(dir) {
+  return Math.abs(dir[1]) > 0.97 ? [0, 0, dir[1] > 0 ? -1 : 1] : [0, 1, 0];
+}
+
+// --------------------------------------------------------------------------- anatomy catalog & anchors
+
+const s = (key, en, ru, latin, abbrEn, abbrRu, view, interior, noteEn, noteRu) => ({
+  key,
+  name: { en, ru },
+  latin: latin || null,
+  abbr: abbrEn ? { en: abbrEn, ru: abbrRu || abbrEn } : null,
+  view,
+  interior,
+  note: { en: noteEn, ru: noteRu },
+});
+
+/** Reference catalog mirroring CardioSimulator.Core/Domain/HeartAnatomy.cs. */
+export const ANATOMY_GROUPS = [
+  {
+    key: 'overview',
+    name: { en: 'Overview', ru: 'Общие сведения' },
+    structures: [
+      s('heart', 'Heart', 'Сердце', 'Cor', null, null, 'anterior', false,
+        'Four-chamber muscular pump in the middle mediastinum; ~2/3 lies left of the midline. ECG leads view its walls from 12 directions.',
+        'Четырёхкамерный мышечный насос в среднем средостении; около 2/3 лежит слева от срединной линии. 12 отведений ЭКГ смотрят на стенки с разных направлений.'),
+      s('heart_base', 'Base of the heart', 'Основание сердца', 'Basis cordis', null, null, 'posterior', false,
+        'Posterior-superior aspect formed mainly by the left atrium and great-vessel roots. Posterior MI mirrors in V1–V3 and elevates ST in V7–V9.',
+        'Задневерхняя часть, образованная в основном левым предсердием и корнями магистральных сосудов. Задний ИМ проявляется зеркально в V1–V3 и подъёмом ST в V7–V9.'),
+      s('apex', 'Apex of the heart', 'Верхушка сердца', 'Apex cordis', null, null, 'anterior', false,
+        'Formed by the left ventricle; points forwards, downwards and left (5th ICS). V4 sits roughly over the apex; LAD occlusion raises ST in V3–V6.',
+        'Образована левым желудочком; направлена вперёд, вниз и влево (5-е межреберье). V4 примерно над верхушкой; окклюзия ПМЖВ даёт подъём ST в V3–V6.'),
+      s('circulation', 'Blood flow & cycle', 'Кровоток и цикл', null, null, null, 'anterior', false,
+        'RA → RV → lungs → LA → LV → aorta. P = atrial depolarization, QRS = ventricular depolarization, T = ventricular repolarization.',
+        'ПП → ПЖ → лёгкие → ЛП → ЛЖ → аорта. P — деполяризация предсердий, QRS — желудочков, T — реполяризация желудочков.'),
+    ],
+  },
+  {
+    key: 'chambers',
+    name: { en: 'Chambers & septa', ru: 'Камеры и перегородки' },
+    structures: [
+      s('right_atrium', 'Right atrium', 'Правое предсердие', 'Atrium dextrum', 'RA', 'ПП', 'anterior', false,
+        'Receives SVC, IVC and coronary sinus; houses SA and AV nodes. Forms the first half of the P wave (P pulmonale ≥ 2.5 mm in II, III, aVF).',
+        'Принимает ВПВ, НПВ и венечный синус; содержит СА- и АВ-узлы. Формирует начало зубца P (P pulmonale ≥ 2,5 мм во II, III, aVF).'),
+      s('right_ventricle', 'Right ventricle', 'Правый желудочек', 'Ventriculus dexter', 'RV', 'ПЖ', 'anterior', false,
+        'Most anterior chamber behind the sternum; pumps into the pulmonary circulation. Faced by V1–V2 and right-sided leads V3R–V4R.',
+        'Самая передняя камера за грудиной; качает кровь в малый круг. На него смотрят V1–V2 и правые грудные V3R–V4R.'),
+      s('left_atrium', 'Left atrium', 'Левое предсердие', 'Atrium sinistrum', 'LA', 'ЛП', 'posterior', false,
+        'Most posterior chamber receiving four pulmonary veins. Forms the terminal P wave (P mitrale ≥ 120 ms, notched in II, deep negative terminal P in V1).',
+        'Самая задняя камера, принимает четыре лёгочные вены. Формирует конец P (P mitrale ≥ 120 мс, двугорбый во II, глубокая отрицательная фаза в V1).'),
+      s('left_ventricle', 'Left ventricle', 'Левый желудочек', 'Ventriculus sinister', 'LV', 'ЛЖ', 'left', false,
+        'Main systemic pump (wall 8–12 mm); dominates the QRS complex. Walls: septal V1–V2, anterior V3–V4, lateral I/aVL/V5–V6, inferior II/III/aVF.',
+        'Главный насос большого круга (стенка 8–12 мм); определяет QRS. Стенки: перегородка V1–V2, передняя V3–V4, боковая I/aVL/V5–V6, нижняя II/III/aVF.'),
+      s('interatrial_septum', 'Interatrial septum', 'Межпредсердная перегородка', 'Septum interatriale', 'IAS', 'МПП', 'anterior', true,
+        'Thin septum between the atria bearing the fossa ovalis. Secundum ASD often shows incomplete RBBB with right axis deviation.',
+        'Тонкая перегородка между предсердиями с овальной ямкой. Вторичный ДМПП часто даёт неполную БПНПГ с отклонением оси вправо.'),
+      s('interventricular_septum', 'Interventricular septum', 'Межжелудочковая перегородка', 'Septum interventriculare', 'IVS', 'МЖП', 'anterior', true,
+        'Carries the bundle of His and bundle branches; depolarizes left-to-right (small septal q in I, aVL, V5–V6). Anterior 2/3 supplied by LAD.',
+        'Несёт пучок Гиса и его ножки; возбуждается слева направо (малый септальный q в I, aVL, V5–V6). Передние 2/3 питает ПМЖВ.'),
+    ],
+  },
+  {
+    key: 'valves',
+    name: { en: 'Valves', ru: 'Клапаны' },
+    structures: [
+      s('tricuspid_valve', 'Tricuspid valve', 'Трёхстворчатый клапан', 'Valva tricuspidalis', 'TV', 'ТК', 'anterior', true,
+        'Three leaflets between RA and RV; septal leaflet borders the triangle of Koch next to the AV node and His bundle.',
+        'Три створки между ПП и ПЖ; септальная створка граничит с треугольником Коха рядом с АВ-узлом и пучком Гиса.'),
+      s('pulmonary_valve', 'Pulmonary valve', 'Клапан лёгочного ствола', 'Valva trunci pulmonalis', 'PV', 'КЛС', 'anterior', true,
+        'Three semilunar cusps at the RV outflow tract; closure gives P2 of S2. Stenosis loads the RV (tall R in V1, RAD).',
+        'Три полулунные заслонки выносящего тракта ПЖ; закрытие даёт P2 II тона. Стеноз перегружает ПЖ (высокий R в V1, отклонение оси вправо).'),
+      s('mitral_valve', 'Mitral valve', 'Митральный клапан', 'Valva mitralis', 'MV', 'МК', 'anterior', true,
+        'Two leaflets between LA and LV; closure is the main component of S1. Stenosis causes P mitrale and atrial fibrillation.',
+        'Две створки между ЛП и ЛЖ; закрытие — основа I тона. Стеноз даёт P mitrale и фибрилляцию предсердий.'),
+      s('aortic_valve', 'Aortic valve', 'Аортальный клапан', 'Valva aortae', 'AV', 'АК', 'anterior', true,
+        'Three semilunar cusps with the sinuses of Valsalva (coronary ostia) behind them; lies next to the His bundle.',
+        'Три полулунные заслонки с синусами Вальсальвы (устья коронаров) за ними; расположен рядом с пучком Гиса.'),
+      s('papillary_muscles', 'Papillary muscles & chordae', 'Сосочковые мышцы и хорды', 'Musculi papillares', null, null, 'anterior', true,
+        'Anchor AV valve leaflets against systole. Posteromedial muscle usually has single-vessel (PDA) supply and is vulnerable in inferior MI.',
+        'Удерживают створки АВ-клапанов в систолу. Заднемедиальная мышца обычно питается одной ветвью (ЗМЖВ) и уязвима при нижнем ИМ.'),
+      s('fibrous_skeleton', 'Fibrous skeleton', 'Фиброзный скелет сердца', 'Skeleton fibrosum cordis', null, null, 'anterior', true,
+        'Four valve rings insulating atria from ventricles; pierced only by the bundle of His. Accessory pathways crossing it cause WPW.',
+        'Четыре фиброзных кольца — изолятор между предсердиями и желудочками; пропускает лишь пучок Гиса. Дополнительные пути дают WPW.'),
+    ],
+  },
+  {
+    key: 'vessels',
+    name: { en: 'Great vessels', ru: 'Магистральные сосуды' },
+    structures: [
+      s('aorta', 'Aorta', 'Аорта', 'Aorta', null, null, 'anterior', false,
+        'Leaves LV behind the pulmonary trunk; diastolic elastic recoil drives coronary perfusion. Type A dissection can mimic inferior STEMI.',
+        'Отходит от ЛЖ позади лёгочного ствола; эластическая отдача в диастолу питает коронары. Расслоение типа A может имитировать нижний STEMI.'),
+      s('pulmonary_trunk', 'Pulmonary trunk', 'Лёгочный ствол', 'Truncus pulmonalis', null, null, 'anterior', false,
+        'Most anterior great vessel rising from RV infundibulum. PE shows sinus tachycardia, SI QIII TIII, RBBB and V1–V4 T inversion.',
+        'Самый передний магистральный сосуд из инфундибулума ПЖ. При ТЭЛА: синусовая тахикардия, SI QIII TIII, БПНПГ и инверсия T в V1–V4.'),
+      s('svc', 'Superior vena cava', 'Верхняя полая вена', 'Vena cava superior', 'SVC', 'ВПВ', 'anterior', false,
+        'Enters the upper right atrium where the SA node sits. Pacemaker leads enter via SVC.',
+        'Впадает в верхнюю часть ПП у СА-узла. Через неё проводят электроды кардиостимулятора.'),
+      s('ivc', 'Inferior vena cava', 'Нижняя полая вена', 'Vena cava inferior', 'IVC', 'НПВ', 'right', false,
+        'Enters the lower posterior right atrium. The cavotricuspid isthmus between IVC and tricuspid ring sustains typical atrial flutter.',
+        'Впадает в нижнезаднюю часть ПП. Кавотрикуспидальный перешеек между НПВ и трикуспидальным кольцом — звено типичного трепетания предсердий.'),
+      s('pulmonary_veins', 'Pulmonary veins', 'Лёгочные вены', 'Venae pulmonales', null, null, 'right', false,
+        'Four veins returning oxygenated blood to posterior LA. Ectopic triggers in their muscle sleeves initiate most paroxysmal AF.',
+        'Четыре вены приносят артериальную кровь в заднюю стенку ЛП. Эктопические очаги в их муфтах запускают большинство пароксизмов ФП.'),
+    ],
+  },
+  {
+    key: 'coronary',
+    name: { en: 'Coronary circulation', ru: 'Коронарное кровоснабжение' },
+    structures: [
+      s('left_main', 'Left main coronary artery', 'Ствол левой коронарной артерии', 'A. coronaria sinistra', 'LM', 'СЛКА', 'anterior', false,
+        'Short trunk dividing into LAD and LCx. Critical stenosis shows ST elevation in aVR (+ V1) with widespread ST depression.',
+        'Короткий ствол, делится на ПМЖВ и ОВ. Критический стеноз даёт подъём ST в aVR (+ V1) с распространённой депрессией ST.'),
+      s('lad', 'Left anterior descending', 'Передняя межжелудочковая ветвь', 'R. interventricularis anterior', 'LAD', 'ПМЖВ', 'anterior', false,
+        'Runs down the anterior interventricular groove to the apex; supplies anterior LV, anterior 2/3 septum. Occlusion: ST elevation V1–V4.',
+        'Идёт по передней межжелудочковой борозде к верхушке; питает переднюю стенку ЛЖ и 2/3 перегородки. Окклюзия: подъём ST в V1–V4.'),
+      s('lcx', 'Left circumflex artery', 'Огибающая ветвь', 'R. circumflexus', 'LCx', 'ОВ', 'left', false,
+        'Runs in the left AV groove to the lateral/posterior wall. Occlusion: lateral ST elevation (I, aVL, V5–V6) or posterior (V7–V9).',
+        'Идёт по левой венечной борозде к боковой/задней стенке. Окклюзия: подъём ST в I, aVL, V5–V6 или задний ИМ (V7–V9).'),
+      s('rca', 'Right coronary artery', 'Правая коронарная артерия', 'A. coronaria dextra', 'RCA', 'ПКА', 'right', false,
+        'Supplies RV, inferior LV wall and usually SA/AV nodes. Occlusion: inferior STEMI (II, III, aVF; III > II), often bradycardia/AV block.',
+        'Питает ПЖ, нижнюю стенку ЛЖ и обычно СА/АВ-узлы. Окклюзия: нижний STEMI (II, III, aVF; III > II), часты брадикардия и АВ-блокады.'),
+      s('coronary_dominance', 'Coronary dominance', 'Тип кровоснабжения', null, null, null, 'inferior', false,
+        'Named after the artery giving the PDA: ~70% right-dominant (RCA), ~20% co-dominant, ~10% left-dominant (LCx).',
+        'Называется по артерии, дающей ЗМЖВ: ~70 % правый (ПКА), ~20 % сбалансированный, ~10 % левый (ОВ).'),
+      s('coronary_sinus', 'Coronary sinus', 'Венечный синус', 'Sinus coronarius', 'CS', 'ВС', 'posterior', false,
+        'Drains cardiac veins into RA in the posterior AV groove; landmark of the triangle of Koch and route for CRT LV leads.',
+        'Собирает вены сердца в ПП по задней венечной борозде; ориентир треугольника Коха и путь для ЛЖ-электрода СРТ.'),
+    ],
+  },
+  {
+    key: 'wall',
+    name: { en: 'Heart wall', ru: 'Стенка сердца' },
+    structures: [
+      s('pericardium', 'Pericardium', 'Перикард', 'Pericardium', null, null, 'anterior', false,
+        'Fibrous + serous sac around the heart. Acute pericarditis causes diffuse concave ST elevation and PR depression.',
+        'Фиброзная и серозная оболочки вокруг сердца. Острый перикардит даёт диффузный вогнутый подъём ST и депрессию PR.'),
+      s('epicardium', 'Epicardium', 'Эпикард', 'Epicardium', null, null, 'anterior', false,
+        'Outer visceral serous layer carrying coronary vessels. Transmural injury reaching epicardium causes ST elevation.',
+        'Наружный висцеральный листок с коронарными сосудами. Трансмуральное повреждение до эпикарда вызывает подъём ST.'),
+      s('myocardium', 'Myocardium', 'Миокард', 'Myocardium', null, null, 'anterior', true,
+        'Contractile muscle layer (LV 8–12 mm, RV 3–5 mm). Mass shapes QRS voltage; necrosis leaves pathological Q waves.',
+        'Сократительный мышечный слой (ЛЖ 8–12 мм, ПЖ 3–5 мм). Масса определяет вольтаж QRS; некроз оставляет патологические зубцы Q.'),
+      s('endocardium', 'Endocardium', 'Эндокард', 'Endocardium', null, null, 'anterior', true,
+        'Smooth inner lining; houses the Purkinje network. Subendocardial ischaemia manifests as ST depression.',
+        'Гладкая внутренняя выстилка; под ней лежит сеть Пуркинье. Субэндокардиальная ишемия проявляется депрессией ST.'),
+    ],
+  },
+  {
+    key: 'conduction',
+    name: { en: 'Conduction system', ru: 'Проводящая система' },
+    structures: [
+      s('sa_node', 'Sinoatrial node', 'Синоатриальный узел', 'Nodus sinuatrialis', 'SAN', 'СА-узел', 'right', false,
+        'First-order pacemaker (60–100 bpm) at the SVC–RA junction; initiates the P wave.',
+        'Водитель ритма I порядка (60–100/мин) у устья ВПВ в ПП; запускает зубец P.'),
+      s('internodal_pathways', 'Internodal pathways', 'Межузловые пути', null, null, null, 'anterior', true,
+        'Conduct the impulse across both atria (Bachmann’s bundle to LA) in 80–100 ms.',
+        'Проводят импульс по обоим предсердиям (пучок Бахмана в ЛП) за 80–100 мс.'),
+      s('av_node', 'Atrioventricular node', 'Атриовентрикулярный узел', 'Nodus atrioventricularis', 'AVN', 'АВ-узел', 'anterior', true,
+        'In the triangle of Koch; provides physiological PR delay (120–200 ms) so atria fill ventricles.',
+        'В треугольнике Коха; обеспечивает физиологическую задержку PR (120–200 мс) для наполнения желудочков.'),
+      s('his_bundle', 'Bundle of His', 'Пучок Гиса', 'Fasciculus atrioventricularis', null, null, 'anterior', true,
+        'Sole normal electrical bridge through the fibrous skeleton from atria to ventricles.',
+        'Единственный в норме электрический мост через фиброзный скелет между предсердиями и желудочками.'),
+      s('bundle_branches', 'Bundle branches', 'Ножки пучка Гиса', 'Crus dextrum et sinistrum', null, null, 'anterior', true,
+        'Right and left (anterior/posterior fascicles) along the septum; blocks widen QRS ≥ 120 ms (RBBB / LBBB).',
+        'Правая и левая (передняя/задняя ветви) вдоль перегородки; блокады расширяют QRS ≥ 120 мс (БПНПГ / БЛНПГ).'),
+      s('purkinje_fibers', 'Purkinje fibres', 'Волокна Пуркинье', 'Rami subendocardiales', null, null, 'anterior', true,
+        'Fastest conducting subendocardial network (2–4 m/s); synchronizes ventricular contraction (QRS).',
+        'Самая быстрая субэндокардиальная сеть (2–4 м/с); синхронизирует сокращение желудочков (QRS).'),
+    ],
+  },
+];
+
+export const ANATOMY_BY_KEY = new Map();
+export const ANATOMY_GROUP_OF_KEY = new Map();
+for (const g of ANATOMY_GROUPS) {
+  for (const st of g.structures) {
+    ANATOMY_BY_KEY.set(st.key, st);
+    ANATOMY_GROUP_OF_KEY.set(st.key, g);
+  }
+}
+
+/**
+ * Parses heart.anatomy.json (tolerant, matching HeartAnatomyAnchors.Parse).
+ * Returns a Map<lowercaseKey, { key, position: [x,y,z], skin: 'whole'|'cutaway'|'both' }>.
+ */
+export function parseAnatomyAnchors(data) {
+  const result = new Map();
+  let obj = data;
+  if (typeof data === 'string') {
+    try { obj = JSON.parse(data); } catch { return result; }
+  }
+  if (!obj || typeof obj !== 'object' || !Array.isArray(obj.anchors)) return result;
+  for (const entry of obj.anchors) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (typeof entry.key !== 'string' || !entry.key.length) continue;
+    if (!Array.isArray(entry.position) || entry.position.length !== 3) continue;
+    if (!entry.position.every((v) => typeof v === 'number' && Number.isFinite(v))) continue;
+    const rawSkin = typeof entry.skin === 'string' ? entry.skin.toLowerCase() : 'whole';
+    const skin = rawSkin === 'both' ? 'both' : rawSkin === 'cutaway' ? 'cutaway' : 'whole';
+    const k = entry.key.toLowerCase();
+    if (!result.has(k)) {
+      result.set(k, { key: entry.key, position: [...entry.position], skin });
+    }
+  }
+  return result;
+}
+
+export function isAnatomySkinShown(skin, cutaway) {
+  if (skin === 'both') return true;
+  if (skin === 'cutaway') return !!cutaway;
+  return !cutaway;
+}
+
+// --------------------------------------------------------------------------- conduction & ECG
+
+export const CONDUCTION_STAGES = [
+  { key: 'sa',       en: 'SA node',                ru: 'СА-узел',                   arrivalMs: 0,
+    phaseEn: 'P wave — atrial depolarization',        phaseRu: 'Зубец P — деполяризация предсердий' },
+  { key: 'atria',    en: 'Atrial conduction',      ru: 'Проведение по предсердиям', arrivalMs: 60,
+    phaseEn: 'P wave — atrial depolarization',        phaseRu: 'Зубец P — деполяризация предсердий' },
+  { key: 'av',       en: 'AV node',                ru: 'АВ-узел',                   arrivalMs: 100,
+    phaseEn: 'PR segment — AV nodal delay',           phaseRu: 'Сегмент PR — задержка в АВ-узле' },
+  { key: 'his',      en: 'Bundle of His',          ru: 'Пучок Гиса',                arrivalMs: 170,
+    phaseEn: 'QRS — His–Purkinje conduction',         phaseRu: 'QRS — проведение по системе Гиса–Пуркинье' },
+  { key: 'bundles',  en: 'Bundle branches',        ru: 'Ножки пучка Гиса',          arrivalMs: 190,
+    phaseEn: 'QRS — bundle branches',                 phaseRu: 'QRS — ножки пучка Гиса' },
+  { key: 'purkinje', en: 'Purkinje fibers',        ru: 'Волокна Пуркинье',          arrivalMs: 210,
+    phaseEn: 'QRS — Purkinje network',                phaseRu: 'QRS — сеть Пуркинье' },
+  { key: 'apex',     en: 'Ventricular myocardium', ru: 'Миокард желудочков',        arrivalMs: 245,
+    phaseEn: 'QRS complete — ventricles depolarized', phaseRu: 'QRS завершён — желудочки деполяризованы' },
+];
+
+const STAGE_BY_KEY = new Map(CONDUCTION_STAGES.map((st) => [st.key, st]));
+
+/**
+ * Normalizes heart.conduction.json entries (handles both PascalCase from Windows sidecar and
+ * camelCase from asset-spec-3d-heart.md) sorted by arrivalMs.
+ */
+export function normalizeConductionNodes(raw) {
+  let list = raw;
+  if (typeof raw === 'string') {
+    try { list = JSON.parse(raw); } catch { return []; }
+  }
+  if (!Array.isArray(list)) return [];
+  const out = [];
+  for (const n of list) {
+    if (!n || typeof n !== 'object') continue;
+    const key = String(n.key ?? n.Key ?? '').toLowerCase();
+    const anchor = n.anchor ?? n.Anchor;
+    const arrivalMs = Number(n.arrivalMs ?? n.ArrivalMs);
+    if (!key || !Array.isArray(anchor) || anchor.length < 3 || !Number.isFinite(arrivalMs)) continue;
+    const coords = [Number(anchor[0]), Number(anchor[1]), Number(anchor[2])];
+    if (!coords.every(Number.isFinite)) continue;
+    const tmpl = STAGE_BY_KEY.get(key);
+    out.push({
+      key,
+      labelEn: n.labelEn ?? n.LabelEn ?? tmpl?.en ?? key,
+      labelRu: n.labelRu ?? n.LabelRu ?? tmpl?.ru ?? key,
+      anchor: coords,
+      arrivalMs,
+    });
+  }
+  out.sort((a, b) => a.arrivalMs - b.arrivalMs);
+  return out;
+}
+
+export function phaseCaptionForKey(key, lang = 'en') {
+  const st = STAGE_BY_KEY.get(String(key ?? '').toLowerCase());
+  if (!st) return '';
+  return lang === 'ru' ? st.phaseRu : st.phaseEn;
+}
+
+/**
+ * Samples the depolarization pulse at tMs into the cardiac cycle (matching ConductionPath.Sample).
+ * Returns { position: [x,y,z], stageIndex, key } or null during repolarisation/diastole.
+ */
+export function sampleConduction(nodes, tMs) {
+  if (!nodes || nodes.length === 0) return null;
+  const totalMs = nodes[nodes.length - 1].arrivalMs;
+  if (tMs <= nodes[0].arrivalMs) {
+    return { position: [...nodes[0].anchor], stageIndex: 0, key: nodes[0].key };
+  }
+  if (tMs >= totalMs) return null;
+  for (let i = 0; i < nodes.length - 1; i++) {
+    const a = nodes[i], b = nodes[i + 1];
+    if (tMs >= a.arrivalMs && tMs < b.arrivalMs) {
+      const f = b.arrivalMs > a.arrivalMs ? (tMs - a.arrivalMs) / (b.arrivalMs - a.arrivalMs) : 0;
+      return {
+        position: [
+          a.anchor[0] + (b.anchor[0] - a.anchor[0]) * f,
+          a.anchor[1] + (b.anchor[1] - a.anchor[1]) * f,
+          a.anchor[2] + (b.anchor[2] - a.anchor[2]) * f,
+        ],
+        stageIndex: i + 1,
+        key: b.key,
+      };
+    }
+  }
+  return null;
+}
+
+/** Conduction-anchored ECG timing matching Heart3DDialog.BuildEcgTiming. */
+export function buildEcgTiming(bpm, nodes = []) {
+  const rr = 60000 / clamp(bpm, 20, 300);
+  const nodeMs = (key, fallback) => {
+    const found = nodes.find((n) => n.key === key);
+    return found ? found.arrivalMs : fallback;
+  };
+  const tSa = nodeMs('sa', 0);
+  const tAv = nodeMs('av', 100);
+  const tPurkinje = nodeMs('purkinje', 210);
+  const tApex = nodeMs('apex', 245);
+
+  const pOn = tSa + 25;
+  const pOff = tAv + 35;
+  const pMu = (pOn + pOff) / 2;
+  const pSigma = Math.max((pOff - pOn) / 5, 4);
+
+  const qrsOn = tPurkinje;
+  const qrsOff = tApex + 55;
+  const qrsDur = Math.max(qrsOff - qrsOn, 40);
+  const k = qrsDur / 90;
+
+  const qt = Math.max(400 * Math.cbrt(rr / 1000), 220);
+  const tSigma = clamp(0.16 * (qt - qrsDur), 22, 55);
+  const tMu = Math.max(qrsOn + qt - 1.9 * tSigma, qrsOff + 40 + 2 * tSigma);
+
+  return {
+    cycleMs: rr,
+    pMu, pSigma,
+    qMu: qrsOn + 0.13 * qrsDur, qSigma: 8 * k,
+    rMu: qrsOn + 0.38 * qrsDur, rSigma: 9.5 * k,
+    sMu: qrsOn + 0.68 * qrsDur, sSigma: 11 * k,
+    tMu, tSigma,
+    qrsOnMs: qrsOn,
+    qrsOffMs: qrsOff,
+    tEndMs: tMu + 1.9 * tSigma,
+  };
+}
+
+function ecgBeat(u, k) {
+  const g = (mu, sigma) => Math.exp(-((u - mu) * (u - mu)) / (2 * sigma * sigma));
+  return 0.15 * g(k.pMu, k.pSigma)
+       - 0.07 * g(k.qMu, k.qSigma)
+       + 1.00 * g(k.rMu, k.rSigma)
+       - 0.22 * g(k.sMu, k.sSigma)
+       + 0.26 * g(k.tMu, k.tSigma);
+}
+
+/** Periodic ECG amplitude in mV at tMs into the cycle (matching Heart3DDialog.EcgSampleAt). */
+export function ecgSampleAt(tMs, timing) {
+  let sum = 0;
+  for (let n = -2; n <= 2; n++) sum += ecgBeat(tMs - n * timing.cycleMs, timing);
+  return sum;
+}
+
+// --------------------------------------------------------------------------- wavefront schemes & intensity
+
+const AP_UPSTROKE_MS = 10;
+const AP_PLATEAU_MS = 200;
+const AP_REPOL_MS = 100;
+
+export const WAVEFRONT_SCHEMES = {
+  classic: {
+    name: { en: 'Classic (blue→red)', ru: 'Классическая' },
+    stops: [[0, [0, 0, 1]], [1, [1, 0, 0]]],
+  },
+  thermal: {
+    name: { en: 'Thermal', ru: 'Тепловая' },
+    stops: [
+      [0, [0.02, 0.05, 0.30]], [0.35, [0, 0.65, 0.85]],
+      [0.65, [0.20, 0.85, 0.25]], [1, [1, 0.95, 0.20]],
+    ],
+  },
+  viridis: {
+    name: { en: 'Viridis', ru: 'Viridis' },
+    stops: [
+      [0, [0.27, 0, 0.33]], [0.35, [0.13, 0.44, 0.55]],
+      [0.70, [0.20, 0.71, 0.47]], [1, [0.99, 0.91, 0.14]],
+    ],
+  },
+  ice: {
+    name: { en: 'Ice', ru: 'Ледяная' },
+    stops: [[0, [0.01, 0.02, 0.12]], [1, [0.55, 0.88, 1]]],
+  },
+  fire: {
+    name: { en: 'Fire', ru: 'Огненная' },
+    stops: [[0, [0.08, 0, 0]], [0.5, [1, 0.25, 0]], [1, [1, 1, 0.65]]],
+  },
+};
+
+export function wavefrontIntensity(tSince) {
+  if (!Number.isFinite(tSince) || tSince < 0) return 0;
+  if (tSince < AP_UPSTROKE_MS) return tSince / AP_UPSTROKE_MS;
+  if (tSince < AP_UPSTROKE_MS + AP_PLATEAU_MS) return 1;
+  if (tSince < AP_UPSTROKE_MS + AP_PLATEAU_MS + AP_REPOL_MS) {
+    return 1 - (tSince - AP_UPSTROKE_MS - AP_PLATEAU_MS) / AP_REPOL_MS;
+  }
+  return 0;
+}
+
+export function sampleWavefrontScheme(schemeId, t, out = [0, 0, 0]) {
+  const stops = (WAVEFRONT_SCHEMES[schemeId] ?? WAVEFRONT_SCHEMES.classic).stops;
+  const u = clamp(t, 0, 1);
+  for (let i = 1; i < stops.length; i++) {
+    if (u <= stops[i][0]) {
+      const [p0, c0] = stops[i - 1], [p1, c1] = stops[i];
+      const f = p1 - p0 > 1e-6 ? (u - p0) / (p1 - p0) : 0;
+      out[0] = c0[0] + (c1[0] - c0[0]) * f;
+      out[1] = c0[1] + (c1[1] - c0[1]) * f;
+      out[2] = c0[2] + (c1[2] - c0[2]) * f;
+      return out;
+    }
+  }
+  const last = stops[stops.length - 1][1];
+  out[0] = last[0]; out[1] = last[1]; out[2] = last[2];
+  return out;
+}
+
+// --------------------------------------------------------------------------- SurfaceMesh & EikonalSolver (JS port)
+
+/**
+ * Welded indexed triangle surface (flat Float32Array positions + Int32Array triangles + CSR adjacency),
+ * ported from CardioSimulator.Core/Domain/SurfaceMesh.cs.
+ */
+export class SurfaceMesh {
+  constructor(positions, triangles) {
+    this.positions = positions;   // Float32Array length 3 * V
+    this.triangles = triangles;   // Int32Array length 3 * T
+    this.vertexCount = positions.length / 3;
+    this.triangleCount = triangles.length / 3;
+
+    const adjStart = new Int32Array(this.vertexCount + 1);
+    for (let i = 0; i < triangles.length; i++) adjStart[triangles[i] + 1]++;
+    for (let v = 0; v < this.vertexCount; v++) adjStart[v + 1] += adjStart[v];
+
+    const adjTriangles = new Int32Array(triangles.length);
+    const cursor = adjStart.slice(0, this.vertexCount);
+    for (let t = 0; t < this.triangleCount; t++) {
+      const b = t * 3;
+      adjTriangles[cursor[triangles[b]]++] = t;
+      adjTriangles[cursor[triangles[b + 1]]++] = t;
+      adjTriangles[cursor[triangles[b + 2]]++] = t;
+    }
+    this.adjStart = adjStart;
+    this.adjTriangles = adjTriangles;
+  }
+
+  /**
+   * Welds spatially coincident vertices within weldEpsilon into a connected graph.
+   * rawPositions: Float32Array (3 * rawCount), rawIndices: Int32Array/Uint32Array/Array.
+   * Returns { mesh: SurfaceMesh, rawToWelded: Int32Array }.
+   */
+  static weld(rawPositions, rawIndices, weldEpsilon) {
+    const rawCount = rawPositions.length / 3;
+    const rawToWelded = new Int32Array(rawCount);
+    const welded = [];
+
+    if (weldEpsilon > 0) {
+      const epsSq = weldEpsilon * weldEpsilon;
+      const invEps = 1 / weldEpsilon;
+      const grid = new Map();
+      for (let i = 0; i < rawCount; i++) {
+        const px = rawPositions[i * 3], py = rawPositions[i * 3 + 1], pz = rawPositions[i * 3 + 2];
+        const cx = Math.floor(px * invEps), cy = Math.floor(py * invEps), cz = Math.floor(pz * invEps);
+        let found = -1;
+        outer: for (let dx = -1; dx <= 1; dx++) {
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dz = -1; dz <= 1; dz++) {
+              const bucket = grid.get(`${cx + dx},${cy + dy},${cz + dz}`);
+              if (!bucket) continue;
+              for (let k = 0; k < bucket.length; k++) {
+                const wi = bucket[k];
+                const ddx = welded[wi * 3] - px, ddy = welded[wi * 3 + 1] - py, ddz = welded[wi * 3 + 2] - pz;
+                if (ddx * ddx + ddy * ddy + ddz * ddz <= epsSq) {
+                  found = wi;
+                  break outer;
+                }
+              }
+            }
+          }
+        }
+        if (found < 0) {
+          found = welded.length / 3;
+          welded.push(px, py, pz);
+          const key = `${cx},${cy},${cz}`;
+          let own = grid.get(key);
+          if (!own) { own = []; grid.set(key, own); }
+          own.push(found);
+        }
+        rawToWelded[i] = found;
+      }
+    } else {
+      const exact = new Map();
+      for (let i = 0; i < rawCount; i++) {
+        const px = rawPositions[i * 3], py = rawPositions[i * 3 + 1], pz = rawPositions[i * 3 + 2];
+        const key = `${px},${py},${pz}`;
+        let wi = exact.get(key);
+        if (wi === undefined) {
+          wi = welded.length / 3;
+          welded.push(px, py, pz);
+          exact.set(key, wi);
+        }
+        rawToWelded[i] = wi;
+      }
+    }
+
+    const inputTriCount = Math.floor(rawIndices.length / 3);
+    const triTmp = new Int32Array(inputTriCount * 3);
+    let triOut = 0;
+    for (let t = 0; t < inputTriCount; t++) {
+      const r0 = rawIndices[t * 3], r1 = rawIndices[t * 3 + 1], r2 = rawIndices[t * 3 + 2];
+      if (r0 < 0 || r0 >= rawCount || r1 < 0 || r1 >= rawCount || r2 < 0 || r2 >= rawCount) continue;
+      const a = rawToWelded[r0], b = rawToWelded[r1], c = rawToWelded[r2];
+      if (a === b || b === c || a === c) continue;
+      triTmp[triOut++] = a;
+      triTmp[triOut++] = b;
+      triTmp[triOut++] = c;
+    }
+
+    return {
+      mesh: new SurfaceMesh(Float32Array.from(welded), triTmp.subarray(0, triOut)),
+      rawToWelded,
+    };
+  }
+
+  nearestVertex(pt) {
+    if (this.vertexCount === 0) return -1;
+    const p = this.positions;
+    let best = 0;
+    let dx = p[0] - pt[0], dy = p[1] - pt[1], dz = p[2] - pt[2];
+    let bestSq = dx * dx + dy * dy + dz * dz;
+    for (let i = 1; i < this.vertexCount; i++) {
+      dx = p[i * 3] - pt[0]; dy = p[i * 3 + 1] - pt[1]; dz = p[i * 3 + 2] - pt[2];
+      const d = dx * dx + dy * dy + dz * dz;
+      if (d < bestSq) { bestSq = d; best = i; }
+    }
+    return best;
+  }
+
+  computeVertexNormals() {
+    const p = this.positions, tris = this.triangles;
+    const nrm = new Float32Array(this.vertexCount * 3);
+    for (let t = 0; t < this.triangleCount; t++) {
+      const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
+      const abx = p[b * 3] - p[a * 3], aby = p[b * 3 + 1] - p[a * 3 + 1], abz = p[b * 3 + 2] - p[a * 3 + 2];
+      const acx = p[c * 3] - p[a * 3], acy = p[c * 3 + 1] - p[a * 3 + 1], acz = p[c * 3 + 2] - p[a * 3 + 2];
+      const nx = aby * acz - abz * acy;
+      const ny = abz * acx - abx * acz;
+      const nz = abx * acy - aby * acx;
+      nrm[a * 3] += nx; nrm[a * 3 + 1] += ny; nrm[a * 3 + 2] += nz;
+      nrm[b * 3] += nx; nrm[b * 3 + 1] += ny; nrm[b * 3 + 2] += nz;
+      nrm[c * 3] += nx; nrm[c * 3 + 1] += ny; nrm[c * 3 + 2] += nz;
+    }
+    for (let i = 0; i < this.vertexCount; i++) {
+      const k = i * 3;
+      const len = Math.hypot(nrm[k], nrm[k + 1], nrm[k + 2]);
+      if (len > 1e-12) { nrm[k] /= len; nrm[k + 1] /= len; nrm[k + 2] /= len; }
+      else { nrm[k] = 0; nrm[k + 1] = 0; nrm[k + 2] = 1; }
+    }
+    return nrm;
+  }
+
+  computeVertexGradient(values) {
+    const p = this.positions, tris = this.triangles;
+    const grad = new Float32Array(this.vertexCount * 3);
+    const weight = new Float32Array(this.vertexCount);
+    for (let t = 0; t < this.triangleCount; t++) {
+      const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
+      const fa = values[a], fb = values[b], fc = values[c];
+      if (!Number.isFinite(fa) || !Number.isFinite(fb) || !Number.isFinite(fc)) continue;
+      const pax = p[a * 3], pay = p[a * 3 + 1], paz = p[a * 3 + 2];
+      const pbx = p[b * 3], pby = p[b * 3 + 1], pbz = p[b * 3 + 2];
+      const pcx = p[c * 3], pcy = p[c * 3 + 1], pcz = p[c * 3 + 2];
+      const abx = pbx - pax, aby = pby - pay, abz = pbz - paz;
+      const acx = pcx - pax, acy = pcy - pay, acz = pcz - paz;
+      const fnx = aby * acz - abz * acy;
+      const fny = abz * acx - abx * acz;
+      const fnz = abx * acy - aby * acx;
+      const twoArea = Math.hypot(fnx, fny, fnz);
+      if (twoArea < 1e-12) continue;
+      const nhx = fnx / twoArea, nhy = fny / twoArea, nhz = fnz / twoArea;
+      // edges opposite a (c-b), b (a-c), c (b-a)
+      const e0x = pcx - pbx, e0y = pcy - pby, e0z = pcz - pbz;
+      const e1x = pax - pcx, e1y = pay - pcy, e1z = paz - pcz;
+      const e2x = pbx - pax, e2y = pby - pay, e2z = pbz - paz;
+      const gx = (fa * (nhy * e0z - nhz * e0y) + fb * (nhy * e1z - nhz * e1y) + fc * (nhy * e2z - nhz * e2y)) / twoArea;
+      const gy = (fa * (nhz * e0x - nhx * e0z) + fb * (nhz * e1x - nhx * e1z) + fc * (nhz * e2x - nhx * e2z)) / twoArea;
+      const gz = (fa * (nhx * e0y - nhy * e0x) + fb * (nhx * e1y - nhy * e1x) + fc * (nhx * e2y - nhy * e2x)) / twoArea;
+      const area = twoArea * 0.5;
+      grad[a * 3] += gx * area; grad[a * 3 + 1] += gy * area; grad[a * 3 + 2] += gz * area; weight[a] += area;
+      grad[b * 3] += gx * area; grad[b * 3 + 1] += gy * area; grad[b * 3 + 2] += gz * area; weight[b] += area;
+      grad[c * 3] += gx * area; grad[c * 3 + 1] += gy * area; grad[c * 3 + 2] += gz * area; weight[c] += area;
+    }
+    for (let i = 0; i < this.vertexCount; i++) {
+      if (weight[i] > 1e-12) {
+        grad[i * 3] /= weight[i];
+        grad[i * 3 + 1] /= weight[i];
+        grad[i * 3 + 2] /= weight[i];
+      }
+    }
+    return grad;
+  }
+
+  solveLaplace(fixedMask, fixedValues, iterations = 200) {
+    const n = this.vertexCount;
+    const sets = Array.from({ length: n }, () => new Set());
+    const tris = this.triangles;
+    for (let t = 0; t < this.triangleCount; t++) {
+      const a = tris[t * 3], b = tris[t * 3 + 1], c = tris[t * 3 + 2];
+      sets[a].add(b); sets[a].add(c);
+      sets[b].add(a); sets[b].add(c);
+      sets[c].add(a); sets[c].add(b);
+    }
+    const start = new Int32Array(n + 1);
+    for (let i = 0; i < n; i++) start[i + 1] = start[i] + sets[i].size;
+    const nbr = new Int32Array(start[n]);
+    for (let i = 0; i < n; i++) {
+      let k = start[i];
+      for (const j of sets[i]) nbr[k++] = j;
+    }
+    const val = new Float32Array(n);
+    for (let i = 0; i < n; i++) val[i] = fixedMask[i] ? fixedValues[i] : 0;
+    for (let it = 0; it < iterations; it++) {
+      for (let i = 0; i < n; i++) {
+        if (fixedMask[i]) continue;
+        const s0 = start[i], e0 = start[i + 1];
+        if (e0 === s0) continue;
+        let acc = 0;
+        for (let k = s0; k < e0; k++) acc += val[nbr[k]];
+        val[i] = acc / (e0 - s0);
+      }
+    }
+    return val;
+  }
+}
+
+class MinHeap {
+  constructor() { this.ids = []; this.keys = []; }
+  get size() { return this.ids.length; }
+  push(id, key) {
+    let i = this.ids.length;
+    this.ids.push(id);
+    this.keys.push(key);
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this.keys[p] <= key) break;
+      this.ids[i] = this.ids[p];
+      this.keys[i] = this.keys[p];
+      i = p;
+    }
+    this.ids[i] = id;
+    this.keys[i] = key;
+  }
+  pop() {
+    const id = this.ids[0];
+    const lastId = this.ids.pop();
+    const lastKey = this.keys.pop();
+    const n = this.ids.length;
+    if (n > 0) {
+      let i = 0;
+      while (true) {
+        const l = i * 2 + 1, r = l + 1;
+        let sm = i;
+        if (l < n && this.keys[l] < (sm === i ? lastKey : this.keys[sm])) sm = l;
+        if (r < n && this.keys[r] < (sm === i ? lastKey : this.keys[sm])) sm = r;
+        if (sm === i) break;
+        this.ids[i] = this.ids[sm];
+        this.keys[i] = this.keys[sm];
+        i = sm;
+      }
+      this.ids[i] = lastId;
+      this.keys[i] = lastKey;
+    }
+    return id;
+  }
+}
+
+function twoPointUpdate(p, target, a, b, tA, tB, slowness) {
+  const tx = p[target * 3], ty = p[target * 3 + 1], tz = p[target * 3 + 2];
+  const eAx = p[a * 3] - tx, eAy = p[a * 3 + 1] - ty, eAz = p[a * 3 + 2] - tz;
+  const eBx = p[b * 3] - tx, eBy = p[b * 3 + 1] - ty, eBz = p[b * 3 + 2] - tz;
+  const m11 = eAx * eAx + eAy * eAy + eAz * eAz;
+  const m12 = eAx * eBx + eAy * eBy + eAz * eBz;
+  const m22 = eBx * eBx + eBy * eBy + eBz * eBz;
+  const det = m11 * m22 - m12 * m12;
+  if (det <= 1e-18) return Infinity;
+  const qa = (m11 + m22 - 2 * m12) / det;
+  const qB = (m22 * tA - m12 * tB - m12 * tA + m11 * tB) / det;
+  const qC = (tA * (m22 * tA - m12 * tB) + tB * (m11 * tB - m12 * tA)) / det - slowness * slowness;
+  const disc = qB * qB - qa * qC;
+  if (disc < 0 || qa <= 0) return Infinity;
+  const t0 = (qB + Math.sqrt(disc)) / qa;
+  if (t0 < tA || t0 < tB) return Infinity;
+  const dA = t0 - tA, dB = t0 - tB;
+  const lA = (m22 * dA - m12 * dB) / det;
+  const lB = (m11 * dB - m12 * dA) / det;
+  if (lA < 0 || lB < 0) return Infinity;
+  return t0;
+}
+
+/**
+ * Fast Marching eikonal solver |∇T| = 1/F on a SurfaceMesh (ported from EikonalSolver.cs).
+ * seeds: [{ vertexIndex, timeOffsetMs }], options: { defaultSpeed, blocked?: Uint8Array }.
+ */
+export function solveEikonal(mesh, seeds, { defaultSpeed = 1, blocked = null } = {}) {
+  const n = mesh.vertexCount;
+  const time = new Float32Array(n).fill(Infinity);
+  const state = new Uint8Array(n); // 0 Far, 1 Considered, 2 Accepted
+  const band = new MinHeap();
+  const p = mesh.positions, tris = mesh.triangles;
+  const adjStart = mesh.adjStart, adjTris = mesh.adjTriangles;
+
+  for (const seed of seeds) {
+    const v = seed.vertexIndex;
+    if (v < 0 || v >= n) continue;
+    if (blocked && blocked[v]) continue;
+    if (seed.timeOffsetMs < time[v]) {
+      time[v] = seed.timeOffsetMs;
+      state[v] = 1;
+      band.push(v, seed.timeOffsetMs);
+    }
+  }
+
+  const slowness = 1 / Math.max(defaultSpeed, 1e-9);
+
+  const updateVertex = (target, from, third) => {
+    if (state[target] === 2) return;
+    if (blocked && blocked[target]) return;
+    const dx = p[target * 3] - p[from * 3];
+    const dy = p[target * 3 + 1] - p[from * 3 + 1];
+    const dz = p[target * 3 + 2] - p[from * 3 + 2];
+    let cand = time[from] + Math.hypot(dx, dy, dz) * slowness;
+    if (state[third] === 2) {
+      const face = twoPointUpdate(p, target, from, third, time[from], time[third], slowness);
+      if (face < cand) cand = face;
+    }
+    if (cand < time[target]) {
+      time[target] = cand;
+      if (state[target] === 0) state[target] = 1;
+      band.push(target, cand);
+    }
+  };
+
+  while (band.size > 0) {
+    const u = band.pop();
+    if (state[u] === 2) continue;
+    state[u] = 2;
+    const s0 = adjStart[u], e0 = adjStart[u + 1];
+    for (let k = s0; k < e0; k++) {
+      const b = adjTris[k] * 3;
+      const a0 = tris[b], a1 = tris[b + 1], a2 = tris[b + 2];
+      let v1, v2;
+      if (a0 === u) { v1 = a1; v2 = a2; }
+      else if (a1 === u) { v1 = a0; v2 = a2; }
+      else { v1 = a0; v2 = a1; }
+      updateVertex(v1, u, v2);
+      updateVertex(v2, u, v1);
+    }
+  }
+  return time;
+}
+
+/** Rule-based epicardial fibre directions (ported from Heart3DDialog.ComputeFiberDirections). */
+export function computeFiberDirections(mesh, helixAngleDeg = -60) {
+  const n = mesh.vertexCount;
+  const p = mesh.positions;
+  if (n === 0) return new Float32Array(0);
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n; i++) { cx += p[i * 3]; cy += p[i * 3 + 1]; cz += p[i * 3 + 2]; }
+  cx /= n; cy /= n; cz /= n;
+
+  let vx = 0, vy = 0, vz = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = p[i * 3] - cx, dy = p[i * 3 + 1] - cy, dz = p[i * 3 + 2] - cz;
+    vx += dx * dx; vy += dy * dy; vz += dz * dz;
+  }
+  let ax = vx >= vy && vx >= vz ? 1 : 0;
+  let ay = ax === 0 && vy >= vz ? 1 : 0;
+  let az = ax === 0 && ay === 0 ? 1 : 0;
+  for (let it = 0; it < 30; it++) {
+    let rx = 0, ry = 0, rz = 0;
+    for (let i = 0; i < n; i++) {
+      const dx = p[i * 3] - cx, dy = p[i * 3 + 1] - cy, dz = p[i * 3 + 2] - cz;
+      const d = dx * ax + dy * ay + dz * az;
+      rx += dx * d; ry += dy * d; rz += dz * d;
+    }
+    const len = Math.hypot(rx, ry, rz);
+    if (len > 1e-9) { ax = rx / len; ay = ry / len; az = rz / len; }
+  }
+
+  const proj = new Float32Array(n);
+  let mn = Infinity, mx = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const v = (p[i * 3] - cx) * ax + (p[i * 3 + 1] - cy) * ay + (p[i * 3 + 2] - cz) * az;
+    proj[i] = v;
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+  }
+  const range = Math.max(mx - mn, 1e-6);
+  const lo = mn + 0.08 * range, hi = mx - 0.08 * range;
+  const mask = new Uint8Array(n);
+  const vals = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    if (proj[i] <= lo) { mask[i] = 1; vals[i] = 0; }
+    else if (proj[i] >= hi) { mask[i] = 1; vals[i] = 1; }
+  }
+  const phi = mesh.solveLaplace(mask, vals, 180);
+  const longAxis = mesh.computeVertexGradient(phi);
+  const normals = mesh.computeVertexNormals();
+  const theta = (helixAngleDeg * Math.PI) / 180;
+  const cos = Math.cos(theta), sin = Math.sin(theta);
+  const fiber = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const k = i * 3;
+    const nx = normals[k], ny = normals[k + 1], nz = normals[k + 2];
+    let lx = longAxis[k], ly = longAxis[k + 1], lz = longAxis[k + 2];
+    const dot = lx * nx + ly * ny + lz * nz;
+    lx -= nx * dot; ly -= ny * dot; lz -= nz * dot;
+    const l = Math.hypot(lx, ly, lz);
+    if (l < 1e-6) continue;
+    lx /= l; ly /= l; lz /= l;
+    const crossX = ny * lz - nz * ly;
+    const crossY = nz * lx - nx * lz;
+    const crossZ = nx * ly - ny * lx;
+    fiber[k] = lx * cos + crossX * sin;
+    fiber[k + 1] = ly * cos + crossY * sin;
+    fiber[k + 2] = lz * cos + crossZ * sin;
+  }
+  return fiber;
+}
+
+/** Builds streamline line-segment endpoints + per-endpoint activation times. */
+export function buildStreamlines(mesh, activation, directions, lengthScale, maxSegments = 5000) {
+  const normals = mesh.computeVertexNormals();
+  const half = Math.max(lengthScale * 0.011, 1e-4);
+  const lift = lengthScale * 0.003;
+  const n = mesh.vertexCount;
+  const stride = Math.max(1, Math.floor(n / maxSegments));
+  const p = mesh.positions;
+  const pos = [];
+  const acts = [];
+  for (let v = 0; v < n; v += stride) {
+    const t = activation[v];
+    if (!Number.isFinite(t)) continue;
+    const k = v * 3;
+    let dx = directions[k], dy = directions[k + 1], dz = directions[k + 2];
+    const len = Math.hypot(dx, dy, dz);
+    if (len < 1e-6) continue;
+    dx /= len; dy /= len; dz /= len;
+    const px = p[k] + normals[k] * lift;
+    const py = p[k + 1] + normals[k + 1] * lift;
+    const pz = p[k + 2] + normals[k + 2] * lift;
+    pos.push(px - dx * half, py - dy * half, pz - dz * half, px + dx * half, py + dy * half, pz + dz * half);
+    acts.push(t, t);
+  }
+  return { positions: Float32Array.from(pos), activation: Float32Array.from(acts) };
+}
+
+// --------------------------------------------------------------------------- pure state resolver
+
+/**
+ * Resolves high-level viewer state against model capabilities into concrete display intent.
+ * Pure function (mirroring MatrSim's resolveState) so tests can assert mode & toggle rules.
+ */
+export function resolveViewState(caps = {}, state = {}) {
+  const mode = ['anatomy', 'leads', 'conduction', 'acs'].includes(state.mode) ? state.mode : 'anatomy';
+  const cutaway = !!state.cutaway;
+  const hasAuthoredCutaway = !!caps.hasAuthoredCutaway;
+  const hasScaffold = !!caps.hasScaffold;
+  const leadsScheme = hasScaffold && !!state.leadsScheme;
+  const xray = !!state.xray;
+  const infarct = caps.hasInfarct ? clamp(state.infarct ?? 0, 0, 1) : 0;
+  const bpm = clamp(Math.round(state.bpm ?? 75), 40, 180);
+  const speed = clamp(state.speed ?? 0.5, 0.01, 1);
+  const cutPosition = clamp(state.cutPosition ?? 0.5, 0, 1);
+  const wavefront = !!caps.hasConduction && !!state.wavefront;
+  const streamlines = !!caps.hasConduction && !!state.streamlines;
+  const pathwayGlyph = !!caps.hasConduction && !!state.pathwayGlyph;
+  const scheme = WAVEFRONT_SCHEMES[state.wavefrontScheme] ? state.wavefrontScheme : 'classic';
+  const orientation = state.streamlineOrientation === 'fiber' ? 'fiber' : 'propagation';
+  const showOuterSkin = !(hasAuthoredCutaway && cutaway);
+  const showCutawaySkin = hasAuthoredCutaway && cutaway;
+  const useRuntimeClip = !hasAuthoredCutaway && cutaway;
+
+  return {
+    mode,
+    cutaway,
+    showOuterSkin,
+    showCutawaySkin,
+    useRuntimeClip,
+    cutPosition,
+    leadsScheme,
+    xray,
+    infarct,
+    bpm,
+    speed,
+    wavefront,
+    streamlines,
+    pathwayGlyph,
+    wavefrontScheme: scheme,
+    streamlineOrientation: orientation,
+  };
+}
+
+// --------------------------------------------------------------------------- Three.js driver
+
+const SILHOUETTE_ALPHA = 0.20;
+const XRAY_ALPHA = 0.28;
+const LEADS_FRAME_PADDING = 1.15;
+const INFARCT_BLOCK_THRESHOLD = 0.4;
+
+/**
+ * Drives shared/3d/heart.glb (and optional sidecars) with Three.js.
+ * Pass THREE in so the host page owns module resolution.
+ */
+export class HeartModelDriver {
+  constructor(THREE, gltf, sidecars = {}) {
+    this.THREE = THREE;
+    this.gltf = gltf;
+    this.root = gltf.scene;
+    this.problems = [];
+
+    this.meshesByRole = { outer: [], cutaway: [], silhouette: [], leads: [], coronary: [], conduction: [] };
+    this.allMeshes = [];
+    this.originalMatState = new Map();
+    this.infarctMaterials = [];
+    this.infarctMeshes = new Set();
+    this.uInfarctProgress = { value: 0 };
+
+    // Optional animation clip ('beat' per asset-spec-3d-heart.md §4.3)
+    this.mixer = gltf.animations?.length ? new THREE.AnimationMixer(this.root) : null;
+    this.beatClip = gltf.animations?.find((c) => c.name.toLowerCase() === 'beat') ?? gltf.animations?.[0] ?? null;
+    this.beatAction = null;
+    if (this.mixer && this.beatClip) {
+      this.beatAction = this.mixer.clipAction(this.beatClip);
+      this.beatAction.play();
+      this.beatAction.paused = true;
+    }
+
+    // Sidecars
+    this.anatomyAnchors = parseAnatomyAnchors(sidecars.anatomy ?? null);
+    this.conductionNodes = normalizeConductionNodes(sidecars.conduction ?? null);
+    this.hotspots = Array.isArray(sidecars.hotspots) ? sidecars.hotspots : [];
+    this.infarctTex = sidecars.infarctTex ?? null;
+    this.maskTex = sidecars.maskTex ?? null;
+    this.maskPixels = sidecars.maskPixels ?? null; // { data: Uint8Array, width, height }
+    this.loadedSidecars = sidecars.loadedSidecars ?? [];
+
+    // Runtime clipping plane (fallback when model lacks authored cutaway)
+    this.clipPlane = new THREE.Plane(new THREE.Vector3(0, 0, -1), 0);
+
+    // Wavefront state
+    this.wavefrontCache = new Map();
+    this.activeSolution = null;
+    this.preWavefrontMaterials = new Map();
+    this.wavefrontMaterial = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      vertexColors: true,
+      roughness: 0.55,
+      metalness: 0.05,
+    });
+
+    // Overlay scene group (conduction pathway, pulse, streamlines)
+    this.overlayGroup = new THREE.Group();
+    this.overlayGroup.name = 'CardioSim_Overlays';
+    this.root.add(this.overlayGroup);
+
+    this.pathwayGroup = new THREE.Group();
+    this.pathwayGroup.visible = false;
+    this.overlayGroup.add(this.pathwayGroup);
+
+    this.pulseMesh = null;
+    this.streamlineLines = null;
+
+    this._classifyAndSetup();
+    this._setupInfarctShader();
+    this._buildConductionVisuals();
+
+    this.last = null;
+    this._solvedKey = null;
+  }
+
+  get capabilities() {
+    return {
+      hasAuthoredCutaway: this.meshesByRole.cutaway.length > 0 && this.meshesByRole.outer.length > 0,
+      hasScaffold: this.meshesByRole.silhouette.length > 0 || this.meshesByRole.leads.length > 0,
+      hasInfarct: !!(this.infarctTex && this.maskTex && this.infarctMaterials.length > 0),
+      hasConduction: this.conductionNodes.length >= 2,
+      hasAnatomyPins: this.anatomyAnchors.size > 0,
+      hasHotspots: this.hotspots.length > 0,
+      hasBeatClip: !!this.beatClip,
+    };
+  }
+
+  _classifyAndSetup() {
+    const { THREE } = this;
+    this.root.updateMatrixWorld(true);
+    this.heartBox = new THREE.Box3();
+    this.fullBox = new THREE.Box3();
+
+    const matUsers = new Map();
+    this.root.traverse((o) => {
+      if (!o.isMesh) return;
+      const role = classifyMesh(o.name);
+      this.meshesByRole[role].push(o);
+      this.allMeshes.push({ mesh: o, role });
+      this.fullBox.expandByObject(o);
+
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if (!matUsers.has(m)) matUsers.set(m, new Set());
+        matUsers.get(m).add(role);
+      }
+
+      if (role === 'outer' || role === 'coronary' || role === 'conduction') {
+        this.heartBox.expandByObject(o);
+      }
+      if (role === 'silhouette' || role === 'leads' || role === 'cutaway') {
+        o.visible = false;
+      }
+    });
+
+    if (this.heartBox.isEmpty()) this.heartBox.copy(this.fullBox);
+
+    this.heartCentroid = this.heartBox.getCenter(new THREE.Vector3());
+    const heartSize = this.heartBox.getSize(new THREE.Vector3());
+    this.heartMaxDim = Math.max(heartSize.x, heartSize.y, heartSize.z) || 0.12;
+
+    this.sceneCentroid = this.fullBox.getCenter(new THREE.Vector3());
+    const sceneSize = this.fullBox.getSize(new THREE.Vector3());
+    this.sceneMaxDim = Math.max(sceneSize.x, sceneSize.y, sceneSize.z) || this.heartMaxDim;
+
+    // Torso framing for ECG leads scheme (matching Heart3DDialog.ComputeLeadsFraming)
+    this._computeLeadsFraming();
+
+    // Make Human_Silhouette permanently translucent (matching MakeSilhouetteTranslucent)
+    for (const mesh of this.meshesByRole.silhouette) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (!m) continue;
+        const roles = matUsers.get(m);
+        if (roles && roles.size > 1) continue;
+        m.transparent = true;
+        m.opacity = SILHOUETTE_ALPHA;
+        m.depthWrite = false;
+        m.side = THREE.FrontSide;
+        if ('roughness' in m && m.roughness < 0.4) m.roughness = 0.65;
+        m.needsUpdate = true;
+      }
+      mesh.renderOrder = 2;
+    }
+
+    // Polish non-textured lead/text materials so roughness=0 doesn't glint darkly without an envmap
+    for (const mesh of this.meshesByRole.leads) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const m of mats) {
+        if (!m) continue;
+        if ('roughness' in m && !m.roughnessMap && m.roughness < 0.25) m.roughness = 0.45;
+        m.needsUpdate = true;
+      }
+    }
+
+    // Snapshot original material properties for heart meshes (outer, cutaway, coronary, conduction)
+    for (const role of ['outer', 'cutaway', 'coronary', 'conduction']) {
+      for (const mesh of this.meshesByRole[role]) {
+        const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+        for (const m of mats) {
+          if (!m || this.originalMatState.has(m)) continue;
+          this.originalMatState.set(m, {
+            transparent: m.transparent,
+            opacity: m.opacity,
+            depthWrite: m.depthWrite,
+            side: m.side,
+          });
+        }
+      }
+    }
+  }
+
+  _computeLeadsFraming() {
+    const { THREE } = this;
+    if (this.meshesByRole.leads.length === 0) {
+      this.leadsCentroid = this.sceneCentroid.clone();
+      this.leadsMaxDim = this.sceneMaxDim;
+      return;
+    }
+    const box = new THREE.Box3();
+    for (const m of [...this.meshesByRole.leads, ...this.meshesByRole.outer]) box.expandByObject(m);
+    const sz = box.getSize(new THREE.Vector3());
+    let maxDim = LEADS_FRAME_PADDING * Math.max(sz.x, sz.y, sz.z);
+    let centroid = box.getCenter(new THREE.Vector3());
+    const cap = 6 * this.heartMaxDim;
+    if (maxDim > cap) {
+      centroid = this.heartCentroid.clone();
+      maxDim = cap;
+    }
+    this.leadsCentroid = centroid;
+    this.leadsMaxDim = maxDim;
+  }
+
+  _setupInfarctShader() {
+    if (!this.infarctTex || !this.maskTex) return;
+    const seen = new Set();
+    for (const mesh of this.meshesByRole.outer) {
+      const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
+      for (const mat of mats) {
+        if (!mat || !mat.map) continue;
+        this.infarctMeshes.add(mesh);
+        if (seen.has(mat)) continue;
+        seen.add(mat);
+        this.infarctMaterials.push(mat);
+
+        this.infarctTex.flipY = mat.map.flipY;
+        this.maskTex.flipY = mat.map.flipY;
+        this.infarctTex.needsUpdate = true;
+        this.maskTex.needsUpdate = true;
+
+        const uInfarct = { value: this.infarctTex };
+        const uMask = { value: this.maskTex };
+        const uProgress = this.uInfarctProgress;
+
+        mat.onBeforeCompile = (shader) => {
+          shader.uniforms.uInfarct = uInfarct;
+          shader.uniforms.uMask = uMask;
+          shader.uniforms.uProgress = uProgress;
+          shader.fragmentShader =
+            `uniform sampler2D uInfarct;\nuniform sampler2D uMask;\nuniform float uProgress;\n` +
+            shader.fragmentShader;
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <map_fragment>',
+            `#include <map_fragment>
+            {
+              float _infW = texture2D(uMask, vMapUv).r * uProgress;
+              vec3 _infCol = texture2D(uInfarct, vMapUv).rgb;
+              diffuseColor.rgb = mix(diffuseColor.rgb, _infCol, _infW);
+            }`,
+          );
+        };
+        mat.customProgramCacheKey = () => 'cardiosim_infarct_v1';
+        mat.needsUpdate = true;
+      }
+    }
+  }
+
+  _buildConductionVisuals() {
+    const { THREE } = this;
+    const nodes = this.conductionNodes;
+    if (nodes.length < 2) return;
+
+    const nodeRadius = Math.max(this.heartMaxDim * 0.02, 0.0012);
+    const tubeRadius = Math.max(this.heartMaxDim * 0.0075, 0.0005);
+    const goldMat = new THREE.MeshStandardMaterial({
+      color: 0xf2bf26,
+      emissive: 0x73540d,
+      emissiveIntensity: 0.85,
+      roughness: 0.35,
+      metalness: 0.25,
+    });
+
+    const pts = nodes.map((n) => new THREE.Vector3(...n.anchor));
+    const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.25);
+    const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 64, tubeRadius, 10, false), goldMat);
+    tube.renderOrder = 3;
+    this.pathwayGroup.add(tube);
+
+    const sphereGeo = new THREE.SphereGeometry(nodeRadius, 14, 14);
+    for (const n of nodes) {
+      const sp = new THREE.Mesh(sphereGeo, goldMat);
+      sp.position.set(...n.anchor);
+      sp.name = `CondNode_${n.key}`;
+      sp.renderOrder = 3;
+      this.pathwayGroup.add(sp);
+    }
+
+    const pulseRadius = Math.max(this.heartMaxDim * 0.032, 0.002);
+    const pulseMat = new THREE.MeshStandardMaterial({
+      color: 0xfff259,
+      emissive: 0xffe033,
+      emissiveIntensity: 2.2,
+      roughness: 0.2,
+    });
+    this.pulseMesh = new THREE.Mesh(new THREE.SphereGeometry(pulseRadius, 16, 16), pulseMat);
+    this.pulseMesh.visible = false;
+    this.pulseMesh.renderOrder = 4;
+    this.overlayGroup.add(this.pulseMesh);
+  }
+
+  /** Samples the loaded grayscale infarct mask at glTF UV (u, v) in [0, 1]. */
+  sampleMask(u, v) {
+    const mp = this.maskPixels;
+    if (!mp || mp.width <= 0 || mp.height <= 0) return 0;
+    const uu = u - Math.floor(u);
+    const vv = v - Math.floor(v);
+    const x = Math.min(mp.width - 1, Math.floor(uu * mp.width));
+    const y = Math.min(mp.height - 1, Math.floor(vv * mp.height));
+    return mp.data[y * mp.width + x] / 255;
+  }
+
+  /** Lazily solves (and caches) the eikonal wavefront + streamlines for the currently visible skin. */
+  ensureWavefront(resolved) {
+    if (!this.capabilities.hasConduction) return null;
+    if (!resolved.wavefront && !resolved.streamlines) return null;
+
+    const infarctBucket = this.maskPixels ? Math.round(resolved.infarct * 10) : 0;
+    const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}|${resolved.streamlineOrientation}`;
+    if (this._solvedKey === key && this.activeSolution) return this.activeSolution;
+
+    const targetMeshes = resolved.showCutawaySkin ? this.meshesByRole.cutaway : this.meshesByRole.outer;
+    if (targetMeshes.length === 0) return null;
+
+    let cached = this.wavefrontCache.get(key);
+    if (!cached) {
+      cached = this._solveWavefrontFor(targetMeshes, infarctBucket / 10, resolved.streamlineOrientation);
+      if (this.wavefrontCache.size >= 8) {
+        const oldest = this.wavefrontCache.keys().next().value;
+        this.wavefrontCache.delete(oldest);
+      }
+      this.wavefrontCache.set(key, cached);
+    }
+
+    this.activeSolution = cached;
+    this._solvedKey = key;
+    this._installStreamlineGeometry(cached, resolved.wavefrontScheme);
+    return cached;
+  }
+
+  _solveWavefrontFor(meshes, infarctProgress, orientation) {
+    const { THREE } = this;
+    const snapshots = [];
+    let totalVerts = 0;
+    let totalIndices = 0;
+    const v3 = new THREE.Vector3();
+
+    this.root.updateMatrixWorld(true);
+    for (const mesh of meshes) {
+      const geo = mesh.geometry;
+      const posAttr = geo.attributes.position;
+      if (!posAttr) continue;
+      const count = posAttr.count;
+      const world = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) {
+        v3.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
+        world[i * 3] = v3.x; world[i * 3 + 1] = v3.y; world[i * 3 + 2] = v3.z;
+      }
+      const idxAttr = geo.index;
+      let indices;
+      if (idxAttr) {
+        indices = idxAttr.array;
+      } else {
+        const usable = count - (count % 3);
+        indices = new Int32Array(usable);
+        for (let i = 0; i < usable; i++) indices[i] = i;
+      }
+      const uvAttr = this.infarctMeshes.has(mesh) ? geo.attributes.uv : null;
+      snapshots.push({ mesh, world, indices, uvAttr, base: totalVerts });
+      totalVerts += count;
+      totalIndices += indices.length;
+    }
+
+    const allPos = new Float32Array(totalVerts * 3);
+    const allIdx = new Int32Array(totalIndices);
+    let idxCursor = 0;
+    for (const snap of snapshots) {
+      allPos.set(snap.world, snap.base * 3);
+      for (let i = 0; i < snap.indices.length; i++) allIdx[idxCursor++] = snap.indices[i] + snap.base;
+    }
+
+    const defaultSpeed = Math.max(this.heartMaxDim / 100, 1e-4);
+    const weldEps = Math.max(this.heartMaxDim * 1e-4, 1e-6);
+    const { mesh: surf, rawToWelded } = SurfaceMesh.weld(allPos, allIdx, weldEps);
+
+    let blocked = null;
+    if (infarctProgress > 0 && this.maskPixels) {
+      const blk = new Uint8Array(surf.vertexCount);
+      let anyBlocked = false;
+      for (const snap of snapshots) {
+        if (!snap.uvAttr) continue;
+        for (let i = 0; i < snap.uvAttr.count; i++) {
+          const mv = this.sampleMask(snap.uvAttr.getX(i), snap.uvAttr.getY(i));
+          if (mv * infarctProgress >= INFARCT_BLOCK_THRESHOLD) {
+            blk[rawToWelded[snap.base + i]] = 1;
+            anyBlocked = true;
+          }
+        }
+      }
+      if (anyBlocked) blocked = blk;
+    }
+
+    const seeds = [];
+    for (const node of this.conductionNodes) {
+      const v = surf.nearestVertex(node.anchor);
+      if (v < 0) continue;
+      const gap = Math.hypot(
+        node.anchor[0] - surf.positions[v * 3],
+        node.anchor[1] - surf.positions[v * 3 + 1],
+        node.anchor[2] - surf.positions[v * 3 + 2],
+      );
+      seeds.push({ vertexIndex: v, timeOffsetMs: node.arrivalMs + gap / defaultSpeed });
+    }
+
+    const weldedTimes = solveEikonal(surf, seeds, { defaultSpeed, blocked });
+    const meshTimes = new Map();
+    for (const snap of snapshots) {
+      const count = snap.world.length / 3;
+      const times = new Float32Array(count);
+      for (let i = 0; i < count; i++) times[i] = weldedTimes[rawToWelded[snap.base + i]];
+      meshTimes.set(snap.mesh, times);
+    }
+
+    const directions = orientation === 'fiber'
+      ? computeFiberDirections(surf)
+      : surf.computeVertexGradient(weldedTimes);
+    const streamlines = buildStreamlines(surf, weldedTimes, directions, this.heartMaxDim);
+    return { meshTimes, streamlines, weldedVertices: surf.vertexCount };
+  }
+
+  _installStreamlineGeometry(solution, schemeId) {
+    const { THREE } = this;
+    if (this.streamlineLines) {
+      this.overlayGroup.remove(this.streamlineLines);
+      this.streamlineLines.geometry.dispose();
+      this.streamlineLines = null;
+    }
+    const { positions, activation } = solution.streamlines;
+    if (positions.length === 0) return;
+    const colors = new Float32Array(positions.length);
+    const rest = sampleWavefrontScheme(schemeId, 0);
+    for (let i = 0; i < activation.length; i++) {
+      colors[i * 3] = rest[0]; colors[i * 3 + 1] = rest[1]; colors[i * 3 + 2] = rest[2];
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.LineBasicMaterial({ vertexColors: true });
+    this.streamlineLines = new THREE.LineSegments(geo, mat);
+    this.streamlineLines.renderOrder = 3;
+    this.overlayGroup.add(this.streamlineLines);
+  }
+
+  _restoreWavefrontMaterials() {
+    for (const [mesh, origMat] of this.preWavefrontMaterials.entries()) {
+      mesh.material = origMat;
+      if (mesh.geometry.attributes.color) mesh.geometry.deleteAttribute('color');
+    }
+    this.preWavefrontMaterials.clear();
+  }
+
+  _applyWavefrontMaterials(solution) {
+    const { THREE } = this;
+    for (const [mesh, times] of solution.meshTimes.entries()) {
+      if (!this.preWavefrontMaterials.has(mesh)) {
+        this.preWavefrontMaterials.set(mesh, mesh.material);
+      }
+      mesh.material = this.wavefrontMaterial;
+      if (!mesh.geometry.attributes.color || mesh.geometry.attributes.color.count !== times.length) {
+        mesh.geometry.setAttribute('color', new THREE.BufferAttribute(new Float32Array(times.length * 3), 3));
+      }
+    }
+  }
+
+  /** Updates runtime clipping plane from camera look direction (only used when model has no authored cutaway). */
+  updateRuntimeCutPlane(camera, cutPosition) {
+    if (!this.last?.useRuntimeClip) return;
+    const { THREE } = this;
+    const view = new THREE.Vector3();
+    camera.getWorldDirection(view);
+    if (view.lengthSq() < 1e-12) view.set(0, 0, -1);
+    view.normalize();
+
+    const mn = this.heartBox.min, mx = this.heartBox.max;
+    let near = Infinity, far = -Infinity;
+    const corner = new THREE.Vector3();
+    for (let i = 0; i < 8; i++) {
+      corner.set((i & 1) ? mx.x : mn.x, (i & 2) ? mx.y : mn.y, (i & 4) ? mx.z : mn.z);
+      const d = view.dot(corner);
+      if (d < near) near = d;
+      if (d > far) far = d;
+    }
+    const span = Math.max(far - near, 1e-6);
+    const margin = span * 1e-3;
+    const depth = (near - margin) + cutPosition * (span + 2 * margin);
+    // Three.js Plane keeps dot(normal, x) + constant >= 0; we keep dot(view, x) >= depth
+    this.clipPlane.set(view, -depth);
+  }
+
+  /** Applies resolved viewer state to the Three.js scene. */
+  apply(state, camera = null) {
+    const { THREE } = this;
+    const prev = this.last;
+    const r = resolveViewState(this.capabilities, state);
+    this.last = r;
+
+    // 1. Skins & scaffold visibility
+    for (const m of this.meshesByRole.outer) m.visible = r.showOuterSkin;
+    for (const m of this.meshesByRole.cutaway) m.visible = r.showCutawaySkin;
+    for (const m of this.meshesByRole.silhouette) m.visible = r.leadsScheme;
+    for (const m of this.meshesByRole.leads) m.visible = r.leadsScheme;
+
+    // 2. Infarct shader uniform
+    this.uInfarctProgress.value = r.infarct;
+
+    // 3. Wavefront material swap / restore (must run before X-ray so wavefront material gets alpha too)
+    const skinSwapped = prev && prev.showCutawaySkin !== r.showCutawaySkin;
+    if (!r.wavefront || skinSwapped) {
+      this._restoreWavefrontMaterials();
+    }
+    const sol = this.ensureWavefront(r);
+    if (r.wavefront && sol) {
+      this._applyWavefrontMaterials(sol);
+    }
+
+    // 4. Streamlines & static conduction pathway glyph
+    this.pathwayGroup.visible = r.pathwayGlyph;
+    if (this.streamlineLines) {
+      this.streamlineLines.visible = r.streamlines && !!sol;
+    }
+
+    // 5. X-ray translucency & runtime clipping planes on heart meshes
+    const planes = r.useRuntimeClip ? [this.clipPlane] : [];
+    const applyMatFlags = (mat, orig) => {
+      mat.clippingPlanes = planes;
+      if (r.xray) {
+        mat.transparent = true;
+        mat.opacity = XRAY_ALPHA;
+        mat.depthWrite = false;
+      } else if (orig) {
+        mat.transparent = orig.transparent;
+        mat.opacity = orig.opacity;
+        mat.depthWrite = orig.depthWrite;
+      } else {
+        mat.transparent = false;
+        mat.opacity = 1;
+        mat.depthWrite = true;
+      }
+      mat.side = r.useRuntimeClip ? THREE.DoubleSide : (orig ? orig.side : THREE.FrontSide);
+      mat.needsUpdate = true;
+    };
+
+    for (const [mat, orig] of this.originalMatState.entries()) applyMatFlags(mat, orig);
+    applyMatFlags(this.wavefrontMaterial, null);
+
+    if (r.useRuntimeClip && camera) this.updateRuntimeCutPlane(camera, r.cutPosition);
+
+    return r;
+  }
+
+  /**
+   * Advances dynamic conduction visuals (pulse sphere, wavefront vertex colors, streamline colors,
+   * and optional glTF 'beat' clip) for cycle time tMs (0..cycleMs).
+   */
+  updateConduction(tMs, cycleMs, playing, lang = 'en') {
+    const r = this.last;
+    if (!r) return { phaseText: '' };
+
+    // Optional glTF 'beat' clip synced to cycle fraction
+    if (this.beatAction && this.beatClip) {
+      this.beatAction.time = playing ? (tMs / cycleMs) * this.beatClip.duration : 0;
+      this.mixer.update(0);
+    }
+
+    let phaseText = '';
+    if (playing && this.capabilities.hasConduction) {
+      const sample = sampleConduction(this.conductionNodes, tMs);
+      if (sample && this.pulseMesh) {
+        this.pulseMesh.position.set(...sample.position);
+        this.pulseMesh.visible = true;
+        phaseText = phaseCaptionForKey(sample.key, lang);
+      } else {
+        if (this.pulseMesh) this.pulseMesh.visible = false;
+        const timing = buildEcgTiming(r.bpm, this.conductionNodes);
+        phaseText = tMs < timing.tEndMs
+          ? (lang === 'ru' ? 'Реполяризация (T)' : 'Repolarisation (T)')
+          : (lang === 'ru' ? 'Диастола' : 'Diastole');
+      }
+    } else if (this.pulseMesh) {
+      this.pulseMesh.visible = false;
+    }
+
+    // Recolor wavefront & streamlines (either live at tMs, or at resting/current snapshot when paused)
+    const sol = this.activeSolution;
+    const rgb = [0, 0, 0];
+    if (r.wavefront && sol) {
+      for (const [mesh, times] of sol.meshTimes.entries()) {
+        const colAttr = mesh.geometry.attributes.color;
+        if (!colAttr) continue;
+        const arr = colAttr.array;
+        for (let i = 0; i < times.length; i++) {
+          let intensity = 0;
+          if (playing && Number.isFinite(times[i])) {
+            let tSince = tMs - times[i];
+            if (tSince < 0) tSince += cycleMs;
+            intensity = wavefrontIntensity(tSince);
+          }
+          sampleWavefrontScheme(r.wavefrontScheme, intensity, rgb);
+          arr[i * 3] = rgb[0]; arr[i * 3 + 1] = rgb[1]; arr[i * 3 + 2] = rgb[2];
+        }
+        colAttr.needsUpdate = true;
+      }
+    }
+
+    if (r.streamlines && sol && this.streamlineLines) {
+      const colAttr = this.streamlineLines.geometry.attributes.color;
+      const arr = colAttr.array;
+      const acts = sol.streamlines.activation;
+      for (let i = 0; i < acts.length; i++) {
+        let intensity = 0;
+        if (playing && Number.isFinite(acts[i])) {
+          let tSince = tMs - acts[i];
+          if (tSince < 0) tSince += cycleMs;
+          intensity = wavefrontIntensity(tSince);
+        }
+        sampleWavefrontScheme(r.wavefrontScheme, intensity, rgb);
+        arr[i * 3] = rgb[0]; arr[i * 3 + 1] = rgb[1]; arr[i * 3 + 2] = rgb[2];
+      }
+      colAttr.needsUpdate = true;
+    }
+
+    return { phaseText };
+  }
+
+  /** Meshes that count as visible heart tissue for anatomy-pin occlusion raycasting. */
+  visibleHeartMeshes() {
+    const out = [];
+    for (const role of ['outer', 'cutaway', 'coronary', 'conduction']) {
+      for (const m of this.meshesByRole[role]) if (m.visible) out.push(m);
+    }
+    return out;
+  }
+}

@@ -1,0 +1,1004 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CardioSim 3D Preview</title>
+<!--
+  Three.js preview of shared/3d/heart.glb and its sidecars, driven the way the app drives it,
+  through shared/3d/runtime/cardiosim3d.js: whole/cutaway skins (hear / heart_half), ECG leads
+  scaffold (Human_Silhouette + ECG_Leads_*), anatomy pins (heart.anatomy.json), conduction pathway
+  and travelling depolarization pulse (heart.conduction.json), eikonal wavefront + streamlines,
+  synchronized reference ECG strip, and anterior-apical infarct texture blending + scar block
+  (heart.infarct.jpg + heart.mask.png).
+
+  Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
+  python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
+  Query params: ?model=<url>&mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru
+  Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .info().
+-->
+<style>
+  :root {
+    --bg: #f5f5f5; --panel: rgba(255, 255, 255, .94); --text: #1d2228; --muted: #5f6974;
+    --line: #d5dae0; --accent: #b9475a; --blue: #3b7cc4; --ok: #2f8a4f; --track: #e6e9ed;
+  }
+  :root[data-theme="dark"] {
+    --bg: #0a0d11; --panel: rgba(18, 22, 28, .94); --text: #dfe5ec; --muted: #8d99a6;
+    --line: #2b323b; --accent: #e7959b; --blue: #6aa7e8; --ok: #3dcc77; --track: #2a323d;
+  }
+  html, body {
+    margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
+    font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  canvas.webgl { display: block; }
+  #panel {
+    position: fixed; top: 12px; left: 12px; width: 312px; max-height: calc(100% - 24px); overflow: auto;
+    box-sizing: border-box; padding: 12px 14px; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; z-index: 10; backdrop-filter: blur(6px);
+  }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h1 { font-size: 14px; margin: 0; }
+  h2 {
+    font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
+    color: var(--muted); margin: 13px 0 6px;
+  }
+  .row { display: grid; grid-template-columns: 76px 1fr 54px; align-items: center; gap: 6px; margin: 4px 0; }
+  .row output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  input[type=range]:disabled { opacity: .5; }
+  input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+  label.check { display: flex; align-items: center; gap: 7px; margin: 3px 0; cursor: pointer; }
+  label.check.disabled { opacity: .5; cursor: default; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
+  .btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0; }
+  button, select {
+    font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 8px; cursor: pointer;
+  }
+  button:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--accent); }
+  button:disabled, select:disabled { opacity: .45; cursor: default; }
+  button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  select { width: 100%; margin: 2px 0; }
+  #ecgWrap {
+    margin: 6px 0 4px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
+    background: #fff5f5; position: relative; height: 64px;
+  }
+  #ecgCanvas { width: 100%; height: 64px; display: block; }
+  #ecgMeta {
+    position: absolute; right: 5px; bottom: 2px; font-size: 9px; color: #b07a7a;
+    pointer-events: none; font-variant-numeric: tabular-nums;
+  }
+  #phaseText { color: var(--muted); font-size: 12px; min-height: 17px; }
+  .hint { color: var(--muted); font-size: 12px; }
+  .hidden { display: none !important; }
+  #info {
+    margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); white-space: pre-wrap;
+    color: var(--muted); font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace;
+  }
+  #status {
+    position: fixed; right: 14px; bottom: 12px; color: var(--muted); z-index: 8;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px;
+    font-size: 12px;
+  }
+  #phaseBanner {
+    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9;
+    background: rgba(24, 28, 34, .82); color: #fff; padding: 5px 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; pointer-events: none; letter-spacing: .01em;
+  }
+  #anatomyCard {
+    position: fixed; right: 14px; bottom: 48px; width: 300px; max-width: calc(100% - 350px);
+    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px;
+    z-index: 9; backdrop-filter: blur(6px);
+  }
+  #anatomyCard .cardHead { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
+  #anatomyCard .cardTitle { font-weight: 600; font-size: 13px; }
+  #anatomyCard .cardSub { color: var(--muted); font-style: italic; font-size: 11.5px; margin-top: 1px; }
+  #anatomyCard .cardNote { margin-top: 6px; font-size: 12px; line-height: 1.45; }
+  #anatomyCard .cardClose { border: 0; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--muted); }
+  #pins { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+  .pin {
+    position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+    width: 24px; height: 24px; border-radius: 50%; padding: 0;
+    background: var(--blue); color: #fff; border: 2px solid #fff;
+    font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 1px 4px rgba(0,0,0,.35); transition: opacity .12s;
+  }
+  .pin.selected { width: 29px; height: 29px; font-size: 12px; background: #fff; color: var(--blue); border-color: var(--blue); z-index: 6; }
+  .pin.occluded { opacity: .42; }
+  .pinLabel {
+    position: absolute; transform: translate(18px, -50%); pointer-events: none; z-index: 6;
+    background: rgba(24, 28, 34, .85); color: #fff; padding: 2px 8px; border-radius: 4px;
+    font-size: 12px; font-weight: 600; white-space: nowrap;
+  }
+  .pinLabel.occluded { opacity: .7; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="pins"></div>
+<div id="phaseBanner" class="hidden"></div>
+<div id="anatomyCard" class="hidden">
+  <div class="cardHead">
+    <div>
+      <div class="cardTitle" id="cardTitle"></div>
+      <div class="cardSub" id="cardSub"></div>
+    </div>
+    <button class="cardClose" id="cardClose" title="Close">×</button>
+  </div>
+  <div class="cardNote" id="cardNote"></div>
+</div>
+
+<div id="panel">
+  <div class="head">
+    <h1>CardioSim heart model</h1>
+    <button id="langBtn" title="Switch EN / RU labels">EN</button>
+  </div>
+
+  <h2>Mode</h2>
+  <div class="btns" id="modes">
+    <button data-mode="anatomy">Anatomy</button>
+    <button data-mode="leads">ECG Leads</button>
+    <button data-mode="conduction">Conduction</button>
+    <button data-mode="acs">ACS / Infarct</button>
+  </div>
+
+  <h2>Anatomy</h2>
+  <select id="anatomyGroup"></select>
+  <select id="anatomyStructure"></select>
+  <label class="check"><input id="showPins" type="checkbox" checked> Show anatomy pins</label>
+
+  <h2>Conduction</h2>
+  <div class="btns">
+    <button id="playBtn">▶ Start</button>
+    <select id="speed" style="width:auto">
+      <option value="1">×1</option>
+      <option value="0.5" selected>×0.5</option>
+      <option value="0.2">×0.2</option>
+      <option value="0.1">×0.1</option>
+      <option value="0.05">×0.05</option>
+      <option value="0.01">×0.01</option>
+    </select>
+    <button id="resetCond" title="Reset cycle">↺</button>
+  </div>
+  <div class="row"><span>Rate</span><input id="bpm" type="range" min="40" max="180" step="1" value="75"><output id="bpm_out">75 bpm</output></div>
+  <div id="ecgWrap"><canvas id="ecgCanvas"></canvas><div id="ecgMeta">25 mm/s · 5 mm/mV</div></div>
+  <div id="phaseText"></div>
+  <div class="grid2" style="margin-top:4px">
+    <label class="check"><input id="pathwayGlyph" type="checkbox"> Pathway</label>
+    <label class="check"><input id="wavefront" type="checkbox"> Wavefront</label>
+    <label class="check"><input id="streamlines" type="checkbox"> Streamlines</label>
+  </div>
+  <div class="row" id="schemeRow"><span>Colours</span><select id="wavefrontScheme"></select><span></span></div>
+  <div class="row" id="orientRow"><span>Lines</span>
+    <select id="streamlineOrientation">
+      <option value="propagation">By wave</option>
+      <option value="fiber">By fibres</option>
+    </select><span></span>
+  </div>
+
+  <h2>Infarct (ACS)</h2>
+  <div class="btns">
+    <button id="infarctPlayBtn">▶ Develop infarct</button>
+    <span class="hint" id="infarctLabel" style="align-self:center">Healthy myocardium</span>
+  </div>
+  <div class="row"><span>Infarct</span><input id="infarct" type="range" min="0" max="1" step="0.01" value="0"><output id="infarct_out">0%</output></div>
+
+  <h2>View</h2>
+  <div id="cams" class="btns"></div>
+  <div class="grid2">
+    <label class="check"><input id="cutaway" type="checkbox"> Cut in half</label>
+    <label class="check"><input id="xray" type="checkbox"> X-ray view</label>
+    <label class="check"><input id="leadsScheme" type="checkbox"> ECG leads</label>
+    <label class="check"><input id="dark" type="checkbox"> Dark bg</label>
+  </div>
+  <div class="row hidden" id="cutPosRow"><span>Cut pos</span><input id="cutPosition" type="range" min="0" max="1" step="0.01" value="0.5"><output id="cutPosition_out">50%</output></div>
+
+  <div id="info"></div>
+</div>
+<div id="status">Loading…</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import {
+  ANATOMY_BY_KEY,
+  ANATOMY_GROUPS,
+  ANATOMY_GROUP_OF_KEY,
+  HeartModelDriver,
+  VIEW_DIRECTIONS,
+  WAVEFRONT_SCHEMES,
+  buildEcgTiming,
+  clamp,
+  ecgSampleAt,
+  isAnatomySkinShown,
+  upForViewDirection,
+} from '../../runtime/cardiosim3d.js';
+
+const $ = (id) => document.getElementById(id);
+const params = new URLSearchParams(location.search);
+const MODEL = params.get('model') || '../../heart.glb';
+const BG = { light: '#f5f5f5', dark: '#0a0d11' };
+
+// ---------------------------------------------------------------- renderer, camera, lights (Heart3DDialog rig)
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.localClippingEnabled = true;
+renderer.domElement.className = 'webgl';
+document.body.prepend(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(BG.light);
+
+const camera = new THREE.PerspectiveCamera(45, 1, 0.002, 50);
+camera.position.set(0, 0, 0.25);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+
+// Camera-relative rig + subtle world sun pair (mirrors Heart3DDialog.BuildHeartViewport)
+scene.add(new THREE.HemisphereLight(0xffffff, 0x8a939c, 0.95));
+const camLights = [
+  { pos: [-0.45,  0.35, 1.00], intensity: 1.85 }, // key
+  { pos: [ 0.55, -0.25, 0.85], intensity: 1.10 }, // fill
+  { pos: [ 1.00,  0.10, 0.30], intensity: 0.65 }, // wrap right
+  { pos: [-1.00,  0.10, 0.30], intensity: 0.65 }, // wrap left
+];
+for (const cfg of camLights) {
+  const l = new THREE.DirectionalLight(0xffffff, cfg.intensity);
+  l.position.set(...cfg.pos);
+  l.target.position.set(0, 0, -1);
+  camera.add(l, l.target);
+}
+scene.add(camera);
+
+const worldSun = new THREE.DirectionalLight(0xffffff, 0.70);
+worldSun.position.set(-0.50, 0.75, 0.55);
+scene.add(worldSun);
+const worldCounter = new THREE.DirectionalLight(0xffffff, 0.35);
+worldCounter.position.set(0.70, -0.35, -0.60);
+scene.add(worldCounter);
+
+let ready = false;
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  if (ready) {
+    drawEcgStrip();
+    updatePins(true);
+  }
+}
+addEventListener('resize', resize);
+resize();
+
+// ---------------------------------------------------------------- sidecar loading (all optional)
+const baseUrl = MODEL.replace(/\.[^/.?#]+(\?.*)?$/, '');
+const loadedSidecars = [];
+const missingSidecars = [];
+
+async function fetchOptionalJson(suffix) {
+  try {
+    const res = await fetch(`${baseUrl}.${suffix}`);
+    if (!res.ok) { missingSidecars.push(suffix); return null; }
+    const data = await res.json();
+    loadedSidecars.push(suffix);
+    return data;
+  } catch {
+    missingSidecars.push(suffix);
+    return null;
+  }
+}
+
+function loadOptionalImage(suffixes) {
+  return new Promise((resolve) => {
+    let idx = 0;
+    const tryNext = () => {
+      if (idx >= suffixes.length) { resolve(null); return; }
+      const suffix = suffixes[idx++];
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => { loadedSidecars.push(suffix); resolve({ img, suffix }); };
+      img.onerror = tryNext;
+      img.src = `${baseUrl}.${suffix}`;
+    };
+    tryNext();
+  });
+}
+
+function imageToTexture(img, colorSpace) {
+  const tex = new THREE.Texture(img);
+  tex.colorSpace = colorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.flipY = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+function imageToGrayPixels(img) {
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  ctx.drawImage(img, 0, 0);
+  const rgba = ctx.getImageData(0, 0, w, h).data;
+  const gray = new Uint8Array(w * h);
+  for (let i = 0; i < gray.length; i++) gray[i] = rgba[i * 4];
+  return { data: gray, width: w, height: h };
+}
+
+$('status').textContent = `Loading ${MODEL}…`;
+
+let gltf;
+try {
+  gltf = await new GLTFLoader().loadAsync(MODEL);
+} catch (e) {
+  $('status').textContent = `Could not load ${MODEL}: ${e.message}`;
+  throw e;
+}
+
+const [anatomyJson, conductionJson, hotspotsJson, infarctImg, maskImg] = await Promise.all([
+  fetchOptionalJson('anatomy.json'),
+  fetchOptionalJson('conduction.json'),
+  fetchOptionalJson('hotspots.json'),
+  loadOptionalImage(['infarct.jpg', 'infarct.jpeg', 'infarct.png']),
+  loadOptionalImage(['mask.png', 'mask.jpg', 'mask.jpeg']),
+]);
+if (!infarctImg) missingSidecars.push('infarct.*');
+if (!maskImg) missingSidecars.push('mask.*');
+
+const sidecars = {
+  anatomy: anatomyJson,
+  conduction: conductionJson,
+  hotspots: hotspotsJson,
+  infarctTex: infarctImg ? imageToTexture(infarctImg.img, THREE.SRGBColorSpace) : null,
+  maskTex: maskImg ? imageToTexture(maskImg.img, THREE.NoColorSpace) : null,
+  maskPixels: maskImg ? imageToGrayPixels(maskImg.img) : null,
+  loadedSidecars,
+};
+
+scene.add(gltf.scene);
+const driver = new HeartModelDriver(THREE, gltf, sidecars);
+const caps = driver.capabilities;
+
+// ---------------------------------------------------------------- camera presets & smooth orbit
+let orbitAnim = null;
+controls.addEventListener('start', () => { orbitAnim = null; });
+
+function frameView(name, instant = false) {
+  const isLeads = name === 'leads';
+  const dirArr = VIEW_DIRECTIONS[name] ?? VIEW_DIRECTIONS.anterior;
+  const target = isLeads ? driver.leadsCentroid : driver.heartCentroid;
+  const maxDim = isLeads ? driver.leadsMaxDim : driver.heartMaxDim;
+  const dist = maxDim * 1.6;
+  const dir = new THREE.Vector3(...dirArr).normalize();
+  const up = new THREE.Vector3(...upForViewDirection(dirArr));
+
+  camera.near = Math.max(0.001, dist * 0.01);
+  camera.far = (dist + Math.max(driver.sceneMaxDim, maxDim)) * 6;
+  camera.updateProjectionMatrix();
+
+  if (instant) {
+    orbitAnim = null;
+    controls.target.copy(target);
+    camera.position.copy(target).addScaledVector(dir, dist);
+    camera.up.copy(up);
+    controls.update();
+    return;
+  }
+
+  const startOffset = camera.position.clone().sub(controls.target);
+  const startDist = startOffset.length() || dist;
+  const startDir = startOffset.lengthSq() > 1e-12 ? startOffset.normalize() : dir.clone();
+  orbitAnim = {
+    t0: performance.now(),
+    dur: 550,
+    startTarget: controls.target.clone(),
+    endTarget: target.clone(),
+    startDir,
+    endDir: dir,
+    startDist,
+    endDist: dist,
+    startUp: camera.up.clone().normalize(),
+    endUp: up,
+  };
+}
+
+function stepOrbitAnim(now) {
+  if (!orbitAnim) return;
+  const a = orbitAnim;
+  const raw = clamp((now - a.t0) / a.dur, 0, 1);
+  const s = raw < 0.5 ? 4 * raw * raw * raw : 1 - ((-2 * raw + 2) ** 3) / 2;
+
+  const dot = clamp(a.startDir.dot(a.endDir), -1, 1);
+  let curDir;
+  if (dot > 0.99999) {
+    curDir = a.endDir.clone();
+  } else {
+    const axis = new THREE.Vector3().crossVectors(a.startDir, a.endDir);
+    if (axis.lengthSq() < 1e-10) {
+      axis.crossVectors(a.startDir, new THREE.Vector3(0, 1, 0));
+      if (axis.lengthSq() < 1e-10) axis.crossVectors(a.startDir, new THREE.Vector3(1, 0, 0));
+    }
+    axis.normalize();
+    const q = new THREE.Quaternion().setFromAxisAngle(axis, Math.acos(dot) * s);
+    curDir = a.startDir.clone().applyQuaternion(q).normalize();
+  }
+  const dist = a.startDist + (a.endDist - a.startDist) * s;
+  controls.target.lerpVectors(a.startTarget, a.endTarget, s);
+  camera.position.copy(controls.target).addScaledVector(curDir, dist);
+  const up = a.startUp.clone().lerp(a.endUp, s);
+  up.addScaledVector(curDir, -up.dot(curDir));
+  camera.up.copy(up.lengthSq() > 1e-8 ? up.normalize() : a.endUp);
+  controls.update();
+
+  if (raw >= 1) {
+    camera.up.copy(a.endUp);
+    orbitAnim = null;
+  }
+}
+
+// ---------------------------------------------------------------- viewer state
+const state = {
+  lang: params.get('lang') === 'ru' ? 'ru' : 'en',
+  mode: 'anatomy',
+  cutaway: false,
+  cutPosition: 0.5,
+  xray: false,
+  leadsScheme: false,
+  dark: false,
+  infarct: 0,
+  infarctPlaying: false,
+  infarctStart: 0,
+  infarctFrom: 0,
+  playing: false,
+  bpm: 75,
+  speed: 0.5,
+  cycleTimeMs: 0,
+  pathwayGlyph: false,
+  wavefront: false,
+  streamlines: false,
+  wavefrontScheme: 'classic',
+  streamlineOrientation: 'propagation',
+  anatomyGroup: ANATOMY_GROUPS[0].key,
+  anatomyKey: '',
+  showPins: true,
+};
+
+function setDark(dark) {
+  state.dark = !!dark;
+  scene.background.set(state.dark ? BG.dark : BG.light);
+  document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
+  $('dark').checked = state.dark;
+}
+
+function setMode(mode, { frame = true } = {}) {
+  if (!['anatomy', 'leads', 'conduction', 'acs'].includes(mode)) return;
+  state.mode = mode;
+  state.leadsScheme = mode === 'leads' && caps.hasScaffold;
+  if (mode === 'conduction') {
+    state.cutaway = true;
+    state.pathwayGlyph = caps.hasConduction;
+  } else if (mode === 'anatomy') {
+    const sel = ANATOMY_BY_KEY.get(state.anatomyKey);
+    state.cutaway = !!sel?.interior;
+  } else {
+    state.cutaway = false;
+  }
+  syncUI();
+  apply();
+  if (frame) frameView(state.leadsScheme ? 'leads' : 'anterior');
+}
+
+function selectAnatomy(key, { orbit = true } = {}) {
+  const st = key ? ANATOMY_BY_KEY.get(key) : null;
+  state.anatomyKey = st ? st.key : '';
+  if (st) {
+    const grp = ANATOMY_GROUP_OF_KEY.get(st.key);
+    if (grp && grp.key !== state.anatomyGroup) {
+      state.anatomyGroup = grp.key;
+      populateAnatomyStructures();
+    }
+    state.cutaway = st.interior;
+    showAnatomyCard(st);
+    apply();
+    if (orbit) frameView(st.view);
+  } else {
+    $('anatomyCard').classList.add('hidden');
+  }
+  syncUI();
+  updatePins(true);
+}
+
+function showAnatomyCard(st) {
+  const lang = state.lang;
+  $('cardTitle').textContent = st.name[lang];
+  const subParts = [st.latin, st.abbr?.[lang]].filter(Boolean);
+  $('cardSub').textContent = subParts.join(' · ');
+  $('cardSub').classList.toggle('hidden', subParts.length === 0);
+  $('cardNote').textContent = st.note[lang];
+  $('anatomyCard').classList.remove('hidden');
+}
+
+function setPlaying(on) {
+  state.playing = !!on && caps.hasConduction;
+  $('playBtn').textContent = state.playing ? '⏸ Pause' : '▶ Start';
+  $('playBtn').classList.toggle('on', state.playing);
+  if (!state.playing) {
+    $('phaseBanner').classList.add('hidden');
+    $('phaseText').textContent = '';
+    driver.updateConduction(state.cycleTimeMs, 60000 / state.bpm, false, state.lang);
+    drawEcgStrip();
+  }
+}
+
+function setInfarctPlaying(on) {
+  if (!caps.hasInfarct) return;
+  if (on) {
+    if (state.infarct >= 0.999) state.infarct = 0;
+    state.infarctPlaying = true;
+    state.infarctFrom = state.infarct;
+    state.infarctStart = performance.now();
+  } else {
+    state.infarctPlaying = false;
+  }
+  $('infarctPlayBtn').textContent = state.infarctPlaying ? '⏸ Pause' : '▶ Develop infarct';
+  $('infarctPlayBtn').classList.toggle('on', state.infarctPlaying);
+}
+
+function apply() {
+  driver.apply(state, camera);
+  const cycleMs = 60000 / state.bpm;
+  driver.updateConduction(state.cycleTimeMs, cycleMs, state.playing, state.lang);
+  $('cutPosRow').classList.toggle('hidden', !driver.last?.useRuntimeClip);
+  showInfo();
+  updatePins(true);
+}
+
+// ---------------------------------------------------------------- reference ECG strip (Heart3DDialog port)
+function drawEcgStrip() {
+  const canvas = $('ecgCanvas');
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const w = canvas.clientWidth || 280;
+  const h = canvas.clientHeight || 64;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  // Pink ECG paper + 1mm/5mm grid
+  ctx.fillStyle = '#fff5f5';
+  ctx.fillRect(0, 0, w, h);
+  const cell = 5;
+  const bold = cell * 5;
+  for (let x = 0; x <= w; x += cell) {
+    const isB = x % bold === 0;
+    ctx.strokeStyle = isB ? '#f9bdbd' : '#fde4e4';
+    ctx.lineWidth = isB ? 1 : 0.5;
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+  }
+  for (let y = 0; y <= h; y += cell) {
+    const isB = y % bold === 0;
+    ctx.strokeStyle = isB ? '#f9bdbd' : '#fde4e4';
+    ctx.lineWidth = isB ? 1 : 0.5;
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+  }
+
+  const timing = buildEcgTiming(state.bpm, driver.conductionNodes);
+  const pxPerSec = 25 * cell; // 25 mm/s
+  const mvPx = 4.2 * cell;
+  const baseline = h * 0.65;
+  const cursorX = w * 0.70;
+
+  ctx.strokeStyle = '#111';
+  ctx.lineWidth = 1.4;
+  ctx.beginPath();
+  for (let x = 0; x <= w; x += 0.75) {
+    const dtMs = ((x - cursorX) / pxPerSec) * 1000;
+    const tMs = ((state.cycleTimeMs + dtMs) % timing.cycleMs + timing.cycleMs) % timing.cycleMs;
+    const y = baseline - ecgSampleAt(tMs, timing) * mvPx;
+    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+
+  if (state.playing) {
+    ctx.strokeStyle = 'rgba(192, 57, 43, 0.75)';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath(); ctx.moveTo(cursorX, 0); ctx.lineTo(cursorX, h); ctx.stroke();
+  }
+}
+
+// ---------------------------------------------------------------- anatomy pins & occlusion raycast
+const raycaster = new THREE.Raycaster();
+const pinOcclusion = new Map();
+let lastOccAt = 0;
+const pinsHost = $('pins');
+
+function updatePins(forceOcclusion = false) {
+  pinsHost.innerHTML = '';
+  if (!state.showPins || (!caps.hasAnatomyPins && !caps.hasHotspots)) return;
+
+  const grp = ANATOMY_GROUPS.find((g) => g.key === state.anatomyGroup) ?? ANATOMY_GROUPS[0];
+  const camPos = camera.position;
+  const camDir = new THREE.Vector3();
+  camera.getWorldDirection(camDir);
+  const now = performance.now();
+  const doOcc = forceOcclusion || (now - lastOccAt >= 120);
+  if (doOcc) lastOccAt = now;
+
+  const heartMeshes = driver.visibleHeartMeshes();
+  const tol = Math.max(driver.heartMaxDim * 0.04, 1e-4);
+
+  const renderPin = (posArr, numberText, title, key, selected, onClick) => {
+    const pt = new THREE.Vector3(...posArr);
+    if (pt.clone().sub(camPos).dot(camDir) <= 0) return;
+    const ndc = pt.clone().project(camera);
+    if (ndc.x < -1.05 || ndc.x > 1.05 || ndc.y < -1.05 || ndc.y > 1.05 || ndc.z > 1) return;
+
+    const sx = (ndc.x * 0.5 + 0.5) * innerWidth;
+    const sy = (-ndc.y * 0.5 + 0.5) * innerHeight;
+
+    let occluded = pinOcclusion.get(key) ?? false;
+    if (doOcc || !pinOcclusion.has(key)) {
+      if (state.xray || heartMeshes.length === 0) {
+        occluded = false;
+      } else {
+        raycaster.setFromCamera({ x: ndc.x, y: ndc.y }, camera);
+        const hits = raycaster.intersectObjects(heartMeshes, false);
+        occluded = hits.length > 0 && hits[0].distance < camPos.distanceTo(pt) - tol;
+      }
+      pinOcclusion.set(key, occluded);
+    }
+
+    const btn = document.createElement('button');
+    btn.className = `pin${selected ? ' selected' : ''}${occluded ? ' occluded' : ''}`;
+    btn.style.left = `${sx}px`;
+    btn.style.top = `${sy}px`;
+    btn.textContent = numberText;
+    btn.title = title;
+    btn.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
+    pinsHost.append(btn);
+
+    if (selected) {
+      const lbl = document.createElement('div');
+      lbl.className = `pinLabel${occluded ? ' occluded' : ''}`;
+      lbl.style.left = `${sx}px`;
+      lbl.style.top = `${sy}px`;
+      lbl.textContent = occluded ? `${title} (${state.lang === 'ru' ? 'сзади' : 'behind'})` : title;
+      pinsHost.append(lbl);
+    }
+  };
+
+  if (caps.hasAnatomyPins) {
+    grp.structures.forEach((st, i) => {
+      const anchor = driver.anatomyAnchors.get(st.key);
+      if (!anchor || !isAnatomySkinShown(anchor.skin, state.cutaway)) return;
+      renderPin(anchor.position, String(i + 1), st.name[state.lang], `a:${st.key}`, state.anatomyKey === st.key, () => selectAnatomy(st.key));
+    });
+  }
+
+  for (const h of driver.hotspots) {
+    const a = h.anchor ?? h.Anchor;
+    if (!Array.isArray(a) || a.length < 3) continue;
+    const title = h.title ?? h.Title ?? (state.lang === 'ru' ? h.titleRu : h.titleEn) ?? 'Hotspot';
+    const num = String(h.number ?? h.Number ?? '•');
+    renderPin(a, num, title, `h:${num}:${title}`, false, () => {
+      $('cardTitle').textContent = title;
+      $('cardSub').classList.add('hidden');
+      $('cardNote').textContent = h.description ?? h.Description ?? (state.lang === 'ru' ? h.descRu : h.descEn) ?? '';
+      $('anatomyCard').classList.remove('hidden');
+    });
+  }
+}
+
+// ---------------------------------------------------------------- build static UI
+function populateAnatomyGroups() {
+  const sel = $('anatomyGroup');
+  sel.innerHTML = '';
+  for (const g of ANATOMY_GROUPS) {
+    const o = document.createElement('option');
+    o.value = g.key;
+    o.textContent = g.name[state.lang];
+    sel.append(o);
+  }
+  sel.value = state.anatomyGroup;
+}
+
+function populateAnatomyStructures() {
+  const grp = ANATOMY_GROUPS.find((g) => g.key === state.anatomyGroup) ?? ANATOMY_GROUPS[0];
+  const sel = $('anatomyStructure');
+  sel.innerHTML = `<option value="">— ${state.lang === 'ru' ? 'выберите структуру' : 'select structure'} —</option>`;
+  grp.structures.forEach((st, i) => {
+    const hasPin = driver.anatomyAnchors.has(st.key);
+    const o = document.createElement('option');
+    o.value = st.key;
+    o.textContent = `${i + 1}. ${st.name[state.lang]}${hasPin ? ' •' : ''}${st.interior ? ' [cut]' : ''}`;
+    sel.append(o);
+  });
+  sel.value = state.anatomyKey;
+}
+
+function populateSchemes() {
+  const sel = $('wavefrontScheme');
+  sel.innerHTML = '';
+  for (const [id, sch] of Object.entries(WAVEFRONT_SCHEMES)) {
+    const o = document.createElement('option');
+    o.value = id;
+    o.textContent = sch.name[state.lang];
+    sel.append(o);
+  }
+  sel.value = state.wavefrontScheme;
+}
+
+for (const name of ['anterior', 'posterior', 'left', 'right', 'superior', 'inferior', ...(caps.hasScaffold ? ['leads'] : [])]) {
+  const b = document.createElement('button');
+  b.textContent = name[0].toUpperCase() + name.slice(1);
+  b.addEventListener('click', () => {
+    if (name === 'leads' && !state.leadsScheme) {
+      state.leadsScheme = true;
+      syncUI();
+      apply();
+    }
+    frameView(name);
+  });
+  $('cams').append(b);
+}
+
+// Wire controls
+for (const btn of $('modes').querySelectorAll('button')) {
+  btn.addEventListener('click', () => setMode(btn.dataset.mode));
+}
+$('langBtn').addEventListener('click', () => {
+  state.lang = state.lang === 'en' ? 'ru' : 'en';
+  $('langBtn').textContent = state.lang.toUpperCase();
+  populateAnatomyGroups();
+  populateAnatomyStructures();
+  populateSchemes();
+  if (state.anatomyKey) showAnatomyCard(ANATOMY_BY_KEY.get(state.anatomyKey));
+  syncUI();
+  updatePins(true);
+});
+$('anatomyGroup').addEventListener('change', (e) => {
+  state.anatomyGroup = e.target.value;
+  state.anatomyKey = '';
+  $('anatomyCard').classList.add('hidden');
+  populateAnatomyStructures();
+  updatePins(true);
+});
+$('anatomyStructure').addEventListener('change', (e) => selectAnatomy(e.target.value));
+$('cardClose').addEventListener('click', () => selectAnatomy('', { orbit: false }));
+$('showPins').addEventListener('change', (e) => { state.showPins = e.target.checked; updatePins(true); });
+
+$('playBtn').addEventListener('click', () => setPlaying(!state.playing));
+$('resetCond').addEventListener('click', () => { state.cycleTimeMs = 0; setPlaying(false); apply(); drawEcgStrip(); });
+$('speed').addEventListener('change', (e) => { state.speed = +e.target.value; });
+$('bpm').addEventListener('input', (e) => {
+  state.bpm = +e.target.value;
+  $('bpm_out').textContent = `${state.bpm} bpm`;
+  drawEcgStrip();
+});
+$('pathwayGlyph').addEventListener('change', (e) => { state.pathwayGlyph = e.target.checked; apply(); });
+$('wavefront').addEventListener('change', (e) => { state.wavefront = e.target.checked; apply(); });
+$('streamlines').addEventListener('change', (e) => { state.streamlines = e.target.checked; apply(); });
+$('wavefrontScheme').addEventListener('change', (e) => { state.wavefrontScheme = e.target.value; apply(); });
+$('streamlineOrientation').addEventListener('change', (e) => { state.streamlineOrientation = e.target.value; apply(); });
+
+$('infarctPlayBtn').addEventListener('click', () => setInfarctPlaying(!state.infarctPlaying));
+$('infarct').addEventListener('input', (e) => {
+  setInfarctPlaying(false);
+  state.infarct = +e.target.value;
+  syncUI();
+  apply();
+});
+
+$('cutaway').addEventListener('change', (e) => { state.cutaway = e.target.checked; apply(); });
+$('cutPosition').addEventListener('input', (e) => {
+  state.cutPosition = +e.target.value;
+  $('cutPosition_out').textContent = `${Math.round(state.cutPosition * 100)}%`;
+  driver.updateRuntimeCutPlane(camera, state.cutPosition);
+});
+$('xray').addEventListener('change', (e) => { state.xray = e.target.checked; apply(); });
+$('leadsScheme').addEventListener('change', (e) => {
+  state.leadsScheme = e.target.checked;
+  apply();
+  frameView(state.leadsScheme ? 'leads' : 'anterior');
+});
+$('dark').addEventListener('change', (e) => setDark(e.target.checked));
+
+// Disable controls whose sidecars aren't present
+if (!caps.hasConduction) {
+  for (const id of ['playBtn', 'resetCond', 'speed', 'bpm', 'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation']) $(id).disabled = true;
+}
+if (!caps.hasInfarct) {
+  $('infarct').disabled = true;
+  $('infarctPlayBtn').disabled = true;
+  $('infarctLabel').textContent = 'No infarct maps';
+}
+if (!caps.hasScaffold) {
+  $('leadsScheme').disabled = true;
+  $('leadsScheme').parentElement.classList.add('disabled');
+}
+
+function syncUI() {
+  for (const btn of $('modes').querySelectorAll('button')) {
+    btn.classList.toggle('on', btn.dataset.mode === state.mode);
+  }
+  $('langBtn').textContent = state.lang.toUpperCase();
+  $('anatomyGroup').value = state.anatomyGroup;
+  $('anatomyStructure').value = state.anatomyKey;
+  $('showPins').checked = state.showPins;
+  $('bpm').value = state.bpm;
+  $('bpm_out').textContent = `${state.bpm} bpm`;
+  $('speed').value = String(state.speed);
+  $('pathwayGlyph').checked = state.pathwayGlyph;
+  $('wavefront').checked = state.wavefront;
+  $('streamlines').checked = state.streamlines;
+  $('wavefrontScheme').value = state.wavefrontScheme;
+  $('streamlineOrientation').value = state.streamlineOrientation;
+  $('infarct').value = state.infarct;
+  const pct = Math.round(state.infarct * 100);
+  $('infarct_out').textContent = `${pct}%`;
+  if (caps.hasInfarct) {
+    $('infarctLabel').textContent = pct <= 0
+      ? (state.lang === 'ru' ? 'Здоровый миокард' : 'Healthy myocardium')
+      : pct >= 100
+        ? (state.lang === 'ru' ? 'Полный инфаркт' : 'Full infarct')
+        : (state.lang === 'ru' ? `Инфаркт: ${pct}%` : `Infarct: ${pct}%`);
+  }
+  $('cutaway').checked = state.cutaway;
+  $('cutPosition').value = state.cutPosition;
+  $('cutPosition_out').textContent = `${Math.round(state.cutPosition * 100)}%`;
+  $('xray').checked = state.xray;
+  $('leadsScheme').checked = state.leadsScheme;
+  $('dark').checked = state.dark;
+}
+
+function info() {
+  const r = driver.last ?? {};
+  const visibleMeshes = driver.allMeshes.filter((x) => x.mesh.visible).map((x) => x.mesh.name);
+  return {
+    mode: state.mode,
+    skin: r.showCutawaySkin ? 'cutaway' : 'whole',
+    cutaway: !!r.cutaway,
+    authoredCutaway: caps.hasAuthoredCutaway,
+    leadsScheme: !!r.leadsScheme,
+    xray: !!r.xray,
+    infarct: +(r.infarct ?? 0).toFixed(2),
+    playing: state.playing,
+    bpm: state.bpm,
+    speed: state.speed,
+    wavefront: !!r.wavefront,
+    streamlines: !!r.streamlines,
+    pathwayGlyph: !!r.pathwayGlyph,
+    anatomyKey: state.anatomyKey || null,
+    visibleMeshes,
+    triangles: renderer.info.render.triangles,
+    loadedSidecars: [...loadedSidecars],
+    missingSidecars: [...missingSidecars],
+    problems: [...new Set(driver.problems)],
+  };
+}
+
+function showInfo() {
+  const i = info();
+  $('info').textContent =
+    `mode ${i.mode} · skin ${i.skin}${i.leadsScheme ? ' + leads' : ''}${i.xray ? ' · x-ray' : ''}\n` +
+    `meshes shown: ${i.visibleMeshes.join(', ') || 'none'}\n` +
+    `infarct ${Math.round(i.infarct * 100)}% · wavefront ${i.wavefront ? state.wavefrontScheme : 'off'}\n` +
+    `triangles drawn: ${i.triangles}\n` +
+    `sidecars: ${i.loadedSidecars.join(', ') || 'none'}` +
+    (i.problems.length ? `\nPROBLEMS: ${i.problems.join('; ')}` : '');
+}
+
+// ---------------------------------------------------------------- animation loop
+let lastNow = performance.now();
+let lastCamKey = '';
+renderer.setAnimationLoop((now) => {
+  const dt = Math.min((now - lastNow) / 1000, 0.1);
+  lastNow = now;
+
+  stepOrbitAnim(now);
+  controls.update();
+
+  if (driver.last?.useRuntimeClip) driver.updateRuntimeCutPlane(camera, state.cutPosition);
+
+  if (state.playing && caps.hasConduction) {
+    const cycleMs = 60000 / state.bpm;
+    state.cycleTimeMs = (state.cycleTimeMs + dt * 1000 * state.speed) % cycleMs;
+    const { phaseText } = driver.updateConduction(state.cycleTimeMs, cycleMs, true, state.lang);
+    $('phaseText').textContent = phaseText;
+    $('phaseBanner').textContent = phaseText;
+    $('phaseBanner').classList.toggle('hidden', !phaseText);
+    drawEcgStrip();
+  }
+
+  if (state.infarctPlaying && caps.hasInfarct) {
+    const elapsed = (now - state.infarctStart) / 1000;
+    const p = clamp(state.infarctFrom + elapsed / 6, 0, 1);
+    state.infarct = p;
+    driver.uInfarctProgress.value = p;
+    syncUI();
+    if (state.wavefront || state.streamlines) driver.ensureWavefront(driver.last);
+    if (p >= 1) {
+      setInfarctPlaying(false);
+      apply();
+    }
+  }
+
+  const camKey = `${camera.position.x.toFixed(4)},${camera.position.y.toFixed(4)},${camera.position.z.toFixed(4)},${controls.target.x.toFixed(4)}`;
+  if (camKey !== lastCamKey) {
+    lastCamKey = camKey;
+    updatePins(false);
+  }
+
+  renderer.render(scene, camera);
+});
+
+// ---------------------------------------------------------------- init & URL params
+populateAnatomyGroups();
+populateAnatomyStructures();
+populateSchemes();
+setDark(params.get('dark') === '1' || params.get('dark') === 'true');
+
+if (params.get('mode')) setMode(params.get('mode'), { frame: false });
+if (params.get('cutaway') === '1') state.cutaway = true;
+if (params.get('xray') === '1') state.xray = true;
+if (params.get('leads') === '1') state.leadsScheme = true;
+if (params.get('infarct')) state.infarct = clamp(+params.get('infarct'), 0, 1);
+if (params.get('pathway') === '1') state.pathwayGlyph = true;
+if (params.get('wavefront') === '1') state.wavefront = true;
+if (params.get('streamlines') === '1') state.streamlines = true;
+if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
+
+syncUI();
+apply();
+frameView(params.get('view') || (state.leadsScheme ? 'leads' : 'anterior'), true);
+if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
+if (params.get('play') === '1') setPlaying(true);
+drawEcgStrip();
+setTimeout(() => { showInfo(); updatePins(true); }, 150);
+
+$('status').textContent =
+  `${driver.allMeshes.length} meshes · ${driver.anatomyAnchors.size} anatomy pins · ` +
+  `${driver.conductionNodes.length} conduction nodes` +
+  (caps.hasInfarct ? ' · infarct maps' : '') +
+  (caps.hasBeatClip ? ' · beat clip' : '');
+
+window.cardiosim = {
+  set(patch = {}) {
+    if ('mode' in patch) setMode(patch.mode, { frame: false });
+    if ('dark' in patch) setDark(patch.dark);
+    if ('lang' in patch) {
+      state.lang = patch.lang === 'ru' ? 'ru' : 'en';
+      populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes();
+    }
+    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed',
+                     'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins']) {
+      if (k in patch) state[k] = patch[k];
+    }
+    if ('anatomy' in patch) selectAnatomy(patch.anatomy, { orbit: !('view' in patch) });
+    if ('playing' in patch) setPlaying(patch.playing);
+    syncUI();
+    apply();
+    if ('view' in patch) frameView(patch.view, true);
+    drawEcgStrip();
+    return info();
+  },
+  mode: (m) => { setMode(m); return info(); },
+  view: (v, instant = false) => { frameView(v, instant); return info(); },
+  anatomy: (k) => { selectAnatomy(k); return info(); },
+  play: (on = true) => { setPlaying(on); return info(); },
+  infarctPlay: (on = true) => { setInfarctPlaying(on); return info(); },
+  info,
+  driver,
+};
+</script>
+</body>
+</html>
