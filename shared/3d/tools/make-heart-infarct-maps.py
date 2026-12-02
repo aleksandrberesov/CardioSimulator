@@ -74,6 +74,25 @@ def accessor(gltf, blob, index):
     return out.reshape(-1) if n == 1 else out
 
 
+def local_matrix(node):
+    """A node's local 4x4 transform. glTF stores it either as a column-major `matrix` (3ds Max
+    exports do) or as separate `translation` / `rotation` / `scale` (Blender exports do); missing
+    parts are identity. The bundled heart's vertices are in millimetres with a 0.001 node scale, so
+    ignoring either form makes the heart 1000x too big and the territory lands in the wrong place."""
+    if "matrix" in node:
+        return np.array(node["matrix"], dtype=np.float64).reshape(4, 4).T
+    x, y, z, w = node.get("rotation", (0.0, 0.0, 0.0, 1.0))
+    rot = np.array([
+        [1 - 2 * (y * y + z * z), 2 * (x * y - z * w), 2 * (x * z + y * w)],
+        [2 * (x * y + z * w), 1 - 2 * (x * x + z * z), 2 * (y * z - x * w)],
+        [2 * (x * z - y * w), 2 * (y * z + x * w), 1 - 2 * (x * x + y * y)],
+    ])
+    m = np.eye(4)
+    m[:3, :3] = rot * np.asarray(node.get("scale", (1.0, 1.0, 1.0)), dtype=np.float64)  # R @ diag(S)
+    m[:3, 3] = node.get("translation", (0.0, 0.0, 0.0))
+    return m
+
+
 def mesh_world(gltf, blob, name):
     """World-space positions, triangle indices and UVs of the named mesh."""
     nodes = gltf["nodes"]
@@ -83,8 +102,7 @@ def mesh_world(gltf, blob, name):
 
     def walk(i, parent):
         node = nodes[i]
-        local = np.array(node.get("matrix", np.eye(4).T.reshape(-1)), dtype=np.float64).reshape(4, 4).T
-        world = parent @ local
+        world = parent @ local_matrix(node)
         if node.get("mesh") is not None and gltf["meshes"][node["mesh"]].get("name") == name:
             for prim in gltf["meshes"][node["mesh"]]["primitives"]:
                 pos = accessor(gltf, blob, prim["attributes"]["POSITION"]).astype(np.float64)
