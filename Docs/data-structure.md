@@ -171,13 +171,17 @@ markers:120:P_START,145:P_PEAK,160:P_END,210:QRS_START,225:R_PEAK
 One `tips:` line holds every overlay: overlays separated by `~`, fields inside an overlay by `|`:
 
 ```
-Kind|EndCap|Lead|Text|s:a;s:a;…
+Kind|EndCap|Lead|Text|s:a;s:a;…[|#RRGGBB]
 ```
 
 `Kind` ∈ `Arrow`, `LeadArea`, `GraphArea`, `FreeformArea`, `EcgPart`, `VerticalLines`,
 `HorizontalLines`, `Label`, `Points`. `EndCap` ∈ `Plain`, `Dots`, `Arrows`. `Lead` is a lead token or
 empty (whole-graph). `Text` is percent-escaped (`%`, `|`, `~`, CR, LF) so it can never collide with a
 delimiter or break the single line. Points are `sample:adc` pairs joined by `;`, in ECG data space.
+The sixth field is optional and written only when the author picked a marker colour; without it (or
+when it is not `#RRGGBB`) the element is drawn in its group's default colour: captions (`Arrow`,
+`Label`) blue `#1565C0`, guide lines (`VerticalLines`, `HorizontalLines`) crimson `#C2185B`, all other
+kinds (highlights) orange `#EF6C00`. Readers that know only five fields ignore it.
 Malformed overlays and points are skipped.
 
 ### 3.7 Example
