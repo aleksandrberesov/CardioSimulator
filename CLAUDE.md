@@ -1,3 +1,3 @@
 - Courses not named in the plan keep their flat lecture list; leave them unchanged.
 - Use `--in <courses-dir> --in-place` to reorganize the app's extracted courses folder.
-- Git: don't create branches or worktrees. Work and commit directly on `main` (`master` in `Android`), in this repository and in the `Win`, `Android` and `Mac` repositories inside it.
+- Git: never create branches or worktrees, not even a short-lived one to merge from. Make every change and commit directly on each repository's primary branch: `master` in `Android`, `main` in this repository, `Win` and `Mac`. "On master" means that primary branch; don't create a `master` where it is `main`.
