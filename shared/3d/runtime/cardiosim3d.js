@@ -1347,7 +1347,7 @@ function flatPositions(attr) {
 }
 
 const SILHOUETTE_ALPHA = 0.20;
-const XRAY_ALPHA = 0.28;
+const XRAY_ALPHA = 0.5;
 const LEADS_FRAME_PADDING = 1.15;
 const INFARCT_BLOCK_THRESHOLD = 0.4;
 // A picked branch is bright yellow (reference R2), the branches it comes from orange
