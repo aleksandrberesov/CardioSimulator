@@ -1,0 +1,3 @@
+- Courses not named in the plan keep their flat lecture list; leave them unchanged.
+- Use `--in <courses-dir> --in-place` to reorganize the app's extracted courses folder.
+- Git: don't create branches or worktrees. Work and commit directly on `main` (`master` in `Android`), in this repository and in the `Win`, `Android` and `Mac` repositories inside it.
