@@ -3,6 +3,9 @@
 //
 //   classifyMesh(name)             pure: mesh name -> outer | cutaway | silhouette | leads | coronary | conduction
 //   parseManifest(json)            pure: heart.manifest.json -> model, titles, default view, file names
+//   parseTerritories(json)         pure: heart.territories.json -> supply zones (key colour, artery, names)
+//   occlusionEffect(...)           pure: occluded artery -> its supply zones and affected ECG leads
+//   buildZoneMask / softenMask     pure: territory atlas pixels -> infarct mask of those zones
 //   parseAnatomyAnchors(json)      pure: heart.anatomy.json -> Map of anchors (position + skin)
 //   normalizeConductionNodes(raw)  pure: heart.conduction.json -> sorted clinical stages
 //   sampleConduction(nodes, tMs)   pure: travelling depolarization pulse position + active stage
@@ -84,6 +87,103 @@ export function coronaryLineage(vessels, code) {
   const out = [];
   for (let c = code; c && !out.includes(c); c = vessels.get(c)?.parent) out.push(c);
   return out;
+}
+
+// --------------------------------------------------------------------------- supply territories
+
+/** The artery an infarct starts from until another is chosen. */
+export const DEFAULT_OCCLUDED = 'LAD';
+
+const rgbOfHex = (v) => {
+  const hex = typeof v === 'string' ? /^#?([0-9a-f]{6})$/i.exec(v.trim())?.[1] : null;
+  return hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null;
+};
+
+/**
+ * Pure: heart.territories.json (§6, object or JSON text) -> [{ code, vessel, colour: [r, g, b], nameEn,
+ * nameRu }]. Entries without a code, a §5 vessel or a key colour of their own (black is "no zone") are
+ * skipped.
+ */
+export function parseTerritories(raw) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { return []; }
+  }
+  if (!data || typeof data !== 'object' || !Array.isArray(data.territories)) return [];
+  const text = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  const out = [];
+  const taken = new Set(['0,0,0']);
+  for (const entry of data.territories) {
+    const code = text(entry?.code);
+    const vessel = text(entry?.vessel)?.toUpperCase();
+    const colour = rgbOfHex(entry?.keyColor);
+    if (!code || !colour || !CORONARY_CODES.includes(vessel)) continue;
+    if (taken.has(colour.join()) || out.some((z) => z.code === code)) continue;
+    taken.add(colour.join());
+    out.push({ code, vessel, colour, nameEn: text(entry.name_en), nameRu: text(entry.name_ru) });
+  }
+  return out;
+}
+
+/** The zones fed through `code`: its own and those of the branches coming off it (LM: LAD's and LCX's). */
+export function zonesOfVessel(zones, vessels, code) {
+  return zones.filter((z) => coronaryLineage(vessels, z.vessel).includes(code));
+}
+
+/**
+ * Pure: what an occlusion of the branch `code` shows -> { vessel, zones, affectedLeads }, or null. A side
+ * branch with no zone of its own (D1) shows its parent artery's (LAD): `vessel` says whose it is, and
+ * the leads are that artery's, so the dark area and the leads agree.
+ */
+export function occlusionEffect(zones, vessels, code) {
+  for (const vessel of coronaryLineage(vessels, code)) {
+    const own = zonesOfVessel(zones, vessels, vessel);
+    if (own.length) return { vessel, zones: own, affectedLeads: vessels.get(vessel)?.affectedLeads ?? [] };
+  }
+  return null;
+}
+
+/**
+ * Pure: the pixels of the territory atlas ({ data, width, height }, RGBA or `channels` per pixel) that
+ * carry one of `colours` -> a grayscale mask, 255 inside. A shade of 2 either way still counts, for
+ * decoders that round.
+ */
+export function buildZoneMask(atlas, colours) {
+  const { data, width, height } = atlas;
+  const channels = atlas.channels ?? 4;
+  const mask = new Uint8Array(width * height);
+  for (let i = 0, o = 0; i < mask.length; i++, o += channels) {
+    const r = data[o], g = data[o + 1], b = data[o + 2];
+    if (!(r | g | b)) continue;
+    for (const c of colours) {
+      if (Math.abs(r - c[0]) <= 2 && Math.abs(g - c[1]) <= 2 && Math.abs(b - c[2]) <= 2) {
+        mask[i] = 255;
+        break;
+      }
+    }
+  }
+  return mask;
+}
+
+/** Pure: a soft border for the necrosis, a box blur of `radius` pixels. The atlas itself stays flat. */
+export function softenMask(mask, width, height, radius) {
+  const size = 2 * radius + 1;
+  const pass = (src, count, length, step, stride) => {
+    const out = new Uint8Array(src.length);
+    for (let line = 0; line < count; line++) {
+      const first = line * stride;
+      const at = (i) => src[first + clamp(i, 0, length - 1) * step];
+      let sum = 0;
+      for (let i = -radius; i <= radius; i++) sum += at(i);
+      for (let i = 0; i < length; i++) {
+        out[first + i * step] = Math.round(sum / size);
+        sum += at(i + radius + 1) - at(i - radius);
+      }
+    }
+    return out;
+  };
+  if (radius < 1) return mask.slice();
+  return pass(pass(mask, height, width, 1, width), width, height, width, 1);
 }
 
 // --------------------------------------------------------------------------- views
@@ -1308,6 +1408,10 @@ export function resolveViewState(caps = {}, state = {}) {
   const showCoronaries = showOuterSkin;
   const wanted = typeof state.coronary === 'string' ? state.coronary.toUpperCase() : null;
   const coronary = caps.hasCoronaries && showCoronaries && CORONARY_CODES.includes(wanted) ? wanted : null;
+  // The artery the infarct comes from (with a territory atlas), and the zones painted on the whole heart
+  const asked = typeof state.occluded === 'string' ? state.occluded.toUpperCase() : null;
+  const occluded = !caps.hasTerritories ? null : CORONARY_CODES.includes(asked) ? asked : DEFAULT_OCCLUDED;
+  const territories = !!caps.hasTerritories && !!state.territories && showOuterSkin;
 
   return {
     mode,
@@ -1317,6 +1421,8 @@ export function resolveViewState(caps = {}, state = {}) {
     showCutawaySkin,
     showCoronaries,
     coronary,
+    occluded,
+    territories,
     useRuntimeClip,
     cutPosition,
     leadsScheme,
@@ -1350,6 +1456,9 @@ const SILHOUETTE_ALPHA = 0.20;
 const XRAY_ALPHA = 0.5;
 const LEADS_FRAME_PADDING = 1.15;
 const INFARCT_BLOCK_THRESHOLD = 0.4;
+const ZONE_TINT = 0.7;         // how strongly the zone colours cover the muscle
+const MASK_SOFTEN_PX = 3;      // within the atlas's 4 px bleed past its UV islands
+const OCCLUDED_TINT = [0.16, 0.08, 0.12]; // the occluded artery at full infarct (reference R6), linear RGB
 // A picked branch is bright yellow (reference R2), the branches it comes from orange
 const CORONARY_HIGHLIGHT = { color: 0xffd60a, emissive: 0x6b5200 };
 const CORONARY_PARENT_HIGHLIGHT = { color: 0xff8a1f, emissive: 0x4a2400 };
@@ -1390,6 +1499,17 @@ export class HeartModelDriver {
     this.infarctTex = sidecars.infarctTex ?? null;
     this.maskTex = sidecars.maskTex ?? null;
     this.maskPixels = sidecars.maskPixels ?? null; // { data: Uint8Array, width, height }
+    // Supply territories (§6): the atlas gives the mask of whichever artery is occluded; heart.mask is
+    // the stand-in when there is no atlas
+    this.territoryZones = parseTerritories(sidecars.territories ?? null);
+    this.territoryPixels = sidecars.territoryPixels ?? null; // { data: RGBA, width, height }
+    this.territoryTex = sidecars.territoryTex ?? null;
+    this.standInMask = { texture: this.maskTex, pixels: this.maskPixels };
+    this.uInfarctMask = { value: this.maskTex };
+    this.uZoneTint = { value: 0 };
+    this.zoneMasks = new Map();
+    this.occlusion = null;
+    this.preOcclusionMaterials = new Map();
     this.loadedSidecars = sidecars.loadedSidecars ?? [];
 
     // Runtime clipping plane (fallback when model lacks authored cutaway)
@@ -1424,7 +1544,8 @@ export class HeartModelDriver {
     this.streamlineLines = null;
 
     this._classifyAndSetup();
-    this._setupInfarctShader();
+    this._setupSkinShader();
+    this._setupOccludedMaterial();
     this._buildConductionVisuals();
 
     this.last = null;
@@ -1435,13 +1556,18 @@ export class HeartModelDriver {
     return {
       hasAuthoredCutaway: this.meshesByRole.cutaway.length > 0 && this.meshesByRole.outer.length > 0,
       hasScaffold: this.meshesByRole.silhouette.length > 0 || this.meshesByRole.leads.length > 0,
-      hasInfarct: !!(this.infarctTex && this.maskTex && this.infarctMaterials.length > 0),
+      hasInfarct: !!(this.infarctTex && this.infarctMaterials.length > 0 && (this.standInMask.texture || this.hasTerritoryData())),
+      hasTerritories: this.hasTerritoryData() && !!this.territoryTex,
       hasConduction: this.conductionNodes.length >= 2,
       hasAnatomyPins: this.anatomyAnchors.size > 0,
       hasHotspots: this.hotspots.length > 0,
       hasCoronaries: this.meshesByRole.coronary.length > 0,
       hasBeatClip: !!this.beatClip,
     };
+  }
+
+  hasTerritoryData() {
+    return this.territoryZones.length > 0 && !!this.territoryPixels;
   }
 
   /** The surface of the whole heart: the outer skin and the coronary branches lying on it. */
@@ -1593,47 +1719,118 @@ export class HeartModelDriver {
     this.leadsMaxDim = maxDim;
   }
 
-  _setupInfarctShader() {
-    if (!this.infarctTex || !this.maskTex) return;
+  /** Adds the zone tint and the infarct blend to the shading of the whole heart. */
+  _setupSkinShader() {
+    const infarct = !!this.infarctTex && (!!this.standInMask.texture || this.hasTerritoryData());
+    const zones = !!this.territoryTex;
+    if (!infarct && !zones) return;
     const seen = new Set();
     for (const mesh of this.wholeSkinMeshes()) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
         if (!mat || !mat.map) continue;
-        this.infarctMeshes.add(mesh);
+        if (infarct) this.infarctMeshes.add(mesh);
         if (seen.has(mat)) continue;
         seen.add(mat);
-        this.infarctMaterials.push(mat);
+        if (infarct) this.infarctMaterials.push(mat);
 
-        this.infarctTex.flipY = mat.map.flipY;
-        this.maskTex.flipY = mat.map.flipY;
-        this.infarctTex.needsUpdate = true;
-        this.maskTex.needsUpdate = true;
-
-        const uInfarct = { value: this.infarctTex };
-        const uMask = { value: this.maskTex };
-        const uProgress = this.uInfarctProgress;
+        for (const tex of [this.infarctTex, this.standInMask.texture, this.territoryTex]) {
+          if (!tex) continue;
+          tex.flipY = mat.map.flipY;
+          tex.needsUpdate = true;
+        }
+        // The branches keep their own look: the zones are painted on the muscle around them
+        const tint = zones && !this.branchMaterials.has(mat);
+        const uniforms = {
+          ...(infarct ? { uInfarct: { value: this.infarctTex }, uMask: this.uInfarctMask, uProgress: this.uInfarctProgress } : {}),
+          ...(tint ? { uZones: { value: this.territoryTex }, uZoneTint: this.uZoneTint } : {}),
+        };
+        const code = [
+          tint && `{
+            vec3 _zone = texture2D(uZones, vMapUv).rgb;
+            float _inZone = step(0.01, max(_zone.r, max(_zone.g, _zone.b)));
+            diffuseColor.rgb = mix(diffuseColor.rgb, _zone, _inZone * uZoneTint);
+          }`,
+          infarct && `{
+            float _infW = texture2D(uMask, vMapUv).r * uProgress;
+            diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(uInfarct, vMapUv).rgb, _infW);
+          }`,
+        ].filter(Boolean);
+        if (!code.length) continue;
+        const declarations = Object.keys(uniforms)
+          .map((name) => `uniform ${name === 'uProgress' || name === 'uZoneTint' ? 'float' : 'sampler2D'} ${name};\n`)
+          .join('');
 
         mat.onBeforeCompile = (shader) => {
-          shader.uniforms.uInfarct = uInfarct;
-          shader.uniforms.uMask = uMask;
-          shader.uniforms.uProgress = uProgress;
-          shader.fragmentShader =
-            `uniform sampler2D uInfarct;\nuniform sampler2D uMask;\nuniform float uProgress;\n` +
-            shader.fragmentShader;
-          shader.fragmentShader = shader.fragmentShader.replace(
+          Object.assign(shader.uniforms, uniforms);
+          shader.fragmentShader = declarations + shader.fragmentShader.replace(
             '#include <map_fragment>',
-            `#include <map_fragment>
-            {
-              float _infW = texture2D(uMask, vMapUv).r * uProgress;
-              vec3 _infCol = texture2D(uInfarct, vMapUv).rgb;
-              diffuseColor.rgb = mix(diffuseColor.rgb, _infCol, _infW);
-            }`,
+            `#include <map_fragment>\n${code.join('\n')}`,
           );
         };
-        mat.customProgramCacheKey = () => 'cardiosim_infarct_v1';
+        mat.customProgramCacheKey = () => `cardiosim_skin_v2_${infarct ? 'i' : ''}${tint ? 'z' : ''}`;
         mat.needsUpdate = true;
       }
+    }
+  }
+
+  /** The look of an occluded artery: the branches' own material, darkened as the infarct develops. */
+  _setupOccludedMaterial() {
+    this.occludedMaterial = null;
+    const [first] = this.branchMaterials;
+    if (!this.hasTerritoryData() || !first) return;
+    this.occludedMaterial = first.clone();
+    this.branchMaterials.add(this.occludedMaterial);
+    this.originalMatState.set(this.occludedMaterial, { ...this.originalMatState.get(first) });
+  }
+
+  /** Points the infarct (shading and conduction block) at the territory of the occluded artery. */
+  _selectOcclusion(code) {
+    const effect = code ? occlusionEffect(this.territoryZones, this.coronaries, code) : null;
+    this.occlusion = effect;
+    let mask = this.standInMask;
+    if (effect && this.hasTerritoryData()) {
+      mask = this.zoneMasks.get(effect.vessel);
+      if (!mask) {
+        const { THREE } = this;
+        const { width, height } = this.territoryPixels;
+        const data = softenMask(
+          buildZoneMask(this.territoryPixels, effect.zones.map((z) => z.colour)), width, height, MASK_SOFTEN_PX,
+        );
+        const texture = new THREE.DataTexture(data, width, height, THREE.RedFormat);
+        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+        texture.magFilter = THREE.LinearFilter;
+        texture.minFilter = THREE.LinearMipmapLinearFilter;
+        texture.generateMipmaps = true;
+        texture.needsUpdate = true;
+        mask = { texture, pixels: { data, width, height } };
+        this.zoneMasks.set(effect.vessel, mask);
+      }
+    }
+    this.uInfarctMask.value = mask.texture;
+    this.maskPixels = mask.pixels;
+  }
+
+  /** Infarct development 0..1, for the host's own animation: shading and the occluded artery follow. */
+  setInfarctProgress(progress) {
+    const p = clamp(progress, 0, 1);
+    this.uInfarctProgress.value = p;
+    if (this.last) this.last.infarct = p;
+    this.occludedMaterial?.color.setRGB(...OCCLUDED_TINT.map((c) => 1 + (c - 1) * p));
+  }
+
+  _restoreOcclusionMaterials() {
+    for (const [mesh, material] of this.preOcclusionMaterials.entries()) mesh.material = material;
+    this.preOcclusionMaterials.clear();
+  }
+
+  /** Darkens the occluded artery and the branches coming off it. */
+  _applyOcclusion() {
+    if (!this.occlusion || !this.occludedMaterial) return;
+    for (const mesh of this.meshesByRole.coronary) {
+      if (!coronaryLineage(this.coronaries, coronaryCodeOfMesh(mesh.name)).includes(this.occlusion.vessel)) continue;
+      this.preOcclusionMaterials.set(mesh, mesh.material);
+      mesh.material = this.occludedMaterial;
     }
   }
 
@@ -1697,7 +1894,8 @@ export class HeartModelDriver {
     if (!resolved.wavefront && !resolved.streamlines) return null;
 
     const infarctBucket = this.maskPixels ? Math.round(resolved.infarct * 10) : 0;
-    const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}|${resolved.streamlineOrientation}`;
+    const scar = infarctBucket ? this.occlusion?.vessel ?? 'mask' : '';
+    const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}${scar}|${resolved.streamlineOrientation}`;
     if (this._solvedKey === key && this.activeSolution) return this.activeSolution;
 
     const targetMeshes = resolved.showCutawaySkin ? this.meshesByRole.cutaway : this.wholeSkinMeshes();
@@ -1983,12 +2181,15 @@ export class HeartModelDriver {
     for (const m of this.meshesByRole.silhouette) m.visible = r.leadsScheme;
     for (const m of this.meshesByRole.leads) m.visible = r.leadsScheme;
 
-    // 2. Infarct shader uniform
-    this.uInfarctProgress.value = r.infarct;
+    // 2. Infarct: whose territory, how far, and the zone colours. The highlight and the occlusion come off
+    // the branches first, so the wavefront below saves and restores their real materials.
+    this._restoreHighlightMaterials();
+    this._restoreOcclusionMaterials();
+    this._selectOcclusion(r.occluded);
+    this.setInfarctProgress(r.infarct);
+    this.uZoneTint.value = r.territories ? ZONE_TINT : 0;
 
     // 3. Wavefront material swap / restore (must run before X-ray so wavefront material gets alpha too)
-    // The highlight comes off first, so the wavefront saves and restores the real materials.
-    this._restoreHighlightMaterials();
     const skinSwapped = prev && prev.showCutawaySkin !== r.showCutawaySkin;
     if (!r.wavefront || skinSwapped) {
       this._restoreWavefrontMaterials();
@@ -1997,6 +2198,7 @@ export class HeartModelDriver {
     if (r.wavefront && sol) {
       this._applyWavefrontMaterials(sol);
     }
+    if (!r.wavefront) this._applyOcclusion();
     this._applyHighlight(r.coronary);
 
     // 4. Streamlines & static conduction pathway glyph

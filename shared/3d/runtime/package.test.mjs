@@ -223,13 +223,13 @@ test('§14.7 healthy and infarct maps match the skin atlas in resolution', () =>
   }
 });
 
-test('§14.7 the territory atlas matches the skin atlas in resolution', { todo: 'plan stage 3' }, () => {
+test('§14.7 the territory atlas matches the skin atlas in resolution', () => {
   const { width, height } = baseColourAtlasSize(byRole('outer')[0]);
   const s = imageSize(readFileSync(asset('heart.territories.png')));
   assert.deepEqual([s.width, s.height], [width, height]);
 });
 
-test('§14.8 the territory atlas has flat colours: black and the keyColors of heart.territories.json', { todo: 'plan stage 3' }, () => {
+test('§14.8 the territory atlas has flat colours: black and the keyColors of heart.territories.json', () => {
   const meta = readJson('heart.territories.json');
   const png = decodePng(readFileSync(asset(meta.atlas ?? 'heart.territories.png')));
   const hex = (r, g, b) => [r, g, b].map((v) => v.toString(16).padStart(2, '0')).join('').toUpperCase();

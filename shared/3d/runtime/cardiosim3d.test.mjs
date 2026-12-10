@@ -20,6 +20,7 @@ import {
   areaWeightedCentroid,
   buildEcgTiming,
   buildStreamlines,
+  buildZoneMask,
   classifyMesh,
   computeCutPlaneSpec,
   computeCutawayViewDirection,
@@ -29,15 +30,19 @@ import {
   isAnatomySkinShown,
   nearestPointFinder,
   normalizeConductionNodes,
+  occlusionEffect,
   parseAnatomyAnchors,
   parseCoronaries,
   parseManifest,
+  parseTerritories,
   phaseCaptionForKey,
   resolveViewState,
   sampleConduction,
   sampleWavefrontScheme,
+  softenMask,
   solveEikonal,
   wavefrontIntensity,
+  zonesOfVessel,
 } from './cardiosim3d.js';
 import {
   decodePng, meshWorldParts as modelMeshWorldParts, readAccessor as readModelAccessor, readGlb, transformPoint,
@@ -51,6 +56,10 @@ const conductionRaw = readFileSync(here('../heart.conduction.json'), 'utf8');
 const hotspotsRaw = readFileSync(here('../heart.hotspots.json'), 'utf8');
 const coronariesRaw = readFileSync(here('../heart.coronaries.json'), 'utf8');
 const manifestRaw = readFileSync(here('../heart.manifest.json'), 'utf8');
+const territoriesRaw = readFileSync(here('../heart.territories.json'), 'utf8');
+let atlasPixels;
+/** The decoded territory atlas (decoded once: it is 2048² pixels). */
+const territoryAtlas = () => (atlasPixels ??= decodePng(readFileSync(here('../heart.territories.png'))));
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 
 /** A glTF accessor of heart.glb as a flat typed array. */
@@ -103,7 +112,7 @@ test('parseManifest reads heart.manifest.json: model, titles, default view and e
     assert.ok(MANIFEST_FILE_KEYS[key].includes(name), `${key}: ${name} is not a conventional name`);
   }
   assert.deepEqual(Object.keys(m.files).sort(),
-    ['anatomy', 'conduction', 'coronaries', 'healthy', 'hotspots', 'infarct', 'mask']);
+    ['anatomy', 'conduction', 'coronaries', 'healthy', 'hotspots', 'infarct', 'mask', 'territories', 'territoryAtlas']);
 });
 
 test('parseManifest rejects what is not a version-1 manifest and drops bad file entries', () => {
@@ -172,6 +181,107 @@ test('resolveViewState keeps the picked branch on the whole heart and drops it o
   const clipped = resolveViewState(caps, { coronary: 'LAD', cutaway: true, cutPreset: 'coronal' });
   assert.equal(clipped.showCoronaries, true);
   assert.equal(clipped.coronary, 'LAD');
+});
+
+// ----------------------------------------------------------------------------- supply territories
+
+const codes = (zones) => zones.map((z) => z.code).sort();
+
+test('parseTerritories reads heart.territories.json: the zones, their arteries and key colours', () => {
+  const zones = parseTerritories(territoriesRaw);
+  assert.deepEqual(Object.fromEntries(zones.map((z) => [z.code, z.vessel])), {
+    ANTEROSEPTAL: 'LAD', ANTERIOR: 'LAD', LATERAL: 'LCX', INFERIOR: 'RCA', RIGHT_VENTRICLE: 'RCA',
+  });
+  assert.deepEqual(zones[0].colour, [255, 59, 48]);
+  assert.ok(zones.every((z) => z.nameRu && z.nameEn));
+  // every `territory` named in heart.coronaries.json is a zone of the atlas
+  for (const v of parseCoronaries(coronariesRaw).values()) {
+    if (v.territory) assert.ok(zones.some((z) => z.code === v.territory), `${v.code}: no zone ${v.territory}`);
+  }
+});
+
+test('parseTerritories skips what cannot be painted', () => {
+  assert.deepEqual(parseTerritories('{'), []);
+  assert.deepEqual(parseTerritories(null), []);
+  const zone = (code, vessel, keyColor) => ({ code, vessel, keyColor });
+  const parsed = parseTerritories({
+    territories: [zone('A', 'lad', '#010203'), zone('A', 'LCX', '#040506'), zone('B', 'XYZ', '#070809'),
+      zone('C', 'RCA', '#000000'), zone('D', 'RCA', 'red'), zone('E', 'RCA', '010203'), null],
+  });
+  assert.deepEqual(parsed, [{ code: 'A', vessel: 'LAD', colour: [1, 2, 3], nameEn: null, nameRu: null }]);
+});
+
+test('occlusionEffect gives an artery its zones and leads, and a side branch those of its parent artery', () => {
+  const zones = parseTerritories(territoriesRaw);
+  const vessels = parseCoronaries(coronariesRaw);
+  const of = (code) => occlusionEffect(zones, vessels, code);
+  assert.deepEqual(codes(of('LAD').zones), ['ANTERIOR', 'ANTEROSEPTAL']);
+  assert.deepEqual(of('LAD').affectedLeads, ['V1', 'V2', 'V3', 'V4']);
+  assert.deepEqual(codes(of('LCX').zones), ['LATERAL']);
+  assert.deepEqual(codes(of('RCA').zones), ['INFERIOR', 'RIGHT_VENTRICLE']);
+  // the left main: everything the LAD and the circumflex feed
+  assert.equal(of('LM').vessel, 'LM');
+  assert.deepEqual(codes(of('LM').zones), ['ANTERIOR', 'ANTEROSEPTAL', 'LATERAL']);
+  for (const [branch, parent] of [['D1', 'LAD'], ['D2', 'LAD'], ['OM1', 'LCX'], ['OM2', 'LCX'], ['AM', 'RCA'],
+    ['PDA', 'RCA'], ['PLB', 'RCA']]) {
+    assert.deepEqual(of(branch), of(parent), `${branch} shows what ${parent} shows`);
+  }
+  assert.equal(of('nope'), null);
+  assert.deepEqual(zonesOfVessel(zones, vessels, 'D1'), []);
+});
+
+test('buildZoneMask picks the pixels of the asked colours, softenMask only blurs their border', () => {
+  const colours = [[0, 0, 0], [255, 0, 0], [254, 1, 0], [0, 255, 0]];
+  const data = Uint8Array.from(colours.flatMap((c) => [...c, 255]));
+  assert.deepEqual([...buildZoneMask({ data, width: 4, height: 1 }, [[255, 0, 0]])], [0, 255, 255, 0]);
+  assert.deepEqual([...buildZoneMask({ data, width: 4, height: 1 }, [[0, 255, 0], [255, 0, 0]])], [0, 255, 255, 255]);
+
+  const mask = new Uint8Array(9 * 9);
+  for (let y = 0; y < 9; y++) mask.fill(255, y * 9, y * 9 + 5);
+  const soft = softenMask(mask, 9, 9, 1);
+  assert.deepEqual([...soft.subarray(36, 45)], [255, 255, 255, 255, 170, 85, 0, 0, 0]);
+  assert.deepEqual(softenMask(mask, 9, 9, 0), mask);
+});
+
+test('heart.territories.png puts each zone where the anatomy pins say the wall is', () => {
+  const zones = parseTerritories(territoriesRaw);
+  const atlas = territoryAtlas();
+  const points = [];
+  for (const mesh of glb.meshes.filter((m) => ['outer', 'coronary'].includes(classifyMesh(m.name)))) {
+    const [part] = meshWorldParts(mesh.name);
+    const uv = readAccessor(mesh.primitives[0].attributes.TEXCOORD_0);
+    for (let i = 0; i < part.positions.length / 3; i++) {
+      points.push({ at: transformPoint(part.matrix, ...part.positions.subarray(i * 3, i * 3 + 3)), u: uv[i * 2], v: uv[i * 2 + 1] });
+    }
+  }
+  const zoneAt = ({ u, v }) => {
+    const x = Math.min(atlas.width - 1, Math.floor(u * atlas.width));
+    const y = Math.min(atlas.height - 1, Math.floor(v * atlas.height));
+    const o = (y * atlas.width + x) * atlas.channels;
+    return zones.find((z) => z.colour.every((c, k) => c === atlas.data[o + k]))?.code ?? null;
+  };
+  const expected = {
+    apex: 'ANTERIOR', lad: 'ANTEROSEPTAL', lcx: 'LATERAL', left_ventricle: 'LATERAL', right_ventricle: 'RIGHT_VENTRICLE',
+    left_atrium: null, right_atrium: null, aorta: null, pulmonary_trunk: null, svc: null, ivc: null, pulmonary_veins: null,
+  };
+  const anchors = parseAnatomyAnchors(anatomyRaw);
+  for (const [key, zone] of Object.entries(expected)) {
+    const { position } = anchors.get(key);
+    const distance = (p) => Math.hypot(...p.at.map((c, k) => c - position[k]));
+    const nearest = points.reduce((best, p) => (distance(p) < distance(best) ? p : best));
+    assert.equal(zoneAt(nearest), zone, key);
+  }
+});
+
+test('resolveViewState: with an atlas the infarct comes from an artery, the LAD until another is picked', () => {
+  const caps = { hasAuthoredCutaway: true, hasTerritories: true };
+  assert.equal(resolveViewState(caps, {}).occluded, 'LAD');
+  assert.equal(resolveViewState(caps, { occluded: 'rca' }).occluded, 'RCA');
+  assert.equal(resolveViewState(caps, { occluded: 'nope' }).occluded, 'LAD');
+  assert.equal(resolveViewState({}, { occluded: 'RCA' }).occluded, null);
+  assert.equal(resolveViewState(caps, { territories: true }).territories, true);
+  assert.equal(resolveViewState(caps, { territories: true, cutaway: true }).territories, false);
+  assert.equal(resolveViewState({}, { territories: true }).territories, false);
 });
 
 // ----------------------------------------------------------------------------- anatomy sidecar
@@ -490,7 +600,7 @@ test('nearestPointFinder agrees with a brute-force search', () => {
  * The driver's own wavefront solve on the whole skin of heart.glb, with just enough of Three.js
  * stood in for it. Returns the meshes (in wholeSkinMeshes() order) and solve(meshes, infarct).
  */
-function wholeSkinSolver() {
+function wholeSkinSolver(maskPixels = null) {
   class Vector3 {
     fromBufferAttribute(a, i) { [this.x, this.y, this.z] = a.at(i); return this; }
     applyMatrix4(m) { [this.x, this.y, this.z] = transformPoint(m.elements, this.x, this.y, this.z); return this; }
@@ -529,7 +639,7 @@ function wholeSkinSolver() {
     THREE: { Vector3 },
     root: { updateMatrixWorld() {} },
     infarctMeshes: new Set(meshes),
-    maskPixels: { ...mask, data: mask.data.filter((_, i) => i % mask.channels === 0) },
+    maskPixels: maskPixels ?? { ...mask, data: mask.data.filter((_, i) => i % mask.channels === 0) },
     conductionNodes: normalizeConductionNodes(conductionRaw),
     heartMaxDim: Math.max(...high.map((v, k) => v - low[k])),
   });
@@ -575,4 +685,25 @@ test('the coronary arteries and veins of heart.glb take the wave with the muscle
   const share = muscle.world.length / meshes.reduce((sum, m) => sum + m.world.length, 0);
   const segments = streamlines.activation.length / 2;
   assert.ok(segments > 0 && segments < 5000 * share * 1.2, `${segments} streamlines`);
+});
+
+test('an infarct from the occluded artery blocks the wave in that artery\'s territory', () => {
+  const zones = parseTerritories(territoriesRaw);
+  const vessels = parseCoronaries(coronariesRaw);
+  const atlas = territoryAtlas();
+  const maskOf = (code) => ({
+    width: atlas.width,
+    height: atlas.height,
+    data: buildZoneMask(atlas, occlusionEffect(zones, vessels, code).zones.map((z) => z.colour)),
+  });
+  const dark = Object.fromEntries(['LAD', 'RCA'].map((code) => {
+    const { meshes, solve } = wholeSkinSolver(maskOf(code));
+    const muscle = meshes.find((m) => m.name === 'heart_real_myocardium');
+    const healthy = solve([muscle], 0).meshTimes.get(muscle);
+    const times = solve([muscle], 1).meshTimes.get(muscle);
+    return [code, new Set([...times.keys()].filter((i) => Number.isFinite(healthy[i]) && !Number.isFinite(times[i])))];
+  }));
+  assert.ok(dark.LAD.size > 100 && dark.RCA.size > 100, `blocked vertices: LAD ${dark.LAD.size}, RCA ${dark.RCA.size}`);
+  const both = [...dark.LAD].filter((i) => dark.RCA.has(i)).length;
+  assert.ok(both < 0.05 * Math.min(dark.LAD.size, dark.RCA.size), `${both} vertices dark for both arteries`);
 });

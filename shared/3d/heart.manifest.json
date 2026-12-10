@@ -11,6 +11,8 @@
     "healthy": "heart.healthy.jpg",
     "infarct": "heart.infarct.jpg",
     "mask": "heart.mask.png",
+    "territoryAtlas": "heart.territories.png",
+    "territories": "heart.territories.json",
     "coronaries": "heart.coronaries.json"
   }
 }

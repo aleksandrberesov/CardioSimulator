@@ -8,15 +8,16 @@
   Three.js preview of shared/3d/heart.glb and its sidecars, driven the way the app drives it,
   through shared/3d/runtime/cardiosim3d.js: whole/cutaway skins (heart_real_* / heart_cutaway_*),
   ECG leads scaffold (scaffold_* + leads_*), anatomy pins (heart.anatomy.json), coronary branches that
-  can be picked by a click or from the list (coro_* + heart.coronaries.json), conduction pathway
+  can be picked by a click or from the list (coro_* + heart.coronaries.json), supply territories with an
+  infarct by occluded artery (heart.territories.png + heart.territories.json), conduction pathway
   and travelling depolarization pulse (heart.conduction.json), eikonal wavefront + streamlines,
-  synchronized reference ECG strip, and anterior-apical infarct texture blending + scar block
-  (heart.infarct.* + heart.mask.png). Files come from heart.manifest.json (asset-spec §10); without
+  synchronized reference ECG strip, and infarct texture blending + scar block (heart.infarct.*; the
+  territory atlas, or heart.mask.png without one). Files come from heart.manifest.json (asset-spec §10); without
   one, or with ?model=, they are looked up beside the model by the conventional names.
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD&occluded=RCA&territories=1
   Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .coronary(...) / .info().
 -->
 <style>
@@ -74,6 +75,10 @@
   }
   #phaseText { color: var(--muted); font-size: 12px; min-height: 17px; }
   .hint { color: var(--muted); font-size: 12px; }
+  #occlusionText { color: var(--muted); font-size: 12px; margin: 2px 0; }
+  #legend { display: grid; gap: 1px; margin: 3px 0 0; font-size: 12px; }
+  #legend span { display: flex; align-items: center; gap: 6px; }
+  #legend i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
   .hidden { display: none !important; }
   #info {
     margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); white-space: pre-wrap;
@@ -97,7 +102,7 @@
   #anatomyCard .cardHead { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
   #anatomyCard .cardTitle { font-weight: 600; font-size: 13px; }
   #anatomyCard .cardSub { color: var(--muted); font-style: italic; font-size: 11.5px; margin-top: 1px; }
-  #anatomyCard .cardNote { margin-top: 6px; font-size: 12px; line-height: 1.45; }
+  #anatomyCard .cardNote { margin-top: 6px; font-size: 12px; line-height: 1.45; white-space: pre-line; }
   #anatomyCard .cardClose { border: 0; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--muted); }
   #pins { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
   .pin {
@@ -188,11 +193,15 @@
   <div class="row row2" id="cutPresetRow"><span id="cutPresetLabel">Section</span><div class="btns" id="cutPresets" style="margin:0"></div></div>
 
   <h2>Infarct (ACS)</h2>
+  <div class="row row2" id="occludedRow"><span id="occludedLabel">Artery</span><select id="occluded" title="The occluded artery"></select></div>
+  <div id="occlusionText"></div>
   <div class="btns">
     <button id="infarctPlayBtn">▶ Develop infarct</button>
     <span class="hint" id="infarctLabel" style="align-self:center">Healthy myocardium</span>
   </div>
   <div class="row"><span>Infarct</span><input id="infarct" type="range" min="0" max="1" step="0.01" value="0"><output id="infarct_out">0%</output></div>
+  <label class="check" id="territoriesRow"><input id="territories" type="checkbox"> <span id="territoriesLabel">Show supply zones</span></label>
+  <div id="legend" class="hidden"></div>
 
   <h2>View</h2>
   <div id="cams" class="btns"></div>
@@ -222,15 +231,18 @@ import {
   CUT_PRESETS,
   HeartModelDriver,
   MANIFEST_FILE_KEYS,
+  DEFAULT_OCCLUDED,
   VIEW_DIRECTIONS,
   WAVEFRONT_SCHEMES,
   buildEcgTiming,
   clamp,
   coronaryLineage,
   ecgSampleAt,
+  occlusionEffect,
   isAnatomySkinShown,
   parseManifest,
   upForViewDirection,
+  zonesOfVessel,
 } from '../../runtime/cardiosim3d.js';
 
 const $ = (id) => document.getElementById(id);
@@ -355,14 +367,18 @@ function imageToTexture(img, colorSpace) {
   return tex;
 }
 
-function imageToGrayPixels(img) {
+function imageToRgbaPixels(img) {
   const w = img.naturalWidth || img.width;
   const h = img.naturalHeight || img.height;
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
   const ctx = c.getContext('2d', { willReadFrequently: true });
   ctx.drawImage(img, 0, 0);
-  const rgba = ctx.getImageData(0, 0, w, h).data;
+  return { data: ctx.getImageData(0, 0, w, h).data, width: w, height: h };
+}
+
+function imageToGrayPixels(img) {
+  const { data: rgba, width: w, height: h } = imageToRgbaPixels(img);
   const gray = new Uint8Array(w * h);
   for (let i = 0; i < gray.length; i++) gray[i] = rgba[i * 4];
   return { data: gray, width: w, height: h };
@@ -378,13 +394,15 @@ try {
   throw e;
 }
 
-const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg] = await Promise.all([
+const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg, territoriesJson, atlasImg] = await Promise.all([
   fetchOptionalJson('anatomy'),
   fetchOptionalJson('coronaries'),
   fetchOptionalJson('conduction'),
   fetchOptionalJson('hotspots'),
   loadOptionalImage('infarct'),
   loadOptionalImage('mask'),
+  fetchOptionalJson('territories'),
+  loadOptionalImage('territoryAtlas'),
 ]);
 
 const sidecars = {
@@ -395,6 +413,9 @@ const sidecars = {
   infarctTex: infarctImg ? imageToTexture(infarctImg.img, THREE.SRGBColorSpace) : null,
   maskTex: maskImg ? imageToTexture(maskImg.img, THREE.NoColorSpace) : null,
   maskPixels: maskImg ? imageToGrayPixels(maskImg.img) : null,
+  territories: territoriesJson,
+  territoryTex: atlasImg ? imageToTexture(atlasImg.img, THREE.SRGBColorSpace) : null,
+  territoryPixels: atlasImg ? imageToRgbaPixels(atlasImg.img) : null,
   loadedSidecars,
 };
 
@@ -506,6 +527,8 @@ const state = {
   anatomyKey: '',
   showPins: true,
   coronary: '',
+  occluded: DEFAULT_OCCLUDED,
+  territories: false,
 };
 
 function setDark(dark) {
@@ -585,6 +608,47 @@ function showAnatomyCard(st) {
   $('anatomyCard').classList.remove('hidden');
 }
 
+// ---------------------------------------------------------------- supply territories & infarct by artery
+const zoneNames = (zones) => zones
+  .map((z) => ((state.lang === 'ru' ? z.nameRu : z.nameEn) || z.code).toLocaleLowerCase(state.lang))
+  .join(', ');
+
+/** The arteries with zones of their own or under them; a side branch counts as its parent artery. */
+function populateOccluded() {
+  const ru = state.lang === 'ru';
+  const sel = $('occluded');
+  sel.innerHTML = '';
+  for (const code of driver.coronaryCodes()) {
+    if (!zonesOfVessel(driver.territoryZones, driver.coronaries, code).length) continue;
+    const o = document.createElement('option');
+    o.value = code;
+    o.textContent = `${code} · ${coronaryName(code)}`;
+    sel.append(o);
+  }
+  $('occludedLabel').textContent = ru ? 'Артерия' : 'Artery';
+  $('territoriesLabel').textContent = ru ? 'Зоны кровоснабжения' : 'Show supply zones';
+  const legend = $('legend');
+  legend.innerHTML = '';
+  for (const z of driver.territoryZones) {
+    const item = document.createElement('span');
+    const swatch = document.createElement('i');
+    swatch.style.background = `rgb(${z.colour.join(',')})`;
+    item.append(swatch, `${(ru ? z.nameRu : z.nameEn) || z.code} · ${z.vessel}`);
+    legend.append(item);
+  }
+}
+
+function syncOcclusion() {
+  const ru = state.lang === 'ru';
+  const effect = caps.hasTerritories ? occlusionEffect(driver.territoryZones, driver.coronaries, state.occluded) : null;
+  $('occluded').value = effect?.vessel ?? '';
+  $('occlusionText').textContent = effect
+    ? `${zoneNames(effect.zones)} · ${ru ? 'отведения' : 'leads'} ${effect.affectedLeads.join(', ') || '—'}`
+    : '';
+  $('territories').checked = state.territories;
+  $('legend').classList.toggle('hidden', !state.territories);
+}
+
 // ---------------------------------------------------------------- coronary branches
 const coronaryName = (code) => {
   const v = driver.coronaries.get(code);
@@ -599,9 +663,15 @@ function showCoronaryCard(code) {
   $('cardSub').textContent = path;
   $('cardSub').classList.remove('hidden');
   const leads = v?.affectedLeads.join(', ');
-  $('cardNote').textContent = leads
+  const lines = [leads
     ? `${ru ? 'Отведения ЭКГ' : 'ECG leads'}: ${leads}`
-    : (ru ? 'Нет данных в heart.coronaries.json' : 'No data in heart.coronaries.json');
+    : (ru ? 'Нет данных в heart.coronaries.json' : 'No data in heart.coronaries.json')];
+  const effect = caps.hasTerritories ? occlusionEffect(driver.territoryZones, driver.coronaries, code) : null;
+  if (effect) {
+    const own = effect.vessel === code ? '' : ru ? ` (бассейн ${effect.vessel})` : ` (of ${effect.vessel})`;
+    lines.push(`${ru ? 'Зона инфаркта' : 'Infarct zone'}${own}: ${zoneNames(effect.zones)}`);
+  }
+  $('cardNote').textContent = lines.join('\n');
   $('anatomyCard').classList.remove('hidden');
 }
 
@@ -618,6 +688,7 @@ function selectCoronary(code, { orbit = true } = {}) {
     closeCoronary();
   } else {
     state.coronary = next;
+    state.occluded = next;
     state.anatomyKey = '';
     state.cutaway = false; // the cutaway skin has no separate branches
     showCoronaryCard(next);
@@ -953,6 +1024,7 @@ $('langBtn').addEventListener('click', () => {
   populateSchemes();
   populateCutPresets();
   populateCoronaries();
+  populateOccluded();
   if (state.anatomyKey) showAnatomyCard(ANATOMY_BY_KEY.get(state.anatomyKey));
   if (state.coronary) showCoronaryCard(state.coronary);
   syncUI();
@@ -985,6 +1057,18 @@ $('wavefrontScheme').addEventListener('change', (e) => { state.wavefrontScheme =
 $('streamlineOrientation').addEventListener('change', (e) => { state.streamlineOrientation = e.target.value; apply(); });
 
 $('infarctPlayBtn').addEventListener('click', () => setInfarctPlaying(!state.infarctPlaying));
+$('occluded').addEventListener('change', (e) => {
+  closeCoronary(); // the highlight belongs to another artery now
+  state.occluded = e.target.value;
+  syncUI();
+  apply();
+});
+$('territories').addEventListener('change', (e) => {
+  state.territories = e.target.checked;
+  if (state.territories) state.cutaway = false; // the zones are on the whole heart
+  syncUI();
+  apply();
+});
 $('infarct').addEventListener('input', (e) => {
   setInfarctPlaying(false);
   state.infarct = +e.target.value;
@@ -1022,6 +1106,9 @@ if (!caps.hasInfarct) {
   $('infarctPlayBtn').disabled = true;
   $('infarctLabel').textContent = 'No infarct maps';
 }
+if (!caps.hasTerritories) {
+  for (const id of ['occludedRow', 'occlusionText', 'territoriesRow']) $(id).classList.add('hidden');
+}
 if (!caps.hasScaffold) {
   $('leadsScheme').disabled = true;
   $('leadsScheme').parentElement.classList.add('disabled');
@@ -1036,6 +1123,7 @@ function syncUI() {
   $('anatomyStructure').value = state.anatomyKey;
   $('showPins').checked = state.showPins;
   $('coronary').value = state.coronary;
+  syncOcclusion();
   $('bpm').value = state.bpm;
   $('bpm_out').textContent = `${state.bpm} bpm`;
   $('speed').value = String(state.speed);
@@ -1086,6 +1174,10 @@ function info() {
     pathwayGlyph: !!r.pathwayGlyph,
     anatomyKey: state.anatomyKey || null,
     coronary: r.coronary ?? null,
+    occluded: driver.occlusion?.vessel ?? null,
+    zones: driver.occlusion?.zones.map((z) => z.code) ?? [],
+    affectedLeads: driver.occlusion?.affectedLeads ?? [],
+    territories: !!r.territories,
     visibleMeshes,
     triangles: renderer.info.render.triangles,
     manifest: manifest ? { url: MANIFEST_URL, model: manifest.model, files: Object.keys(manifest.files) } : null,
@@ -1130,8 +1222,7 @@ renderer.setAnimationLoop((now) => {
     const elapsed = (now - state.infarctStart) / 1000;
     const p = clamp(state.infarctFrom + elapsed / 6, 0, 1);
     state.infarct = p;
-    driver.uInfarctProgress.value = p;
-    if (driver.last) driver.last.infarct = p;
+    driver.setInfarctProgress(p);
     syncUI();
     if (state.wavefront || state.streamlines) driver.ensureWavefront(driver.last);
     if (p >= 1) {
@@ -1160,6 +1251,7 @@ populateAnatomyStructures();
 populateSchemes();
 populateCutPresets();
 populateCoronaries();
+populateOccluded();
 setDark(params.get('dark') === '1' || params.get('dark') === 'true');
 
 if (params.get('mode')) setMode(params.get('mode'), { frame: false });
@@ -1172,6 +1264,8 @@ if (params.get('cutaway') === '1') state.cutaway = true;
 if (params.get('xray') === '1') state.xray = true;
 if (params.get('leads') === '1') state.leadsScheme = true;
 if (params.get('infarct')) state.infarct = clamp(+params.get('infarct'), 0, 1);
+if (params.get('occluded')) state.occluded = params.get('occluded').toUpperCase();
+if (params.get('territories') === '1') state.territories = true;
 if (params.get('pathway') === '1') state.pathwayGlyph = true;
 if (params.get('wavefront') === '1') state.wavefront = true;
 if (params.get('streamlines') === '1') state.streamlines = true;
@@ -1211,6 +1305,7 @@ window.cardiosim = {
       showTitle();
       populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes(); populateCutPresets();
       populateCoronaries();
+      populateOccluded();
       if (state.coronary) showCoronaryCard(state.coronary);
     }
     if ('cutPreset' in patch && CUT_PRESETS[patch.cutPreset]) {
@@ -1219,7 +1314,8 @@ window.cardiosim = {
       if (!('cutPosition' in patch)) state.cutPosition = driver.defaultCutPosition(state.cutPreset);
     }
     for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed',
-                     'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins']) {
+                     'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
+                     'occluded', 'territories']) {
       if (k in patch) state[k] = patch[k];
     }
     if ('anatomy' in patch) selectAnatomy(patch.anatomy, { orbit: !('view' in patch) });

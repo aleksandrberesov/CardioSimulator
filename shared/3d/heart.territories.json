@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "atlas": "heart.territories.png",
+  "territories": [
+    { "code": "ANTEROSEPTAL", "vessel": "LAD", "keyColor": "#FF3B30",
+      "name_ru": "Передне-перегородочная область", "name_en": "Anteroseptal" },
+    { "code": "ANTERIOR", "vessel": "LAD", "keyColor": "#FF9F0A",
+      "name_ru": "Передняя стенка и верхушка", "name_en": "Anterior wall and apex" },
+    { "code": "LATERAL", "vessel": "LCX", "keyColor": "#34C759",
+      "name_ru": "Боковая стенка", "name_en": "Lateral wall" },
+    { "code": "INFERIOR", "vessel": "RCA", "keyColor": "#0A84FF",
+      "name_ru": "Нижняя (задняя) стенка", "name_en": "Inferior (posterior) wall" },
+    { "code": "RIGHT_VENTRICLE", "vessel": "RCA", "keyColor": "#AF52DE",
+      "name_ru": "Правый желудочек", "name_en": "Right ventricle" }
+  ]
+}
