@@ -1245,13 +1245,17 @@ export function computeFiberDirections(mesh, helixAngleDeg = -60) {
   return fiber;
 }
 
-/** Builds streamline line-segment endpoints + per-endpoint activation times. */
-export function buildStreamlines(mesh, activation, directions, lengthScale, maxSegments = 5000) {
+/**
+ * Builds streamline line-segment endpoints + per-endpoint activation times. The spacing is worked out
+ * from skinVertices, which counts the whole skin where `mesh` is only the part of it the wave runs on.
+ */
+export function buildStreamlines(mesh, activation, directions, lengthScale, maxSegments = 5000,
+  skinVertices = mesh.vertexCount) {
   const normals = mesh.computeVertexNormals();
   const half = Math.max(lengthScale * 0.011, 1e-4);
   const lift = lengthScale * 0.003;
   const n = mesh.vertexCount;
-  const stride = Math.max(1, Math.floor(n / maxSegments));
+  const stride = Math.max(1, Math.floor(skinVertices / maxSegments));
   const p = mesh.positions;
   const pos = [];
   const acts = [];
@@ -1716,14 +1720,14 @@ export class HeartModelDriver {
   }
 
   /**
-   * Activation times per mesh. The coronary arteries are loose tubes on the muscle, which the wave must
-   * neither miss nor run along: it is solved on the other meshes alone, and every artery vertex then
-   * takes the time of the muscle under it, so one over scar stays dark with it.
+   * Activation times per mesh. The coronary arteries and veins are tubes lying on the muscle, which the
+   * wave must neither miss nor run along: it is solved on the other meshes alone, and every vessel vertex
+   * then takes the time of the muscle under it, so one over scar stays dark with it.
    */
   _solveWavefrontFor(meshes, infarctProgress, orientation) {
     const { THREE } = this;
     const snapshots = [];
-    const arteries = [];
+    const vessels = [];
     let totalVerts = 0;
     let totalIndices = 0;
     const v3 = new THREE.Vector3();
@@ -1739,8 +1743,8 @@ export class HeartModelDriver {
         v3.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
         world[i * 3] = v3.x; world[i * 3 + 1] = v3.y; world[i * 3 + 2] = v3.z;
       }
-      if (classifyMesh(mesh.name) === 'coronary') {
-        arteries.push({ mesh, world });
+      if (classifyMesh(mesh.name) === 'coronary' || /vein/i.test(mesh.name)) {
+        vessels.push({ mesh, world });
         continue;
       }
       const idxAttr = geo.index;
@@ -1808,14 +1812,13 @@ export class HeartModelDriver {
       meshTimes.set(snap.mesh, times);
     }
 
-    if (arteries.length) {
-      // "Under" means myocardium the wave reaches on a healthy heart: not the veins, which are tubes of
-      // their own and which scar can cut off, nor the scraps of skin that no seed is joined to.
+    if (vessels.length) {
+      // "Under" means muscle the wave reaches on a healthy heart, not the scraps of skin that no seed is
+      // joined to.
       const reachable = surf.reachableFrom(seeds.map((s) => s.vertexIndex));
       const points = [];
       const pointTimes = [];
       for (const snap of snapshots) {
-        if (/vein/i.test(snap.mesh.name)) continue;
         for (let i = 0; i < snap.world.length / 3; i++) {
           const w = rawToWelded[snap.base + i];
           if (!reachable[w]) continue;
@@ -1824,7 +1827,7 @@ export class HeartModelDriver {
         }
       }
       const nearest = nearestPointFinder(points);
-      for (const { mesh, world } of arteries) {
+      for (const { mesh, world } of vessels) {
         const times = new Float32Array(world.length / 3);
         for (let i = 0; i < times.length; i++) {
           const k = nearest(world[i * 3], world[i * 3 + 1], world[i * 3 + 2]);
@@ -1837,7 +1840,8 @@ export class HeartModelDriver {
     const directions = orientation === 'fiber'
       ? computeFiberDirections(surf)
       : surf.computeVertexGradient(weldedTimes);
-    const streamlines = buildStreamlines(surf, weldedTimes, directions, this.heartMaxDim);
+    const skinVertices = vessels.reduce((sum, v) => sum + v.world.length / 3, surf.vertexCount);
+    const streamlines = buildStreamlines(surf, weldedTimes, directions, this.heartMaxDim, undefined, skinVertices);
     return { meshTimes, streamlines, weldedVertices: surf.vertexCount };
   }
 

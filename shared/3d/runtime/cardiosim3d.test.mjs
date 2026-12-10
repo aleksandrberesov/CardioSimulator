@@ -533,21 +533,21 @@ function wholeSkinSolver() {
     conductionNodes: normalizeConductionNodes(conductionRaw),
     heartMaxDim: Math.max(...high.map((v, k) => v - low[k])),
   });
-  return { meshes, solve: (list, infarct) => driver._solveWavefrontFor(list, infarct, 'propagation').meshTimes };
+  return { meshes, solve: (list, infarct) => driver._solveWavefrontFor(list, infarct, 'propagation') };
 }
 
-test('every coronary artery of heart.glb takes the wave with the muscle under it, healthy and infarcted', () => {
+test('the coronary arteries and veins of heart.glb take the wave with the muscle under them, healthy and infarcted', () => {
   const { meshes, solve } = wholeSkinSolver();
-  const arteries = meshes.filter((m) => classifyMesh(m.name) === 'coronary');
-  assert.deepEqual(arteries.map((m) => m.name).sort(), [...branchNames].sort());
-  const healthy = solve(meshes, 0);
-  const infarcted = solve(meshes, 1);
+  const vessels = meshes.filter((m) => m.name !== 'heart_real_myocardium');
+  assert.deepEqual(vessels.map((m) => m.name).sort(), [...branchNames, 'heart_real_veins'].sort());
+  const healthy = solve(meshes, 0).meshTimes;
+  const { meshTimes: infarcted, streamlines } = solve(meshes, 1);
 
-  // The muscle under each artery vertex, searched the slow way: the nearest vertex of the myocardium
+  // The muscle under each vessel vertex, searched the slow way: the nearest vertex of the myocardium
   // that the wave reaches on the healthy heart.
   const muscle = meshes.find((m) => m.name === 'heart_real_myocardium');
   const reached = [...muscle.world.keys()].filter((i) => Number.isFinite(healthy.get(muscle)[i]));
-  const under = new Map(arteries.map((artery) => [artery, artery.world.map(([x, y, z]) => {
+  const under = new Map(vessels.map((vessel) => [vessel, vessel.world.map(([x, y, z]) => {
     let best = -1, bestSq = Infinity;
     for (const i of reached) {
       const p = muscle.world[i];
@@ -558,18 +558,21 @@ test('every coronary artery of heart.glb takes the wave with the muscle under it
   })]));
 
   let dark = 0;
-  for (const artery of arteries) {
+  for (const vessel of vessels) {
     for (const [label, times] of [['healthy', healthy], ['infarcted', infarcted]]) {
-      const expected = Float32Array.from(under.get(artery), (i) => times.get(muscle)[i]);
-      assert.deepEqual(times.get(artery), expected, `${artery.name}, ${label}`);
+      const expected = Float32Array.from(under.get(vessel), (i) => times.get(muscle)[i]);
+      assert.deepEqual(times.get(vessel), expected, `${vessel.name}, ${label}`);
     }
-    assert.ok(healthy.get(artery).every(Number.isFinite), `${artery.name} lights all over on the healthy heart`);
-    dark += infarcted.get(artery).filter((t) => !Number.isFinite(t)).length;
+    assert.ok(healthy.get(vessel).every(Number.isFinite), `${vessel.name} lights all over on the healthy heart`);
+    dark += infarcted.get(vessel).filter((t) => !Number.isFinite(t)).length;
   }
-  assert.ok(dark > 0, 'arteries over the scar stay dark');
+  assert.ok(dark > 0, 'vessels over the scar stay dark');
 
-  // The arteries are no part of the surface the wave runs on, so they cannot change the skin's times.
-  const skin = meshes.filter((m) => !arteries.includes(m));
-  const without = solve(skin, 1);
-  for (const mesh of skin) assert.deepEqual(infarcted.get(mesh), without.get(mesh), mesh.name);
+  // The vessels are no part of the surface the wave runs on, so they cannot change the muscle's times.
+  assert.deepEqual(infarcted.get(muscle), solve([muscle], 1).meshTimes.get(muscle));
+
+  // Nor do the streamlines close up for it: the muscle gets its share of the 5000, not all of them.
+  const share = muscle.world.length / meshes.reduce((sum, m) => sum + m.world.length, 0);
+  const segments = streamlines.activation.length / 2;
+  assert.ok(segments > 0 && segments < 5000 * share * 1.2, `${segments} streamlines`);
 });
