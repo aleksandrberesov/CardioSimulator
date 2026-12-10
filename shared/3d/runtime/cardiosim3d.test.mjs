@@ -13,6 +13,7 @@ import {
   CONDUCTION_STAGES,
   CORONARY_CODES,
   CUT_PRESETS,
+  HeartModelDriver,
   MANIFEST_FILE_KEYS,
   SurfaceMesh,
   WAVEFRONT_SCHEMES,
@@ -26,6 +27,7 @@ import {
   coronaryLineage,
   ecgSampleAt,
   isAnatomySkinShown,
+  nearestPointFinder,
   normalizeConductionNodes,
   parseAnatomyAnchors,
   parseCoronaries,
@@ -37,7 +39,9 @@ import {
   solveEikonal,
   wavefrontIntensity,
 } from './cardiosim3d.js';
-import { meshWorldParts as modelMeshWorldParts, readAccessor as readModelAccessor, readGlb } from './gltf-reader.mjs';
+import {
+  decodePng, meshWorldParts as modelMeshWorldParts, readAccessor as readModelAccessor, readGlb, transformPoint,
+} from './gltf-reader.mjs';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const model = readGlb(here('../heart.glb'));
@@ -465,4 +469,107 @@ test('the real cutaway skin of heart.glb welds and solves eikonal wavefront quic
   for (let i = 0; i < times.length; i++) if (Number.isFinite(times[i])) reached++;
   assert.ok(reached > mesh.vertexCount * 0.8, `reached ${reached}/${mesh.vertexCount}`);
   assert.ok(elapsed < 2000, `eikonal solve took ${elapsed.toFixed(0)}ms`);
+});
+
+test('nearestPointFinder agrees with a brute-force search', () => {
+  let seed = 7;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const points = Float32Array.from({ length: 300 * 3 }, random);
+  const find = nearestPointFinder(points);
+  const squared = (i, x, y, z) => (points[i * 3] - x) ** 2 + (points[i * 3 + 1] - y) ** 2 + (points[i * 3 + 2] - z) ** 2;
+  for (let q = 0; q < 200; q++) {
+    const [x, y, z] = [random() * 1.4 - 0.2, random(), random()]; // some beyond either end of the x sweep
+    let best = 0;
+    for (let i = 1; i < 300; i++) if (squared(i, x, y, z) < squared(best, x, y, z)) best = i;
+    assert.equal(find(x, y, z), best, `query ${q}`);
+  }
+  assert.equal(nearestPointFinder([])(0, 0, 0), -1);
+});
+
+/**
+ * The driver's own wavefront solve on the whole skin of heart.glb, with just enough of Three.js
+ * stood in for it. Returns the meshes (in wholeSkinMeshes() order) and solve(meshes, infarct).
+ */
+function wholeSkinSolver() {
+  class Vector3 {
+    fromBufferAttribute(a, i) { [this.x, this.y, this.z] = a.at(i); return this; }
+    applyMatrix4(m) { [this.x, this.y, this.z] = transformPoint(m.elements, this.x, this.y, this.z); return this; }
+  }
+  const attribute = (array, size) => ({
+    count: array.length / size,
+    at: (i) => array.subarray(i * size, i * size + size),
+    getX: (i) => array[i * size],
+    getY: (i) => array[i * size + 1],
+  });
+  const low = [Infinity, Infinity, Infinity], high = [-Infinity, -Infinity, -Infinity];
+  const meshes = ['outer', 'coronary'].flatMap((role) => glb.meshes.filter((m) => classifyMesh(m.name) === role)).map((m) => {
+    const [part, ...rest] = meshWorldParts(m.name);
+    assert.equal(rest.length, 0, `${m.name} is one part`);
+    const world = [];
+    for (let i = 0; i < part.positions.length; i += 3) {
+      const p = transformPoint(part.matrix, ...part.positions.subarray(i, i + 3));
+      p.forEach((v, k) => { low[k] = Math.min(low[k], v); high[k] = Math.max(high[k], v); });
+      world.push(Float32Array.from(p));
+    }
+    return {
+      name: m.name,
+      world,
+      matrixWorld: { elements: part.matrix },
+      geometry: {
+        attributes: {
+          position: attribute(part.positions, 3),
+          uv: attribute(readAccessor(m.primitives[0].attributes.TEXCOORD_0), 2),
+        },
+        index: { array: part.indices },
+      },
+    };
+  });
+  const mask = decodePng(readFileSync(here('../heart.mask.png')));
+  const driver = Object.assign(Object.create(HeartModelDriver.prototype), {
+    THREE: { Vector3 },
+    root: { updateMatrixWorld() {} },
+    infarctMeshes: new Set(meshes),
+    maskPixels: { ...mask, data: mask.data.filter((_, i) => i % mask.channels === 0) },
+    conductionNodes: normalizeConductionNodes(conductionRaw),
+    heartMaxDim: Math.max(...high.map((v, k) => v - low[k])),
+  });
+  return { meshes, solve: (list, infarct) => driver._solveWavefrontFor(list, infarct, 'propagation').meshTimes };
+}
+
+test('every coronary artery of heart.glb takes the wave with the muscle under it, healthy and infarcted', () => {
+  const { meshes, solve } = wholeSkinSolver();
+  const arteries = meshes.filter((m) => classifyMesh(m.name) === 'coronary');
+  assert.deepEqual(arteries.map((m) => m.name).sort(), [...branchNames].sort());
+  const healthy = solve(meshes, 0);
+  const infarcted = solve(meshes, 1);
+
+  // The muscle under each artery vertex, searched the slow way: the nearest vertex of the myocardium
+  // that the wave reaches on the healthy heart.
+  const muscle = meshes.find((m) => m.name === 'heart_real_myocardium');
+  const reached = [...muscle.world.keys()].filter((i) => Number.isFinite(healthy.get(muscle)[i]));
+  const under = new Map(arteries.map((artery) => [artery, artery.world.map(([x, y, z]) => {
+    let best = -1, bestSq = Infinity;
+    for (const i of reached) {
+      const p = muscle.world[i];
+      const d = (p[0] - x) ** 2 + (p[1] - y) ** 2 + (p[2] - z) ** 2;
+      if (d < bestSq) { bestSq = d; best = i; }
+    }
+    return best;
+  })]));
+
+  let dark = 0;
+  for (const artery of arteries) {
+    for (const [label, times] of [['healthy', healthy], ['infarcted', infarcted]]) {
+      const expected = Float32Array.from(under.get(artery), (i) => times.get(muscle)[i]);
+      assert.deepEqual(times.get(artery), expected, `${artery.name}, ${label}`);
+    }
+    assert.ok(healthy.get(artery).every(Number.isFinite), `${artery.name} lights all over on the healthy heart`);
+    dark += infarcted.get(artery).filter((t) => !Number.isFinite(t)).length;
+  }
+  assert.ok(dark > 0, 'arteries over the scar stay dark');
+
+  // The arteries are no part of the surface the wave runs on, so they cannot change the skin's times.
+  const skin = meshes.filter((m) => !arteries.includes(m));
+  const without = solve(skin, 1);
+  for (const mesh of skin) assert.deepEqual(infarcted.get(mesh), without.get(mesh), mesh.name);
 });

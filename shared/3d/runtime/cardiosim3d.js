@@ -902,6 +902,28 @@ export class SurfaceMesh {
     return best;
   }
 
+  /** Flags (1) every vertex that the triangles join to one of `vertices`, those included. */
+  reachableFrom(vertices) {
+    const seen = new Uint8Array(this.vertexCount);
+    const stack = [];
+    const visit = (v) => {
+      if (v < 0 || v >= this.vertexCount || seen[v]) return;
+      seen[v] = 1;
+      stack.push(v);
+    };
+    for (const v of vertices) visit(v);
+    while (stack.length) {
+      const u = stack.pop();
+      for (let k = this.adjStart[u]; k < this.adjStart[u + 1]; k++) {
+        const b = this.adjTriangles[k] * 3;
+        visit(this.triangles[b]);
+        visit(this.triangles[b + 1]);
+        visit(this.triangles[b + 2]);
+      }
+    }
+    return seen;
+  }
+
   computeVertexNormals() {
     const p = this.positions, tris = this.triangles;
     const nrm = new Float32Array(this.vertexCount * 3);
@@ -997,6 +1019,35 @@ export class SurfaceMesh {
     }
     return val;
   }
+}
+
+/**
+ * Nearest-point search over a flat xyz array, for thousands of queries: the points are sorted along x
+ * once and swept outwards from the query. Returns (x, y, z) -> point index, -1 when there are none.
+ */
+export function nearestPointFinder(points) {
+  const n = Math.floor(points.length / 3);
+  const order = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => points[a * 3] - points[b * 3]);
+  return (x, y, z) => {
+    let lo = 0, hi = n;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (points[order[mid] * 3] < x) lo = mid + 1;
+      else hi = mid;
+    }
+    let best = -1, bestSq = Infinity;
+    for (const step of [1, -1]) {
+      for (let i = step > 0 ? lo : lo - 1; i >= 0 && i < n; i += step) {
+        const k = order[i] * 3;
+        const dx = points[k] - x;
+        if (dx * dx >= bestSq) break;
+        const dy = points[k + 1] - y, dz = points[k + 2] - z;
+        const d = dx * dx + dy * dy + dz * dz;
+        if (d < bestSq) { bestSq = d; best = order[i]; }
+      }
+    }
+    return best;
+  };
 }
 
 class MinHeap {
@@ -1664,9 +1715,15 @@ export class HeartModelDriver {
     return cached;
   }
 
+  /**
+   * Activation times per mesh. The coronary arteries are loose tubes on the muscle, which the wave must
+   * neither miss nor run along: it is solved on the other meshes alone, and every artery vertex then
+   * takes the time of the muscle under it, so one over scar stays dark with it.
+   */
   _solveWavefrontFor(meshes, infarctProgress, orientation) {
     const { THREE } = this;
     const snapshots = [];
+    const arteries = [];
     let totalVerts = 0;
     let totalIndices = 0;
     const v3 = new THREE.Vector3();
@@ -1681,6 +1738,10 @@ export class HeartModelDriver {
       for (let i = 0; i < count; i++) {
         v3.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
         world[i * 3] = v3.x; world[i * 3 + 1] = v3.y; world[i * 3 + 2] = v3.z;
+      }
+      if (classifyMesh(mesh.name) === 'coronary') {
+        arteries.push({ mesh, world });
+        continue;
       }
       const idxAttr = geo.index;
       let indices;
@@ -1745,6 +1806,32 @@ export class HeartModelDriver {
       const times = new Float32Array(count);
       for (let i = 0; i < count; i++) times[i] = weldedTimes[rawToWelded[snap.base + i]];
       meshTimes.set(snap.mesh, times);
+    }
+
+    if (arteries.length) {
+      // "Under" means myocardium the wave reaches on a healthy heart: not the veins, which are tubes of
+      // their own and which scar can cut off, nor the scraps of skin that no seed is joined to.
+      const reachable = surf.reachableFrom(seeds.map((s) => s.vertexIndex));
+      const points = [];
+      const pointTimes = [];
+      for (const snap of snapshots) {
+        if (/vein/i.test(snap.mesh.name)) continue;
+        for (let i = 0; i < snap.world.length / 3; i++) {
+          const w = rawToWelded[snap.base + i];
+          if (!reachable[w]) continue;
+          points.push(snap.world[i * 3], snap.world[i * 3 + 1], snap.world[i * 3 + 2]);
+          pointTimes.push(weldedTimes[w]);
+        }
+      }
+      const nearest = nearestPointFinder(points);
+      for (const { mesh, world } of arteries) {
+        const times = new Float32Array(world.length / 3);
+        for (let i = 0; i < times.length; i++) {
+          const k = nearest(world[i * 3], world[i * 3 + 1], world[i * 3 + 2]);
+          times[i] = k < 0 ? Infinity : pointTimes[k];
+        }
+        meshTimes.set(mesh, times);
+      }
     }
 
     const directions = orientation === 'fiber'
