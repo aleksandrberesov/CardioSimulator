@@ -1,8 +1,8 @@
 """The CardioSim panel in the 3D view's sidebar (press N, tab CardioSim), plan §3.3.
 
-Buttons: rebuild the export collection, check it, export heart.glb, render the review views, clear it.
-Every button except Clear rebuilds first, so it always works on what base, guides and
-heart.build.json say now.
+Buttons: rebuild the export collection, check it, export heart.glb, render the review views, colour
+the coronary branches by code in the viewport, clear it. Every button that builds something rebuilds
+first, so it always works on what base, guides and heart.build.json say now.
 
 While the add-on is on, saving heart.blend empties the export collection first (pipeline.save does
 the same on the command line): the build makes it again, and the file stays small and unchanged until
@@ -101,6 +101,21 @@ class CARDIOSIM_OT_review(_Step):
         self.report({'INFO'}, f"rendered {len(paths)} views to {out_dir}")
 
 
+class CARDIOSIM_OT_colours(bpy.types.Operator):
+    bl_idname = "cardiosim.colours"
+    bl_label = "Colour branches"
+    bl_description = "Solid view in object colours: each coronary code its own colour, the rest grey (after Rebuild)"
+
+    def execute(self, context):
+        for window in context.window_manager.windows:
+            for area in window.screen.areas:
+                if area.type == 'VIEW_3D':
+                    shading = area.spaces.active.shading
+                    shading.type = 'SOLID'
+                    shading.color_type = 'OBJECT'
+        return {'FINISHED'}
+
+
 class CARDIOSIM_OT_clear(bpy.types.Operator):
     bl_idname = "cardiosim.clear"
     bl_label = "Clear"
@@ -132,6 +147,7 @@ class CARDIOSIM_PT_panel(bpy.types.Panel):
         col.operator(CARDIOSIM_OT_check.bl_idname, icon='CHECKMARK')
         col.operator(CARDIOSIM_OT_export.bl_idname, icon='EXPORT')
         col.operator(CARDIOSIM_OT_review.bl_idname, icon='RENDER_STILL')
+        col.operator(CARDIOSIM_OT_colours.bl_idname, icon='COLOR')
         col.operator(CARDIOSIM_OT_clear.bl_idname, icon='TRASH')
         export = bpy.data.collections.get(layout.EXPORT)
         n = len(export.all_objects) if export else 0
@@ -156,7 +172,7 @@ def _empty_export_before_save(_):
 
 
 CLASSES = (CARDIOSIM_OT_rebuild, CARDIOSIM_OT_check, CARDIOSIM_OT_export, CARDIOSIM_OT_review,
-           CARDIOSIM_OT_clear, CARDIOSIM_PT_panel)
+           CARDIOSIM_OT_colours, CARDIOSIM_OT_clear, CARDIOSIM_PT_panel)
 
 
 def register():

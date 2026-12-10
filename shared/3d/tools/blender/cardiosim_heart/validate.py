@@ -10,7 +10,8 @@ from pathlib import Path
 
 import bpy
 
-from . import manifest
+from . import coronaries, manifest
+from .config import asset_dir
 from .layout import BASE, EXPORT, GUIDES, Collections
 from .naming import classify, parts
 
@@ -90,7 +91,9 @@ def check(cfg: dict, cols: Collections, scene) -> Report:
         if ob.data.name != ob.name:
             r.errors.append(f"object {ob.name!r} uses mesh data {ob.data.name!r}: they must match "
                             "(the viewers read the mesh name, other apps the object name)")
-        if role in ("outer", "cutaway"):
+        if role == "coronary" and coronaries.code_of(ob.name) is None:
+            r.errors.append(f"{ob.name!r} is not named coro_<CODE>_<n> with a code of asset-spec §5")
+        if role in ("outer", "cutaway", "coronary"):
             if not ob.data.uv_layers:
                 r.errors.append(f"heart skin {ob.name!r} has no UV map (asset-spec §13)")
             if role == "outer" and not HEART_SIZE_M[0] <= size <= HEART_SIZE_M[1]:
@@ -123,6 +126,21 @@ def check(cfg: dict, cols: Collections, scene) -> Report:
     if len(skin_materials) > 1:
         r.errors.append(f"{', '.join(INFARCT_MESHES)} use different materials ({', '.join(sorted(skin_materials))}): "
                         "the infarct maps need them on one texture atlas")
+
+    # Coronary branches (§5): they are part of the realistic skin's surface, on its texture atlas.
+    branches = [ob for ob in objects if ob.type == 'MESH' and classify(ob.data.name) == "coronary"]
+    codes = {code for ob in branches if (code := coronaries.code_of(ob.name))}
+    for ob in branches:
+        mats = {s.material.name for s in ob.material_slots if s.material}
+        if skin_materials and mats != skin_materials:
+            r.errors.append(f"{ob.name!r} must use the realistic skin's material, as the infarct maps cover it")
+    if branches or cfg.get("coronaries"):
+        for code in coronaries.REQUIRED:
+            if code not in codes:
+                r.errors.append(f"no coro_{code}_* mesh: {', '.join(coronaries.REQUIRED)} are required (asset-spec §5)")
+    errors, warnings = coronaries.check_sidecar(asset_dir() / coronaries.SIDECAR, codes)
+    r.errors += errors
+    r.warnings += warnings
 
     present = [n for n in COND_NODES if n in names]
     if present and len(present) < len(COND_NODES):

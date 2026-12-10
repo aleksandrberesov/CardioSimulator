@@ -13,7 +13,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MANIFEST_FILE_KEYS, classifyMesh, parseManifest } from './cardiosim3d.js';
+import { CORONARY_CODES, MANIFEST_FILE_KEYS, classifyMesh, coronaryCodeOfMesh, parseCoronaries, parseManifest } from './cardiosim3d.js';
 import { decodePng, embeddedImage, imageSize, meshWorldParts, readAccessor, readGlb, transformPoint } from './gltf-reader.mjs';
 
 const assetDir = process.env.CARDIOSIM_ASSET_DIR || fileURLToPath(new URL('../', import.meta.url));
@@ -29,7 +29,6 @@ const readJson = (name) => JSON.parse(new TextDecoder('utf-8', { fatal: true }).
 const imageFile = (stem) => ['png', 'jpg', 'jpeg'].map((ext) => `heart.${stem}.${ext}`).find((f) => existsSync(asset(f)));
 
 const LOCATORS = ['sa', 'atria', 'av', 'his', 'bundles', 'purkinje', 'apex'].map((k) => `cond_node_${k}`);
-const CORONARY_CODES = ['LM', 'LAD', 'D1', 'D2', 'S1', 'LCX', 'OM1', 'OM2', 'RCA', 'AM', 'PDA', 'PLB'];
 // §3 file names: the manifest, the model, and every file its `files` map can name
 const SPEC_FILES = ['heart.manifest.json', 'heart.glb', ...Object.values(MANIFEST_FILE_KEYS).flat()];
 
@@ -116,8 +115,9 @@ test('§14.2 heart.glb is glTF 2.0: front +Z, base +Y, one scale in metres', () 
   // shown on (so a turned or mirrored model fails here), and they must sit where anatomy puts them.
   const anchors = new Map(readJson('heart.anatomy.json').anchors.map((a) => [a.key, a]));
   const cutaway = worldPoints(byRole('cutaway'));
+  const whole = worldPoints([...outerNames, ...byRole('coronary')]); // the branches lie on the outer skin
   for (const a of anchors.values()) {
-    const skins = { whole: [outer], cutaway: [cutaway], both: [outer, cutaway] }[a.skin];
+    const skins = { whole: [whole], cutaway: [cutaway], both: [whole, cutaway] }[a.skin];
     for (const skin of skins) {
       const d = nearestDistance(skin, a.position);
       assert.ok(d < 0.003, `anchor ${a.key} is ${(d * 1000).toFixed(1)} mm off the ${a.skin} skin`);
@@ -143,12 +143,27 @@ test('§14.3 skins heart_real_* and heart_cutaway_* are present', () => {
   }
 });
 
-test('§14.4 coronary branches coro_<CODE>_* include LAD, LCX, RCA and match heart.coronaries.json', { todo: 'plan stage 2' }, () => {
-  const codes = new Set(meshNames.filter((n) => n.startsWith('coro_')).map((n) => n.split('_')[1]));
-  for (const code of codes) assert.ok(CORONARY_CODES.includes(code), `coro_${code}_*: ${code} is not a §5 code`);
+test('§14.4 coronary branches coro_<CODE>_* include LAD, LCX, RCA and match heart.coronaries.json', () => {
+  const branches = meshNames.filter((n) => n.startsWith('coro_'));
+  for (const name of branches) assert.ok(coronaryCodeOfMesh(name), `${name} has no §5 code`);
+  const codes = new Set(branches.map(coronaryCodeOfMesh));
   for (const code of ['LAD', 'LCX', 'RCA']) assert.ok(codes.has(code), `no coro_${code}_* mesh`);
   const vessels = readJson('heart.coronaries.json').vessels;
   assert.deepEqual([...codes].sort(), vessels.map((v) => v.code).sort(), 'codes in heart.glb and heart.coronaries.json differ');
+  for (const v of vessels) {
+    assert.ok(CORONARY_CODES.includes(v.code), `${v.code} is not a §5 code`);
+    assert.ok(v.name_ru && v.name_en, `${v.code} needs name_ru and name_en`);
+    assert.ok(v.parent === null || codes.has(v.parent), `${v.code}: parent ${v.parent} is not a branch of the model`);
+    assert.ok(Array.isArray(v.affectedLeads) && v.affectedLeads.length > 0, `${v.code} has no affectedLeads`);
+  }
+  assert.equal(parseCoronaries(readJson('heart.coronaries.json')).size, vessels.length);
+  // The anatomy pins of the three main arteries sit on their own branches.
+  const anchors = new Map(readJson('heart.anatomy.json').anchors.map((a) => [a.key, a]));
+  for (const key of ['rca', 'lad', 'lcx']) {
+    const own = worldPoints(branches.filter((n) => coronaryCodeOfMesh(n) === key.toUpperCase()));
+    const d = nearestDistance(own, anchors.get(key).position);
+    assert.ok(d < 0.001, `the ${key} pin is ${(d * 1000).toFixed(1)} mm from the ${key.toUpperCase()} branch`);
+  }
 });
 
 test('§14.5 all 7 cond_node_* locators are present and the cond_* meshes are bright', { todo: 'plan stage 4' }, () => {
@@ -176,7 +191,7 @@ test('§14.6 leads and scaffold meshes are named leads_* and scaffold_*', () => 
 });
 
 test('§14.7 each skin has one UV set in [0, 1] that every texture of its material uses', () => {
-  const skins = [...byRole('outer'), ...byRole('cutaway')];
+  const skins = [...byRole('outer'), ...byRole('cutaway'), ...byRole('coronary')];
   assert.ok(skins.length >= 2, 'expected an outer and a cutaway skin');
   for (const name of skins) {
     for (const prim of meshNamed(name).primitives) {
@@ -193,6 +208,8 @@ test('§14.7 each skin has one UV set in [0, 1] that every texture of its materi
 });
 
 test('§14.7 healthy and infarct maps match the skin atlas in resolution', () => {
+  const materials = new Set([...byRole('outer'), ...byRole('coronary')].map((n) => meshNamed(n).primitives[0].material));
+  assert.equal(materials.size, 1, 'the outer skin and the branches should share one material: one atlas for the maps');
   const sizes = byRole('outer').map(baseColourAtlasSize);
   const { width, height } = sizes[0];
   for (const s of sizes) assert.deepEqual([s.width, s.height], [width, height], 'outer skins use atlases of different sizes');

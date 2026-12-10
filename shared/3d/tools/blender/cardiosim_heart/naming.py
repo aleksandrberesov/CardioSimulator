@@ -223,7 +223,28 @@ def islands(ob) -> list[Island]:
 # ----------------------------------------------------------------------------- build
 
 
-def _export_copy(src, mesh, name: str, cols: Collections):
+def part_pieces(part: Part, pieces: list) -> dict:
+    """{export name: its islands} of a split part: each island goes to the first rule that takes it,
+    else to the part's own mesh."""
+    owner = {}
+    for isl in pieces:
+        rule = next((r for r in part.split if r.takes(isl)), None)
+        owner.setdefault(rule.export if rule else part.export, []).append(isl)
+    return owner
+
+
+def part_faces(part: Part, src, pieces: list) -> dict:
+    """{export name: face mask over the base mesh}, for the names of the part that take a face."""
+    out = {}
+    for name, taken in part_pieces(part, pieces).items():
+        keep = np.zeros(len(src.data.polygons), dtype=bool)
+        for isl in taken:
+            keep[isl.faces] = True
+        out[name] = keep
+    return out
+
+
+def export_copy(src, mesh, name: str, cols: Collections):
     """A generated object named `name` with `mesh`, at the source object's place."""
     free_name(bpy.data.objects, name, "object")
     free_name(bpy.data.meshes, name, "mesh")
@@ -237,10 +258,19 @@ def _export_copy(src, mesh, name: str, cols: Collections):
     return ob
 
 
-def _mesh_with_faces(src_mesh, keep: np.ndarray):
+def mesh_with_faces(src_mesh, keep: np.ndarray, hold_normals: bool = False):
     """A copy of the mesh with only the faces where keep is true (and their edges and vertices);
-    attributes such as UVs and custom normals come along."""
+    attributes such as UVs and custom normals come along.
+
+    Blender stores a custom normal relative to the faces around its corner, so where the cut goes
+    through a connected surface (not between two pieces of it) the normals along the new edge would
+    drift and show as a seam. hold_normals writes the source's corner normals back."""
     mesh = src_mesh.copy()
+    held = "cardiosim_normal"
+    if hold_normals:
+        normals = np.empty(len(src_mesh.loops) * 3, dtype=np.float32)
+        src_mesh.corner_normals.foreach_get("vector", normals)
+        mesh.attributes.new(held, 'FLOAT_VECTOR', 'CORNER').data.foreach_set("vector", normals)
     bm = bmesh.new()
     try:
         bm.from_mesh(mesh)
@@ -251,6 +281,11 @@ def _mesh_with_faces(src_mesh, keep: np.ndarray):
         bm.to_mesh(mesh)
     finally:
         bm.free()
+    if hold_normals:
+        normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+        mesh.attributes[held].data.foreach_get("vector", normals)
+        mesh.attributes.remove(mesh.attributes[held])
+        mesh.normals_split_custom_set(normals.reshape(-1, 3).tolist())
     return mesh
 
 
@@ -266,24 +301,17 @@ def build_parts(cfg: dict, cols: Collections) -> list[str]:
         if src.type != 'MESH':
             raise BuildError(f"base object {part.base!r} is a {src.type}, expected a mesh")
         if not part.split:
-            _export_copy(src, src.data.copy(), part.export, cols)
+            export_copy(src, src.data.copy(), part.export, cols)
             continue
 
         pieces = islands(src)
-        owner = {}
-        for isl in pieces:
-            rule = next((r for r in part.split if r.takes(isl)), None)
-            owner.setdefault(rule.export if rule else part.export, []).append(isl)
+        owner, masks = part_pieces(part, pieces), part_faces(part, src, pieces)
         summary = []
         for name in part.exports:
-            taken = owner.get(name, [])
-            if not taken:
+            if name not in masks:
                 notes.append(f"warning: no piece of {part.base!r} matches the split rule for {name!r}")
                 continue
-            keep = np.zeros(len(src.data.polygons), dtype=bool)
-            for isl in taken:
-                keep[isl.faces] = True
-            _export_copy(src, _mesh_with_faces(src.data, keep), name, cols)
-            summary.append(f"{name} {len(taken)} ({int(keep.sum()):,} faces)")
+            export_copy(src, mesh_with_faces(src.data, masks[name]), name, cols)
+            summary.append(f"{name} {len(owner[name])} ({int(masks[name].sum()):,} faces)")
         notes.append(f"split {part.base!r}, {len(pieces)} pieces: " + ", ".join(summary))
     return notes

@@ -38,9 +38,9 @@ from PIL import Image, ImageFilter
 MODELS = Path(__file__).resolve().parent.parent
 GLB = MODELS / "heart.glb"
 
-# The realistic outer skin, split from the artist's `hear` into myocardium and veins; both use one
-# texture atlas (the cutaway skin has its own). Keep in step with INFARCT_MESHES in
-# tools/blender/cardiosim_heart/validate.py.
+# The realistic outer skin, split from the artist's `hear` into myocardium and veins; the coronary
+# branches (coro_*, see coronary_meshes) lie on it and darken with it. All use one texture atlas (the
+# cutaway skin has its own). Keep in step with INFARCT_MESHES in tools/blender/cardiosim_heart/validate.py.
 HEART_MESHES = ("heart_real_myocardium", "heart_real_veins")
 SIZE = 2048                  # must match the model's base-colour atlas
 
@@ -226,6 +226,11 @@ def necrotic(healthy):
     return np.clip(out * (0.80 + 0.40 * noise)[:, :, None], 0, 255)
 
 
+def coronary_meshes(gltf):
+    """The names of the coronary branch meshes, coro_<CODE>_<n>."""
+    return tuple(sorted(m["name"] for m in gltf["meshes"] if m.get("name", "").startswith("coro_")))
+
+
 def skin_world(gltf, blob, names):
     """mesh_world() of several meshes joined into one (positions, triangles, UVs)."""
     parts = [mesh_world(gltf, blob, name) for name in names]
@@ -237,8 +242,10 @@ def skin_world(gltf, blob, names):
 
 def main():
     gltf, blob = read_glb(GLB)
-    V, T, uv = skin_world(gltf, blob, HEART_MESHES)
-    print(f"{' + '.join(HEART_MESHES)}: {len(V)} verts, {len(T)} tris")
+    names = HEART_MESHES + coronary_meshes(gltf)
+    V, T, uv = skin_world(gltf, blob, names)
+    print(f"{' + '.join(HEART_MESHES)} + {len(names) - len(HEART_MESHES)} coronary meshes: "
+          f"{len(V)} verts, {len(T)} tris")
 
     weight = territory_weight(V, T)
     print(f"  weight >0.5 on {100 * (weight > 0.5).mean():.1f}% of verts")

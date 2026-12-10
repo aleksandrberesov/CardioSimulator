@@ -7,7 +7,8 @@ shared/3d/tools/blender/build_heart.py. In Blender, as an add-on: the CardioSim 
 sidebar (ui.py).
 
 Modules: config (paths, heart.build.json), frame (coordinate frames), layout (collections),
-naming (roles, export names, splitting a part), beat (the `beat` clip), probe (platform trial
+naming (roles, export names, splitting a part),
+coronaries (the coro_<CODE>_<n> branches), beat (the `beat` clip), probe (platform trial
 model), validate, export, manifest (heart.manifest.json), review (renders), pipeline (stage order),
 cli, ui.
 """

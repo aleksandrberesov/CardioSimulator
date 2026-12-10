@@ -11,6 +11,7 @@ import {
   CONDUCTION_CUT_ORDER,
   CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
+  CORONARY_CODES,
   CUT_PRESETS,
   MANIFEST_FILE_KEYS,
   SurfaceMesh,
@@ -21,10 +22,13 @@ import {
   classifyMesh,
   computeCutPlaneSpec,
   computeCutawayViewDirection,
+  coronaryCodeOfMesh,
+  coronaryLineage,
   ecgSampleAt,
   isAnatomySkinShown,
   normalizeConductionNodes,
   parseAnatomyAnchors,
+  parseCoronaries,
   parseManifest,
   phaseCaptionForKey,
   resolveViewState,
@@ -41,6 +45,7 @@ const glb = model.json;
 const anatomyRaw = readFileSync(here('../heart.anatomy.json'), 'utf8');
 const conductionRaw = readFileSync(here('../heart.conduction.json'), 'utf8');
 const hotspotsRaw = readFileSync(here('../heart.hotspots.json'), 'utf8');
+const coronariesRaw = readFileSync(here('../heart.coronaries.json'), 'utf8');
 const manifestRaw = readFileSync(here('../heart.manifest.json'), 'utf8');
 const near = (a, b, eps = 1e-5) => assert.ok(Math.abs(a - b) <= eps, `${a} != ${b}`);
 
@@ -50,6 +55,8 @@ const readAccessor = (idx) => readModelAccessor(model, idx);
 const meshWorldParts = (meshName) => modelMeshWorldParts(model, meshName);
 /** Surface parts of every mesh with the given role (classifyMesh), as the driver collects them. */
 const roleWorldParts = (role) => glb.meshes.filter((m) => classifyMesh(m.name) === role).flatMap((m) => meshWorldParts(m.name));
+const branchNames = ['AM_1', 'D1_1', 'D2_1', 'LAD_1', 'LAD_2', 'LAD_3', 'LCX_1', 'LM_1', 'OM1_1', 'OM2_1',
+  'PDA_1', 'PLB_1', 'RCA_1', 'RCA_2'].map((s) => `coro_${s}`);
 
 // ----------------------------------------------------------------------------- mesh classification
 
@@ -62,6 +69,7 @@ test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
     leads_electrodes: 'leads',
     leads_labels: 'leads',
     scaffold_silhouette: 'silhouette',
+    ...Object.fromEntries(branchNames.map((n) => [n, 'coronary'])),
   });
 });
 
@@ -90,7 +98,8 @@ test('parseManifest reads heart.manifest.json: model, titles, default view and e
   for (const [key, name] of Object.entries(m.files)) {
     assert.ok(MANIFEST_FILE_KEYS[key].includes(name), `${key}: ${name} is not a conventional name`);
   }
-  assert.deepEqual(Object.keys(m.files).sort(), ['anatomy', 'conduction', 'healthy', 'hotspots', 'infarct', 'mask']);
+  assert.deepEqual(Object.keys(m.files).sort(),
+    ['anatomy', 'conduction', 'coronaries', 'healthy', 'hotspots', 'infarct', 'mask']);
 });
 
 test('parseManifest rejects what is not a version-1 manifest and drops bad file entries', () => {
@@ -107,6 +116,58 @@ test('parseManifest rejects what is not a version-1 manifest and drops bad file 
   assert.equal(m.defaultView, null);
   assert.equal(m.titleEn, null);
   assert.deepEqual(m.files, { anatomy: 'heart.anatomy.json' });
+});
+
+// ----------------------------------------------------------------------------- coronary arteries
+
+test('coronaryCodeOfMesh reads the §5 code of a coro_<CODE>_* name', () => {
+  assert.equal(coronaryCodeOfMesh('coro_LAD_2'), 'LAD');
+  assert.equal(coronaryCodeOfMesh('coro_om1_1'), 'OM1');
+  assert.equal(coronaryCodeOfMesh('coro_RCA'), 'RCA');
+  for (const name of ['coro_XYZ_1', 'coro_LADX', 'heart_real_myocardium', '', null]) {
+    assert.equal(coronaryCodeOfMesh(name), null, String(name));
+  }
+});
+
+test('parseCoronaries reads heart.coronaries.json: every branch of the model, named, with its parents', () => {
+  const vessels = parseCoronaries(coronariesRaw);
+  const inModel = new Set(branchNames.map(coronaryCodeOfMesh));
+  assert.deepEqual([...vessels.keys()].sort(), [...inModel].sort());
+  for (const [code, v] of vessels) {
+    assert.ok(CORONARY_CODES.includes(code));
+    assert.ok(v.nameEn && v.nameRu && v.affectedLeads.length > 0, `${code} is incomplete`);
+  }
+  assert.deepEqual(coronaryLineage(vessels, 'D1'), ['D1', 'LAD', 'LM']);
+  assert.deepEqual(coronaryLineage(vessels, 'PDA'), ['PDA', 'RCA']);
+  assert.deepEqual(coronaryLineage(vessels, 'LM'), ['LM']);
+});
+
+test('parseCoronaries tolerates malformed input, and coronaryLineage a parent loop', () => {
+  assert.equal(parseCoronaries('{bad').size, 0);
+  assert.equal(parseCoronaries(null).size, 0);
+  const vessels = parseCoronaries({
+    vessels: [null, { code: 'nope' }, { code: 'lad', parent: 'LCX' }, { code: 'LCX', parent: 'LAD' },
+      { code: 'LAD', name_en: 'again' }],
+  });
+  assert.deepEqual([...vessels.keys()], ['LAD', 'LCX']);
+  assert.deepEqual(vessels.get('LAD'), {
+    code: 'LAD', parent: 'LCX', territory: null, nameEn: null, nameRu: null, affectedLeads: [],
+  });
+  assert.deepEqual(coronaryLineage(vessels, 'LAD'), ['LAD', 'LCX']);
+});
+
+test('resolveViewState keeps the picked branch on the whole heart and drops it on the cutaway skin', () => {
+  const caps = { hasAuthoredCutaway: true, hasCoronaries: true };
+  assert.equal(resolveViewState(caps, { coronary: 'lad' }).coronary, 'LAD');
+  assert.equal(resolveViewState(caps, { coronary: 'nope' }).coronary, null);
+  assert.equal(resolveViewState({ hasAuthoredCutaway: true }, { coronary: 'LAD' }).coronary, null);
+  const cut = resolveViewState(caps, { coronary: 'LAD', cutaway: true });
+  assert.equal(cut.showCoronaries, false);
+  assert.equal(cut.coronary, null);
+  // a clipping-plane section keeps the whole heart, branches included
+  const clipped = resolveViewState(caps, { coronary: 'LAD', cutaway: true, cutPreset: 'coronal' });
+  assert.equal(clipped.showCoronaries, true);
+  assert.equal(clipped.coronary, 'LAD');
 });
 
 // ----------------------------------------------------------------------------- anatomy sidecar
@@ -327,7 +388,8 @@ test('areaWeightedCentroid and computeCutawayViewDirection point at the missing 
 });
 
 test('computeCutawayViewDirection looks into the opening of the cutaway skin of heart.glb', () => {
-  const dir = computeCutawayViewDirection(roleWorldParts('outer'), roleWorldParts('cutaway'), 0.001);
+  const wholeSkin = [...roleWorldParts('outer'), ...roleWorldParts('coronary')]; // as the driver takes it
+  const dir = computeCutawayViewDirection(wholeSkin, roleWorldParts('cutaway'), 0.001);
   assert.ok(dir, 'the cutaway skin should differ from the outer skin by a removed wall');
   near(Math.hypot(...dir), 1, 1e-9);
   // Heart3DDialog.ComputeCutawayViewDirection gives about (0.83, 0.38, 0.40) for this model; the

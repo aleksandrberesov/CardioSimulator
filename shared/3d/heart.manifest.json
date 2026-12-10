@@ -10,6 +10,7 @@
     "hotspots": "heart.hotspots.json",
     "healthy": "heart.healthy.jpg",
     "infarct": "heart.infarct.jpg",
-    "mask": "heart.mask.png"
+    "mask": "heart.mask.png",
+    "coronaries": "heart.coronaries.json"
   }
 }

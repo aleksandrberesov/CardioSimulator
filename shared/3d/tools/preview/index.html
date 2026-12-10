@@ -7,7 +7,8 @@
 <!--
   Three.js preview of shared/3d/heart.glb and its sidecars, driven the way the app drives it,
   through shared/3d/runtime/cardiosim3d.js: whole/cutaway skins (heart_real_* / heart_cutaway_*),
-  ECG leads scaffold (scaffold_* + leads_*), anatomy pins (heart.anatomy.json), conduction pathway
+  ECG leads scaffold (scaffold_* + leads_*), anatomy pins (heart.anatomy.json), coronary branches that
+  can be picked by a click or from the list (coro_* + heart.coronaries.json), conduction pathway
   and travelling depolarization pulse (heart.conduction.json), eikonal wavefront + streamlines,
   synchronized reference ECG strip, and anterior-apical infarct texture blending + scar block
   (heart.infarct.* + heart.mask.png). Files come from heart.manifest.json (asset-spec §10); without
@@ -15,8 +16,8 @@
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru
-  Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .info().
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD
+  Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .coronary(...) / .info().
 -->
 <style>
   :root {
@@ -153,6 +154,9 @@
   <select id="anatomyStructure"></select>
   <label class="check"><input id="showPins" type="checkbox" checked> Show anatomy pins</label>
 
+  <h2>Coronary arteries</h2>
+  <select id="coronary" title="Pick a branch here or click it on the model"></select>
+
   <h2>Conduction</h2>
   <div class="btns">
     <button id="playBtn">▶ Start</button>
@@ -222,6 +226,7 @@ import {
   WAVEFRONT_SCHEMES,
   buildEcgTiming,
   clamp,
+  coronaryLineage,
   ecgSampleAt,
   isAnatomySkinShown,
   parseManifest,
@@ -373,8 +378,9 @@ try {
   throw e;
 }
 
-const [anatomyJson, conductionJson, hotspotsJson, infarctImg, maskImg] = await Promise.all([
+const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg] = await Promise.all([
   fetchOptionalJson('anatomy'),
+  fetchOptionalJson('coronaries'),
   fetchOptionalJson('conduction'),
   fetchOptionalJson('hotspots'),
   loadOptionalImage('infarct'),
@@ -383,6 +389,7 @@ const [anatomyJson, conductionJson, hotspotsJson, infarctImg, maskImg] = await P
 
 const sidecars = {
   anatomy: anatomyJson,
+  coronaries: coronariesJson,
   conduction: conductionJson,
   hotspots: hotspotsJson,
   infarctTex: infarctImg ? imageToTexture(infarctImg.img, THREE.SRGBColorSpace) : null,
@@ -498,6 +505,7 @@ const state = {
   anatomyGroup: ANATOMY_GROUPS[0].key,
   anatomyKey: '',
   showPins: true,
+  coronary: '',
 };
 
 function setDark(dark) {
@@ -511,6 +519,7 @@ function setDark(dark) {
 function setMode(mode, { frame = true } = {}) {
   if (!['anatomy', 'leads', 'conduction', 'acs'].includes(mode)) return;
   state.mode = mode;
+  closeCoronary();
   state.leadsScheme = mode === 'leads' && caps.hasScaffold;
   if (mode === 'conduction') {
     state.cutaway = true;
@@ -549,6 +558,7 @@ function selectAnatomy(key, { orbit = true } = {}) {
   const st = key ? ANATOMY_BY_KEY.get(key) : null;
   state.anatomyKey = st ? st.key : '';
   if (st) {
+    state.coronary = '';
     const grp = ANATOMY_GROUP_OF_KEY.get(st.key);
     if (grp && grp.key !== state.anatomyGroup) {
       state.anatomyGroup = grp.key;
@@ -574,6 +584,96 @@ function showAnatomyCard(st) {
   $('cardNote').textContent = st.note[lang];
   $('anatomyCard').classList.remove('hidden');
 }
+
+// ---------------------------------------------------------------- coronary branches
+const coronaryName = (code) => {
+  const v = driver.coronaries.get(code);
+  return (state.lang === 'ru' ? v?.nameRu : v?.nameEn) || code;
+};
+
+function showCoronaryCard(code) {
+  const ru = state.lang === 'ru';
+  const v = driver.coronaries.get(code);
+  const path = coronaryLineage(driver.coronaries, code).reverse().join(' → ');
+  $('cardTitle').textContent = coronaryName(code);
+  $('cardSub').textContent = path;
+  $('cardSub').classList.remove('hidden');
+  const leads = v?.affectedLeads.join(', ');
+  $('cardNote').textContent = leads
+    ? `${ru ? 'Отведения ЭКГ' : 'ECG leads'}: ${leads}`
+    : (ru ? 'Нет данных в heart.coronaries.json' : 'No data in heart.coronaries.json');
+  $('anatomyCard').classList.remove('hidden');
+}
+
+/** Drops the branch selection and its card, without redrawing. */
+function closeCoronary() {
+  if (!state.coronary) return;
+  state.coronary = '';
+  $('anatomyCard').classList.add('hidden');
+}
+
+function selectCoronary(code, { orbit = true } = {}) {
+  const next = driver.coronaryCodes().includes(code) ? code : '';
+  if (!next) {
+    closeCoronary();
+  } else {
+    state.coronary = next;
+    state.anatomyKey = '';
+    state.cutaway = false; // the cutaway skin has no separate branches
+    showCoronaryCard(next);
+  }
+  syncUI();
+  apply();
+  if (next && orbit) frameView(driver.coronaryViewDirection(next));
+}
+
+function populateCoronaries() {
+  const sel = $('coronary');
+  const codes = driver.coronaryCodes();
+  sel.innerHTML = '';
+  const none = document.createElement('option');
+  none.value = '';
+  none.textContent = codes.length
+    ? (state.lang === 'ru' ? '— выберите ветвь или щёлкните по ней —' : '— pick a branch or click one —')
+    : (state.lang === 'ru' ? 'В модели нет ветвей' : 'No branches in this model');
+  sel.append(none);
+  // as a tree: each trunk followed by its branches
+  const listed = new Set();
+  const add = (code, depth) => {
+    if (listed.has(code)) return;
+    listed.add(code);
+    const o = document.createElement('option');
+    o.value = code;
+    o.textContent = `${'\u2003'.repeat(depth)}${code} · ${coronaryName(code)}`;
+    sel.append(o);
+    for (const c of codes) if (driver.coronaries.get(c)?.parent === code) add(c, depth + 1);
+  };
+  for (const c of codes) if (!codes.includes(driver.coronaries.get(c)?.parent)) add(c, 0);
+  sel.value = state.coronary;
+  sel.disabled = !codes.length;
+}
+
+/** The branch under the pointer: the exact pixel first, then a few around it (the tubes are thin). */
+function pickCoronaryAt(x, y) {
+  for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3], [3, -3], [-3, 3]]) {
+    raycaster.setFromCamera({ x: ((x + dx) / innerWidth) * 2 - 1, y: -((y + dy) / innerHeight) * 2 + 1 }, camera);
+    const code = driver.pickCoronary(raycaster, state.xray);
+    if (code) return code;
+  }
+  return null;
+}
+
+let pressedAt = null;
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  pressedAt = e.button === 0 ? [e.clientX, e.clientY] : null;
+});
+renderer.domElement.addEventListener('pointerup', (e) => {
+  const from = pressedAt;
+  pressedAt = null;
+  if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) return; // a drag turns the model
+  const code = pickCoronaryAt(e.clientX, e.clientY);
+  if (code || state.coronary) selectCoronary(code ?? '', { orbit: false });
+});
 
 function setPlaying(on) {
   state.playing = !!on && caps.hasConduction;
@@ -604,6 +704,10 @@ function setInfarctPlaying(on) {
 let infoDirty = true;
 function apply() {
   driver.apply(state, camera);
+  if (state.coronary && !driver.last.coronary) { // the view that is up has no branches
+    closeCoronary();
+    $('coronary').value = '';
+  }
   const cycleMs = 60000 / state.bpm;
   driver.updateConduction(state.cycleTimeMs, cycleMs, state.playing, state.lang);
   $('cutPosRow').classList.toggle('hidden', !driver.last?.useRuntimeClip);
@@ -848,7 +952,9 @@ $('langBtn').addEventListener('click', () => {
   populateAnatomyStructures();
   populateSchemes();
   populateCutPresets();
+  populateCoronaries();
   if (state.anatomyKey) showAnatomyCard(ANATOMY_BY_KEY.get(state.anatomyKey));
+  if (state.coronary) showCoronaryCard(state.coronary);
   syncUI();
   updatePins(true);
 });
@@ -860,7 +966,8 @@ $('anatomyGroup').addEventListener('change', (e) => {
   updatePins(true);
 });
 $('anatomyStructure').addEventListener('change', (e) => selectAnatomy(e.target.value));
-$('cardClose').addEventListener('click', () => selectAnatomy('', { orbit: false }));
+$('cardClose').addEventListener('click', () => (state.coronary ? selectCoronary('', { orbit: false }) : selectAnatomy('', { orbit: false })));
+$('coronary').addEventListener('change', (e) => selectCoronary(e.target.value));
 $('showPins').addEventListener('change', (e) => { state.showPins = e.target.checked; updatePins(true); });
 
 $('playBtn').addEventListener('click', () => setPlaying(!state.playing));
@@ -928,6 +1035,7 @@ function syncUI() {
   $('anatomyGroup').value = state.anatomyGroup;
   $('anatomyStructure').value = state.anatomyKey;
   $('showPins').checked = state.showPins;
+  $('coronary').value = state.coronary;
   $('bpm').value = state.bpm;
   $('bpm_out').textContent = `${state.bpm} bpm`;
   $('speed').value = String(state.speed);
@@ -977,6 +1085,7 @@ function info() {
     streamlines: !!r.streamlines,
     pathwayGlyph: !!r.pathwayGlyph,
     anatomyKey: state.anatomyKey || null,
+    coronary: r.coronary ?? null,
     visibleMeshes,
     triangles: renderer.info.render.triangles,
     manifest: manifest ? { url: MANIFEST_URL, model: manifest.model, files: Object.keys(manifest.files) } : null,
@@ -1050,6 +1159,7 @@ populateAnatomyGroups();
 populateAnatomyStructures();
 populateSchemes();
 populateCutPresets();
+populateCoronaries();
 setDark(params.get('dark') === '1' || params.get('dark') === 'true');
 
 if (params.get('mode')) setMode(params.get('mode'), { frame: false });
@@ -1078,12 +1188,14 @@ const initialView = params.get('view')
   || (state.leadsScheme ? 'leads' : (state.cutaway ? driver.cutViewDirection(state.cutPreset) : (manifestView ?? 'anterior')));
 frameView(initialView, true);
 if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
+if (params.get('coronary')) selectCoronary(params.get('coronary').toUpperCase(), { orbit: !params.get('view') });
 if (params.get('play') === '1') setPlaying(true);
 drawEcgStrip();
 setTimeout(() => { showInfo(); updatePins(true); }, 150);
 
 $('status').textContent =
   `${driver.allMeshes.length} meshes · ${driver.anatomyAnchors.size} anatomy pins · ` +
+  `${driver.coronaryCodes().length} coronary branches · ` +
   `${driver.conductionNodes.length} conduction nodes` +
   (caps.hasInfarct ? ' · infarct maps' : '') +
   (caps.hasBeatClip ? ' · beat clip' : '') +
@@ -1098,6 +1210,8 @@ window.cardiosim = {
       $('langBtn').textContent = state.lang.toUpperCase();
       showTitle();
       populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes(); populateCutPresets();
+      populateCoronaries();
+      if (state.coronary) showCoronaryCard(state.coronary);
     }
     if ('cutPreset' in patch && CUT_PRESETS[patch.cutPreset]) {
       state.cutPreset = patch.cutPreset;
@@ -1109,6 +1223,7 @@ window.cardiosim = {
       if (k in patch) state[k] = patch[k];
     }
     if ('anatomy' in patch) selectAnatomy(patch.anatomy, { orbit: !('view' in patch) });
+    if ('coronary' in patch) selectCoronary(patch.coronary, { orbit: !('view' in patch) });
     if ('playing' in patch) setPlaying(patch.playing);
     syncUI();
     apply();
@@ -1120,6 +1235,7 @@ window.cardiosim = {
   cut: (preset, frame = true) => { selectCutPreset(preset, { frame }); return info(); },
   view: (v, instant = false) => { frameView(v, instant); return info(); },
   anatomy: (k) => { selectAnatomy(k); return info(); },
+  coronary: (code) => { selectCoronary(code); return info(); },
   play: (on = true) => { setPlaying(on); return info(); },
   infarctPlay: (on = true) => { setInfarctPlaying(on); return info(); },
   info,

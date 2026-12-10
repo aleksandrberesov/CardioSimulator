@@ -14,6 +14,6 @@
     { "key": "pulmonary_veins", "position": [-0.04187, 0.01477, -0.03570], "skin": "both" },
     { "key": "rca", "position": [-0.03010, 0.00437, 0.02317], "skin": "whole" },
     { "key": "lad", "position": [0.03217, -0.01940, 0.03802], "skin": "whole" },
-    { "key": "lcx", "position": [0.02451, 0.01273, -0.00264], "skin": "whole" }
+    { "key": "lcx", "position": [0.01890, 0.00670, -0.02850], "skin": "whole" }
   ]
 }

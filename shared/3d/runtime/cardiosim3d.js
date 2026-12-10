@@ -39,6 +39,53 @@ export function classifyMesh(name) {
   return 'outer';
 }
 
+// --------------------------------------------------------------------------- coronary arteries
+
+/** The branch codes of asset-spec §5. */
+export const CORONARY_CODES = ['LM', 'LAD', 'D1', 'D2', 'S1', 'LCX', 'OM1', 'OM2', 'RCA', 'AM', 'PDA', 'PLB'];
+
+/** 'LAD' for the mesh coro_LAD_2 (§4.1 `coro_<CODE>_*`), null for any other name. */
+export function coronaryCodeOfMesh(name) {
+  const code = /^coro_([a-z0-9]+)(?:_|$)/i.exec(name ?? '')?.[1].toUpperCase();
+  return CORONARY_CODES.includes(code) ? code : null;
+}
+
+/**
+ * Pure: heart.coronaries.json (§5, object or JSON text) -> Map<code, { code, parent, territory,
+ * nameEn, nameRu, affectedLeads }>. Unknown codes and repeats are skipped; anything else that is
+ * missing or malformed comes out as null or an empty list.
+ */
+export function parseCoronaries(raw) {
+  const result = new Map();
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { return result; }
+  }
+  if (!data || typeof data !== 'object' || !Array.isArray(data.vessels)) return result;
+  const text = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  const codeOf = (v) => (typeof v === 'string' && CORONARY_CODES.includes(v.toUpperCase()) ? v.toUpperCase() : null);
+  for (const entry of data.vessels) {
+    const code = codeOf(entry?.code);
+    if (!code || result.has(code)) continue;
+    result.set(code, {
+      code,
+      parent: codeOf(entry.parent),
+      territory: text(entry.territory),
+      nameEn: text(entry.name_en),
+      nameRu: text(entry.name_ru),
+      affectedLeads: Array.isArray(entry.affectedLeads) ? entry.affectedLeads.filter((l) => typeof l === 'string') : [],
+    });
+  }
+  return result;
+}
+
+/** The branch and the branches it comes from, nearest first: ['D1', 'LAD', 'LM']. */
+export function coronaryLineage(vessels, code) {
+  const out = [];
+  for (let c = code; c && !out.includes(c); c = vessels.get(c)?.parent) out.push(c);
+  return out;
+}
+
 // --------------------------------------------------------------------------- views
 
 /** Model axes per asset-spec-3d-heart.md §4: +Z anterior, +Y base, +X subject's left. */
@@ -1202,6 +1249,10 @@ export function resolveViewState(caps = {}, state = {}) {
   const showOuterSkin = !(useAuthored && cutaway);
   const showCutawaySkin = useAuthored && cutaway;
   const useRuntimeClip = !useAuthored && cutaway;
+  // The branches are part of the whole heart: the cutaway skin has its own arteries painted in.
+  const showCoronaries = showOuterSkin;
+  const wanted = typeof state.coronary === 'string' ? state.coronary.toUpperCase() : null;
+  const coronary = caps.hasCoronaries && showCoronaries && CORONARY_CODES.includes(wanted) ? wanted : null;
 
   return {
     mode,
@@ -1209,6 +1260,8 @@ export function resolveViewState(caps = {}, state = {}) {
     cutPreset,
     showOuterSkin,
     showCutawaySkin,
+    showCoronaries,
+    coronary,
     useRuntimeClip,
     cutPosition,
     leadsScheme,
@@ -1242,6 +1295,9 @@ const SILHOUETTE_ALPHA = 0.20;
 const XRAY_ALPHA = 0.28;
 const LEADS_FRAME_PADDING = 1.15;
 const INFARCT_BLOCK_THRESHOLD = 0.4;
+// A picked branch is bright yellow (reference R2), the branches it comes from orange
+const CORONARY_HIGHLIGHT = { color: 0xffd60a, emissive: 0x6b5200 };
+const CORONARY_PARENT_HIGHLIGHT = { color: 0xff8a1f, emissive: 0x4a2400 };
 
 /**
  * Drives shared/3d/heart.glb (and optional sidecars) with Three.js.
@@ -1275,6 +1331,7 @@ export class HeartModelDriver {
     this.anatomyAnchors = parseAnatomyAnchors(sidecars.anatomy ?? null);
     this.conductionNodes = normalizeConductionNodes(sidecars.conduction ?? null);
     this.hotspots = Array.isArray(sidecars.hotspots) ? sidecars.hotspots : [];
+    this.coronaries = parseCoronaries(sidecars.coronaries ?? null);
     this.infarctTex = sidecars.infarctTex ?? null;
     this.maskTex = sidecars.maskTex ?? null;
     this.maskPixels = sidecars.maskPixels ?? null; // { data: Uint8Array, width, height }
@@ -1293,6 +1350,11 @@ export class HeartModelDriver {
       roughness: 0.55,
       metalness: 0.05,
     });
+
+    // Highlight of a picked coronary branch and of its parents
+    const highlight = (c) => new THREE.MeshStandardMaterial({ ...c, roughness: 0.45, metalness: 0.05 });
+    this.coronaryHighlights = [highlight(CORONARY_HIGHLIGHT), highlight(CORONARY_PARENT_HIGHLIGHT)];
+    this.preHighlightMaterials = new Map();
 
     // Overlay scene group (conduction pathway, pulse, streamlines)
     this.overlayGroup = new THREE.Group();
@@ -1322,8 +1384,20 @@ export class HeartModelDriver {
       hasConduction: this.conductionNodes.length >= 2,
       hasAnatomyPins: this.anatomyAnchors.size > 0,
       hasHotspots: this.hotspots.length > 0,
+      hasCoronaries: this.meshesByRole.coronary.length > 0,
       hasBeatClip: !!this.beatClip,
     };
+  }
+
+  /** The surface of the whole heart: the outer skin and the coronary branches lying on it. */
+  wholeSkinMeshes() {
+    return [...this.meshesByRole.outer, ...this.meshesByRole.coronary];
+  }
+
+  /** The branch codes the model has, in the order of CORONARY_CODES. */
+  coronaryCodes() {
+    const present = new Set(this.meshesByRole.coronary.map((m) => coronaryCodeOfMesh(m.name)));
+    return CORONARY_CODES.filter((c) => present.has(c));
   }
 
   _classifyAndSetup() {
@@ -1357,6 +1431,18 @@ export class HeartModelDriver {
 
     if (this.heartBox.isEmpty()) this.heartBox.copy(this.fullBox);
 
+    // The branches get materials of their own (same textures), so the X-ray view can fade the skin
+    // around them while they stay solid and read through it (asset-spec §4.1).
+    const branchMaterials = new Map();
+    const own = (m) => {
+      if (!branchMaterials.has(m)) branchMaterials.set(m, m.clone());
+      return branchMaterials.get(m);
+    };
+    for (const mesh of this.meshesByRole.coronary) {
+      mesh.material = Array.isArray(mesh.material) ? mesh.material.map(own) : own(mesh.material);
+    }
+    this.branchMaterials = new Set(branchMaterials.values());
+
     this.heartCentroid = this.heartBox.getCenter(new THREE.Vector3());
     const heartSize = this.heartBox.getSize(new THREE.Vector3());
     this.heartMaxDim = Math.max(heartSize.x, heartSize.y, heartSize.z) || 0.12;
@@ -1374,7 +1460,7 @@ export class HeartModelDriver {
     }));
     this.cutawayViewDir = this.meshesByRole.cutaway.length && this.meshesByRole.outer.length
       ? computeCutawayViewDirection(
-        surfaceParts(this.meshesByRole.outer),
+        surfaceParts(this.wholeSkinMeshes()),
         surfaceParts(this.meshesByRole.cutaway),
         0.01 * this.heartMaxDim,
       )
@@ -1439,7 +1525,7 @@ export class HeartModelDriver {
       return;
     }
     const box = new THREE.Box3();
-    for (const m of [...this.meshesByRole.leads, ...this.meshesByRole.outer]) box.expandByObject(m);
+    for (const m of [...this.meshesByRole.leads, ...this.wholeSkinMeshes()]) box.expandByObject(m);
     const sz = box.getSize(new THREE.Vector3());
     let maxDim = LEADS_FRAME_PADDING * Math.max(sz.x, sz.y, sz.z);
     let centroid = box.getCenter(new THREE.Vector3());
@@ -1455,7 +1541,7 @@ export class HeartModelDriver {
   _setupInfarctShader() {
     if (!this.infarctTex || !this.maskTex) return;
     const seen = new Set();
-    for (const mesh of this.meshesByRole.outer) {
+    for (const mesh of this.wholeSkinMeshes()) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const mat of mats) {
         if (!mat || !mat.map) continue;
@@ -1559,7 +1645,7 @@ export class HeartModelDriver {
     const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}|${resolved.streamlineOrientation}`;
     if (this._solvedKey === key && this.activeSolution) return this.activeSolution;
 
-    const targetMeshes = resolved.showCutawaySkin ? this.meshesByRole.cutaway : this.meshesByRole.outer;
+    const targetMeshes = resolved.showCutawaySkin ? this.meshesByRole.cutaway : this.wholeSkinMeshes();
     if (targetMeshes.length === 0) return null;
 
     let cached = this.wavefrontCache.get(key);
@@ -1715,6 +1801,48 @@ export class HeartModelDriver {
     }
   }
 
+  _restoreHighlightMaterials() {
+    for (const [mesh, material] of this.preHighlightMaterials.entries()) mesh.material = material;
+    this.preHighlightMaterials.clear();
+  }
+
+  _applyHighlight(code) {
+    if (!code) return;
+    const lineage = coronaryLineage(this.coronaries, code);
+    for (const mesh of this.meshesByRole.coronary) {
+      const rank = lineage.indexOf(coronaryCodeOfMesh(mesh.name));
+      if (rank < 0) continue;
+      this.preHighlightMaterials.set(mesh, mesh.material);
+      mesh.material = this.coronaryHighlights[rank === 0 ? 0 : 1];
+    }
+  }
+
+  /**
+   * The code of the branch under the ray, or null. Only the nearest visible surface counts, unless
+   * `throughSkin` (the X-ray view), where a branch behind the translucent skin can be picked too.
+   */
+  pickCoronary(raycaster, throughSkin = false) {
+    if (!this.last?.showCoronaries) return null;
+    const targets = throughSkin ? this.meshesByRole.coronary : this.visibleHeartMeshes();
+    for (const hit of raycaster.intersectObjects(targets, false)) {
+      if (this.last.useRuntimeClip && this.clipPlane.distanceToPoint(hit.point) < 0) continue; // cut away
+      return coronaryCodeOfMesh(hit.object.name);
+    }
+    return null;
+  }
+
+  /** Direction from the heart towards a camera that faces the branch. */
+  coronaryViewDirection(code) {
+    const { THREE } = this;
+    const box = new THREE.Box3();
+    for (const m of this.meshesByRole.coronary) if (coronaryCodeOfMesh(m.name) === code) box.expandByObject(m);
+    if (box.isEmpty()) return [...VIEW_DIRECTIONS.anterior];
+    const d = box.getCenter(new THREE.Vector3()).sub(this.heartCentroid);
+    // A branch near the middle of the heart (the left main) has no side of its own: look from above left.
+    if (d.length() < 0.2 * this.heartMaxDim) return [0.55, 0.65, 0.52];
+    return d.normalize().toArray();
+  }
+
   /**
    * Camera direction for a cut preset. A preset that shows the authored cutaway skin looks into its
    * opening (cutawayViewDir); every other preset, or a model without a usable cutaway, uses the
@@ -1760,6 +1888,7 @@ export class HeartModelDriver {
     // 1. Skins & scaffold visibility
     for (const m of this.meshesByRole.outer) m.visible = r.showOuterSkin;
     for (const m of this.meshesByRole.cutaway) m.visible = r.showCutawaySkin;
+    for (const m of this.meshesByRole.coronary) m.visible = r.showCoronaries;
     for (const m of this.meshesByRole.silhouette) m.visible = r.leadsScheme;
     for (const m of this.meshesByRole.leads) m.visible = r.leadsScheme;
 
@@ -1767,6 +1896,8 @@ export class HeartModelDriver {
     this.uInfarctProgress.value = r.infarct;
 
     // 3. Wavefront material swap / restore (must run before X-ray so wavefront material gets alpha too)
+    // The highlight comes off first, so the wavefront saves and restores the real materials.
+    this._restoreHighlightMaterials();
     const skinSwapped = prev && prev.showCutawaySkin !== r.showCutawaySkin;
     if (!r.wavefront || skinSwapped) {
       this._restoreWavefrontMaterials();
@@ -1775,6 +1906,7 @@ export class HeartModelDriver {
     if (r.wavefront && sol) {
       this._applyWavefrontMaterials(sol);
     }
+    this._applyHighlight(r.coronary);
 
     // 4. Streamlines & static conduction pathway glyph
     this.pathwayGroup.visible = r.pathwayGlyph;
@@ -1784,9 +1916,9 @@ export class HeartModelDriver {
 
     // 5. X-ray translucency & runtime clipping planes on heart meshes
     const planes = r.useRuntimeClip ? [this.clipPlane] : [];
-    const applyMatFlags = (mat, orig) => {
+    const applyMatFlags = (mat, orig, fades = true) => {
       mat.clippingPlanes = planes;
-      if (r.xray) {
+      if (r.xray && fades) {
         mat.transparent = true;
         mat.opacity = XRAY_ALPHA;
         mat.depthWrite = false;
@@ -1803,7 +1935,8 @@ export class HeartModelDriver {
       mat.needsUpdate = true;
     };
 
-    for (const [mat, orig] of this.originalMatState.entries()) applyMatFlags(mat, orig);
+    for (const [mat, orig] of this.originalMatState.entries()) applyMatFlags(mat, orig, !this.branchMaterials.has(mat));
+    for (const mat of this.coronaryHighlights) applyMatFlags(mat, null, false);
     applyMatFlags(this.wavefrontMaterial, null);
     if (this.streamlineLines?.material) {
       this.streamlineLines.material.clippingPlanes = planes;
