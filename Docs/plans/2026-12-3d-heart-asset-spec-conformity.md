@@ -322,8 +322,8 @@ L — больше недели.
 - **Открыто:** подпись заказчика; в Windows- и Android-приложениях зон и выбора артерии нет (§8).
 
 **Доработка по ответам заказчика (2026-12-15)** — ответы и наше прочтение в
-[журнале ответов](2026-12-3d-heart-customer-answers-next-stages.md). Лист ревью этапа 3 с новой раскладкой
-заказчику ещё не отправлен.
+[журнале ответов](2026-12-3d-heart-customer-answers-next-stages.md). Лист ревью второй редакции —
+[3D_Heart_Review_Stage_3_v2_RU.pdf](../3D_Heart_Review_Stage_3_v2_RU.pdf) (15.12.2026), заказчику ещё не отправлен.
 
 - Зоны: шесть — `ANTEROSEPTAL`, `ANTERIOR`, `LATERAL`, `POSTERIOR` (новая, заднебазальная), `INFERIOR`,
   `RIGHT_VENTRICLE`. Параметры в `heart.build.json` → `territories`: `free_wall_split` [0.25, 0.79],
