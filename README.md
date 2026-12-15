@@ -16,5 +16,6 @@ Shared project material for CardioSimulator, the ECG simulator. The app code is 
 - [CardioSimulatorAndroid](https://github.com/aleksandrberesov/CardioSimulatorAndroid)
 - [CardioSimulatorMac](https://github.com/aleksandrberesov/CardioSimulatorMac)
 - [CardioSimulatorWeb](https://github.com/aleksandrberesov/CardioSimulatorWeb)
+- [CardioSimulator-RobotServer](https://github.com/aleksandrberesov/CardioSimulator-RobotServer) — TCP server for the ECG device (Arm Linux board), in the `RobotServer` folder
 
 On a dev machine, these repositories sit next to the folders above, inside the same `CardioSimulator` folder. This repository's `.gitignore` excludes them.
