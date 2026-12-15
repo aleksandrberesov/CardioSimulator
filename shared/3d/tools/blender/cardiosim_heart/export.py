@@ -9,11 +9,14 @@ from pathlib import Path
 
 import bpy
 
+from . import trim
 from .config import BuildError
 from .layout import Collections
 
 
-def export_glb(cols: Collections, out: Path) -> None:
+def export_glb(cols: Collections, out: Path, cfg: dict | None = None) -> None:
+    """Writes `out`; with `cfg` (heart.build.json) the branches listed under coronaries.trims are
+    shortened in the file afterwards (trim.py: the customer asked for a shorter first diagonal)."""
     objects = list(cols.export.all_objects)
     # Shape keys only survive the export when modifiers are not applied (glTF exporter limitation).
     has_shape_keys = any(o.type == 'MESH' and o.data.shape_keys for o in objects)
@@ -40,3 +43,9 @@ def export_glb(cols: Collections, out: Path) -> None:
     result = bpy.ops.export_scene.gltf(**settings)
     if "FINISHED" not in result:
         raise BuildError(f"glTF export did not finish: {result}")
+    if cfg is not None:
+        try:
+            for note in trim.apply(cfg, out):
+                print(note)
+        except trim.TrimError as e:
+            raise BuildError(f"heart.build.json coronaries.trims: {e}") from e

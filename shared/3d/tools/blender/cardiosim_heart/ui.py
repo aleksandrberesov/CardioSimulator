@@ -84,7 +84,7 @@ class CARDIOSIM_OT_export(_Step):
             _report_lines(self, report.summary())
             raise BuildError(f"{len(report.errors)} check(s) failed, nothing written")
         out = config.default_glb()
-        export.export_glb(build.cols, out)
+        export.export_glb(build.cols, out, build.cfg)
         write_manifest(build.cfg, out)
         self.report({'INFO'}, f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB) and its manifest; "
                               "now run the tests in shared/3d/runtime/")

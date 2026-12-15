@@ -72,7 +72,7 @@ def _run(args) -> None:
         else:
             out = args.out.resolve() if args.out else (
                 config.build_dir() / PROBE_DIR / "heart.glb" if probe else config.default_glb())
-            export.export_glb(build.cols, out)
+            export.export_glb(build.cols, out, build.cfg)
             print(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB)")
             if probe:
                 _copy_sidecars(out.parent)

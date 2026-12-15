@@ -13,10 +13,15 @@ import {
   CONDUCTION_STAGES,
   CORONARY_CODES,
   CUT_PRESETS,
+  DEFAULT_DOMINANCE,
+  DEFAULT_TIMI,
+  ECG_LEADS,
   HeartModelDriver,
   MANIFEST_FILE_KEYS,
   SurfaceMesh,
+  TIMI_GRADES,
   WAVEFRONT_SCHEMES,
+  applyDominance,
   areaWeightedCentroid,
   buildEcgTiming,
   buildStreamlines,
@@ -35,12 +40,15 @@ import {
   parseCoronaries,
   parseManifest,
   parseTerritories,
+  parseTerritoryRules,
   phaseCaptionForKey,
   resolveViewState,
   sampleConduction,
   sampleWavefrontScheme,
   softenMask,
   solveEikonal,
+  timiGrade,
+  timiSeverity,
   wavefrontIntensity,
   zonesOfVessel,
 } from './cardiosim3d.js';
@@ -187,13 +195,28 @@ test('resolveViewState keeps the picked branch on the whole heart and drops it o
 
 const codes = (zones) => zones.map((z) => z.code).sort();
 
-test('parseTerritories reads heart.territories.json: the zones, their arteries and key colours', () => {
+test('parseTerritories reads heart.territories.json: the zones, their arteries, leads and key colours', () => {
   const zones = parseTerritories(territoriesRaw);
-  assert.deepEqual(Object.fromEntries(zones.map((z) => [z.code, z.vessel])), {
-    ANTEROSEPTAL: 'LAD', ANTERIOR: 'LAD', LATERAL: 'LCX', INFERIOR: 'RCA', RIGHT_VENTRICLE: 'RCA',
+  const proper = zones.filter((z) => !z.parent);
+  assert.deepEqual(Object.fromEntries(proper.map((z) => [z.code, z.vessel])), {
+    ANTEROSEPTAL: 'LAD', ANTERIOR: 'LAD', LATERAL: 'LCX', POSTERIOR: 'RCA', INFERIOR: 'RCA', RIGHT_VENTRICLE: 'RCA',
   });
   assert.deepEqual(zones[0].colour, [255, 59, 48]);
   assert.ok(zones.every((z) => z.nameRu && z.nameEn));
+  assert.ok(zones.every((z) => z.leads.length > 0), 'every zone names its leads');
+  // the right-sided chest leads and the posterior ones the customer asked for (stage 3, questions 4 and 5)
+  assert.deepEqual(zones.find((z) => z.code === 'RIGHT_VENTRICLE').leads, ['V3R', 'V4R', 'V5R', 'V6R']);
+  assert.deepEqual(zones.find((z) => z.code === 'POSTERIOR').leads, ['V7', 'V8', 'V9']);
+  // the smaller area of each side branch: its own, a shade of the colour of its parent zone, and no
+  // different in leads
+  const branches = zones.filter((z) => z.parent);
+  assert.deepEqual(branches.map((z) => z.vessel).sort(), ['AM', 'D1', 'D2', 'OM1', 'OM2', 'PDA', 'PLB']);
+  for (const area of branches) {
+    const parent = proper.find((z) => z.code === area.parent);
+    assert.ok(parent, `${area.code}: parent ${area.parent} is not a zone`);
+    assert.ok(area.colour.every((c, k) => Math.abs(c - parent.colour[k]) <= 40), `${area.code} is not a shade of ${parent.code}`);
+    assert.ok(parent.leads.every((l) => area.leads.includes(l)), `${area.code} shows its parent zone's leads`);
+  }
   // every `territory` named in heart.coronaries.json is a zone of the atlas
   for (const v of parseCoronaries(coronariesRaw).values()) {
     if (v.territory) assert.ok(zones.some((z) => z.code === v.territory), `${v.code}: no zone ${v.territory}`);
@@ -206,28 +229,126 @@ test('parseTerritories skips what cannot be painted', () => {
   const zone = (code, vessel, keyColor) => ({ code, vessel, keyColor });
   const parsed = parseTerritories({
     territories: [zone('A', 'lad', '#010203'), zone('A', 'LCX', '#040506'), zone('B', 'XYZ', '#070809'),
-      zone('C', 'RCA', '#000000'), zone('D', 'RCA', 'red'), zone('E', 'RCA', '010203'), null],
+      zone('C', 'RCA', '#000000'), zone('D', 'RCA', 'red'), zone('E', 'RCA', '010203'), null,
+      { ...zone('F', 'd1', '#0a0b0c'), parent: 'A', leads: ['V2', 'I', 'V2', 'V10', 7] }],
   });
-  assert.deepEqual(parsed, [{ code: 'A', vessel: 'LAD', colour: [1, 2, 3], nameEn: null, nameRu: null }]);
+  assert.deepEqual(parsed, [
+    { code: 'A', vessel: 'LAD', colour: [1, 2, 3], leads: [], parent: null, nameEn: null, nameRu: null },
+    { code: 'F', vessel: 'D1', colour: [10, 11, 12], leads: ['I', 'V2'], parent: 'A', nameEn: null, nameRu: null },
+  ]);
 });
 
-test('occlusionEffect gives an artery its zones and leads, and a side branch those of its parent artery', () => {
+test('parseTerritoryRules reads the supply types and the extra leads, and tolerates a file without them', () => {
+  const rules = parseTerritoryRules(territoriesRaw);
+  assert.equal(rules.dominance.default, DEFAULT_DOMINANCE);
+  assert.deepEqual([...rules.dominance.types.keys()], ['right', 'left']);
+  const left = rules.dominance.types.get('left');
+  assert.deepEqual([...left.zones], [['POSTERIOR', 'LCX'], ['INFERIOR', 'LCX']]);
+  assert.deepEqual([...left.parents], [['PDA', 'LCX'], ['PLB', 'LCX']]);
+  assert.ok(left.nameRu && left.nameEn);
+  assert.deepEqual([...rules.extraLeads], [['LM', ['aVR']]]);
+
+  for (const bad of ['{', null, 7, {}, { dominance: 5, extraLeads: [] }]) {
+    const none = parseTerritoryRules(bad);
+    assert.equal(none.dominance.default, null);
+    assert.equal(none.dominance.types.size, 0);
+    assert.equal(none.extraLeads.size, 0);
+  }
+  const odd = parseTerritoryRules({ dominance: { default: 'nope', a: { zones: { Z: 'xyz', Y: 'rca' } }, b: 5 }, extraLeads: { xyz: ['I'], lm: ['aVR', 'V12'] } });
+  assert.equal(odd.dominance.default, 'a');
+  assert.deepEqual([...odd.dominance.types.get('a').zones], [['Y', 'RCA']]);
+  assert.deepEqual([...odd.extraLeads], [['LM', ['aVR']]]);
+});
+
+test('occlusionEffect gives an artery its zones and leads, and a side branch the smaller area of its own', () => {
   const zones = parseTerritories(territoriesRaw);
   const vessels = parseCoronaries(coronariesRaw);
-  const of = (code) => occlusionEffect(zones, vessels, code);
-  assert.deepEqual(codes(of('LAD').zones), ['ANTERIOR', 'ANTEROSEPTAL']);
+  const rules = parseTerritoryRules(territoriesRaw);
+  const of = (code, dominance = null) => occlusionEffect(zones, vessels, code, rules, dominance);
+  assert.deepEqual(codes(of('LAD').zones), ['ANTERIOR', 'ANTEROSEPTAL', 'D1_AREA', 'D2_AREA']);
   assert.deepEqual(of('LAD').affectedLeads, ['V1', 'V2', 'V3', 'V4']);
-  assert.deepEqual(codes(of('LCX').zones), ['LATERAL']);
-  assert.deepEqual(codes(of('RCA').zones), ['INFERIOR', 'RIGHT_VENTRICLE']);
-  // the left main: everything the LAD and the circumflex feed
+  assert.deepEqual(codes(of('LCX').zones), ['LATERAL', 'OM1_AREA', 'OM2_AREA']);
+  assert.deepEqual(of('LCX').affectedLeads, ['I', 'aVL', 'V5', 'V6']);
+  assert.deepEqual(codes(of('RCA').zones), ['AM_AREA', 'INFERIOR', 'PDA_AREA', 'PLB_AREA', 'POSTERIOR', 'RIGHT_VENTRICLE']);
+  // the right-sided and the posterior leads come with the right ventricle and the posterior wall
+  assert.deepEqual(of('RCA').affectedLeads, ['II', 'III', 'aVF', 'V3R', 'V4R', 'V5R', 'V6R', 'V7', 'V8', 'V9']);
+  // the left main: everything the LAD and the circumflex feed, and aVR on top
   assert.equal(of('LM').vessel, 'LM');
-  assert.deepEqual(codes(of('LM').zones), ['ANTERIOR', 'ANTEROSEPTAL', 'LATERAL']);
-  for (const [branch, parent] of [['D1', 'LAD'], ['D2', 'LAD'], ['OM1', 'LCX'], ['OM2', 'LCX'], ['AM', 'RCA'],
-    ['PDA', 'RCA'], ['PLB', 'RCA']]) {
-    assert.deepEqual(of(branch), of(parent), `${branch} shows what ${parent} shows`);
+  assert.deepEqual(codes(of('LM').zones), [...codes(of('LAD').zones), ...codes(of('LCX').zones)].sort());
+  assert.deepEqual(of('LM').affectedLeads, ['I', 'aVR', 'aVL', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6']);
+
+  // a side branch: only its own, smaller area, within the zones of its trunk and with the leads of that
+  // area, which are the trunk's (customer, stage 3, question 5: "about the same by the leads")
+  for (const [branch, trunk, area] of [['D1', 'LAD', 'D1_AREA'], ['D2', 'LAD', 'D2_AREA'], ['OM1', 'LCX', 'OM1_AREA'],
+    ['OM2', 'LCX', 'OM2_AREA'], ['AM', 'RCA', 'AM_AREA'], ['PDA', 'RCA', 'PDA_AREA'], ['PLB', 'RCA', 'PLB_AREA']]) {
+    assert.equal(of(branch).vessel, branch);
+    assert.deepEqual(codes(of(branch).zones), [area], branch);
+    assert.ok(of(branch).zones.every((z) => of(trunk).zones.some((t) => t.code === z.code)), `${branch} lies in what ${trunk} feeds`);
+    assert.ok(of(branch).affectedLeads.every((l) => of(trunk).affectedLeads.includes(l)), `${branch} shows leads of ${trunk}`);
   }
+  assert.deepEqual(of('D1').affectedLeads, of('LAD').affectedLeads);
+  assert.deepEqual(of('OM2').affectedLeads, of('LCX').affectedLeads);
   assert.equal(of('nope'), null);
-  assert.deepEqual(zonesOfVessel(zones, vessels, 'D1'), []);
+  assert.deepEqual(zonesOfVessel(zones, vessels, 'S1'), []);
+
+  // a branch with no area of its own shows its parent artery's zones, and a file without leads on its zones
+  // gives the artery's own (§5)
+  const bare = parseTerritories({ territories: [{ code: 'A', vessel: 'LAD', keyColor: '#010203' }] });
+  assert.deepEqual(occlusionEffect(bare, vessels, 'D1'), {
+    vessel: 'LAD', zones: bare, affectedLeads: vessels.get('LAD').affectedLeads, vessels, key: 'LAD:A',
+  });
+});
+
+test('occlusionEffect: with the left type of supply the circumflex feeds the inferior and posterior walls', () => {
+  const zones = parseTerritories(territoriesRaw);
+  const vessels = parseCoronaries(coronariesRaw);
+  const rules = parseTerritoryRules(territoriesRaw);
+  const of = (code, dominance) => occlusionEffect(zones, vessels, code, rules, dominance);
+
+  // the file's own (right) type, named or not, and a type nobody knows, change nothing
+  for (const same of [null, 'right', 'nope']) {
+    assert.deepEqual(of('RCA', same), of('RCA', null), `${same}`);
+    assert.deepEqual(of('LCX', same), of('LCX', null), `${same}`);
+  }
+
+  // left: the right coronary artery is left with the right ventricle ...
+  assert.deepEqual(codes(of('RCA', 'left').zones), ['AM_AREA', 'RIGHT_VENTRICLE']);
+  assert.deepEqual(of('RCA', 'left').affectedLeads, ['V3R', 'V4R', 'V5R', 'V6R']);
+  // ... and the circumflex has the walls the posterior descending and posterolateral branches reach
+  assert.deepEqual(codes(of('LCX', 'left').zones),
+    ['INFERIOR', 'LATERAL', 'OM1_AREA', 'OM2_AREA', 'PDA_AREA', 'PLB_AREA', 'POSTERIOR']);
+  assert.deepEqual(of('LCX', 'left').affectedLeads, ['I', 'II', 'III', 'aVL', 'aVF', 'V5', 'V6', 'V7', 'V8', 'V9']);
+  // the two types together feed every zone exactly once
+  for (const type of ['right', 'left']) {
+    const fed = ['LAD', 'LCX', 'RCA'].flatMap((a) => codes(of(a, type).zones));
+    assert.deepEqual(fed.sort(), codes(zones), `${type}: each zone has one trunk`);
+  }
+  // PDA and PLB follow their new parent: their areas, and the dark artery tree, come under the circumflex
+  assert.deepEqual(codes(of('PDA', 'left').zones), ['PDA_AREA']);
+  assert.deepEqual(coronaryLineage(of('PDA', 'left').vessels, 'PDA'), ['PDA', 'LCX', 'LM']);
+  assert.deepEqual(coronaryLineage(of('PDA', 'right').vessels, 'PDA'), ['PDA', 'RCA']);
+  assert.notEqual(of('RCA', 'left').key, of('RCA', null).key, 'the two types do not share a mask');
+
+  const left = applyDominance(zones, vessels, rules, 'left');
+  assert.equal(left.zones.find((z) => z.code === 'INFERIOR').vessel, 'LCX');
+  assert.equal(zones.find((z) => z.code === 'INFERIOR').vessel, 'RCA', 'the parsed zones are not touched');
+  assert.equal(vessels.get('PDA').parent, 'RCA');
+  assert.deepEqual(applyDominance(zones, vessels, null, 'left'), { zones, vessels });
+});
+
+test('TIMI grades: flow in the occluded artery lets less of the infarct develop', () => {
+  assert.deepEqual(TIMI_GRADES.map((t) => t.grade), [0, 1, 2, 3]);
+  assert.ok(TIMI_GRADES.every((t) => t.nameEn && t.nameRu));
+  assert.equal(DEFAULT_TIMI, 0);
+  const severities = TIMI_GRADES.map((t) => t.severity);
+  assert.equal(severities[0], 1, 'TIMI 0 is a complete occlusion');
+  assert.equal(severities[3], 0, 'TIMI 3 is normal flow: nothing develops');
+  assert.deepEqual([...severities].sort((a, b) => b - a), severities, 'more flow, less infarct');
+  assert.equal(timiGrade('2'), 2);
+  assert.equal(timiGrade(1), 1);
+  for (const bad of [4, -1, 1.5, 'x', '', null, undefined, NaN]) assert.equal(timiGrade(bad), DEFAULT_TIMI, `${bad}`);
+  assert.equal(timiSeverity('3'), 0);
+  assert.equal(timiSeverity('nope'), 1);
 });
 
 test('buildZoneMask picks the pixels of the asked colours, softenMask only blurs their border', () => {
@@ -258,7 +379,8 @@ test('heart.territories.png puts each zone where the anatomy pins say the wall i
     const x = Math.min(atlas.width - 1, Math.floor(u * atlas.width));
     const y = Math.min(atlas.height - 1, Math.floor(v * atlas.height));
     const o = (y * atlas.width + x) * atlas.channels;
-    return zones.find((z) => z.colour.every((c, k) => c === atlas.data[o + k]))?.code ?? null;
+    const hit = zones.find((z) => z.colour.every((c, k) => c === atlas.data[o + k]));
+    return hit ? hit.parent ?? hit.code : null;   // the area around a side branch counts as its parent zone
   };
   const expected = {
     apex: 'ANTERIOR', lad: 'ANTEROSEPTAL', lcx: 'LATERAL', left_ventricle: 'LATERAL', right_ventricle: 'RIGHT_VENTRICLE',
@@ -273,6 +395,97 @@ test('heart.territories.png puts each zone where the anatomy pins say the wall i
   }
 });
 
+/** The zone (its parent zone for the area around a side branch) of every vertex of a mesh, from the atlas. */
+function zonesOfMesh(meshName) {
+  const zones = parseTerritories(territoriesRaw);
+  const atlas = territoryAtlas();
+  const mesh = glb.meshes.find((m) => m.name === meshName);
+  const uv = readAccessor(mesh.primitives[0].attributes.TEXCOORD_0);
+  const out = [];
+  for (let i = 0; i < uv.length / 2; i++) {
+    const x = Math.min(atlas.width - 1, Math.floor(uv[i * 2] * atlas.width));
+    const y = Math.min(atlas.height - 1, Math.floor(uv[i * 2 + 1] * atlas.height));
+    const o = (y * atlas.width + x) * atlas.channels;
+    const hit = zones.find((z) => z.colour.every((c, k) => c === atlas.data[o + k]));
+    out.push(hit ? hit.parent ?? hit.code : null);
+  }
+  return out;
+}
+
+test('the posterior wall is the basal back of the left ventricle, above the inferior wall', () => {
+  const centre = (code) => {
+    const sums = [0, 0, 0];
+    let n = 0;
+    for (const mesh of glb.meshes.filter((m) => classifyMesh(m.name) === 'outer' && m.name === 'heart_real_myocardium')) {
+      const [part] = meshWorldParts(mesh.name);
+      const at = zonesOfMesh(mesh.name);
+      for (let i = 0; i < at.length; i++) {
+        if (at[i] !== code) continue;
+        transformPoint(part.matrix, ...part.positions.subarray(i * 3, i * 3 + 3)).forEach((c, k) => { sums[k] += c; });
+        n++;
+      }
+    }
+    assert.ok(n > 40, `${code}: ${n} vertices`);
+    return sums.map((v) => v / n);
+  };
+  const posterior = centre('POSTERIOR'), inferior = centre('INFERIOR'), lateral = centre('LATERAL');
+  assert.ok(posterior[2] < 0, 'the posterior wall faces the back (-Z)');
+  assert.ok(posterior[1] > inferior[1], 'posterobasal: nearer the base (+Y) than the inferior wall');
+  assert.ok(posterior[0] > 0 && lateral[0] > 0, 'both on the left side of the heart (+X)');
+});
+
+test('the first diagonal branch of the model stops inside the LAD zones (customer, stage 3, question 3)', () => {
+  const at = zonesOfMesh('coro_D1_1');
+  // where it springs from the left main the tube is above the ventricles, in no zone; the rest is the LAD's
+  const outside = at.filter((z) => z !== null && !['ANTEROSEPTAL', 'ANTERIOR'].includes(z));
+  assert.ok(outside.length <= 0.01 * at.length, `${outside.length} of ${at.length} vertices of D1 lie in ${[...new Set(outside)]}`);
+  assert.ok(at.filter((z) => z === null).length <= 0.12 * at.length);
+  // the second diagonal branch keeps to the LAD's zones as well
+  const second = zonesOfMesh('coro_D2_1');
+  const off = second.filter((z) => z !== null && !['ANTEROSEPTAL', 'ANTERIOR'].includes(z)).length;
+  assert.ok(off <= 0.03 * second.length, `coro_D2_1: ${off} of ${second.length} vertices outside the LAD zones`);
+});
+
+test('heart.glb honours the trims of heart.build.json: nothing of a trimmed branch lies beyond its plane', () => {
+  const trims = JSON.parse(readFileSync(here('../source/heart.build.json'), 'utf8')).coronaries?.trims ?? [];
+  assert.ok(trims.length > 0);
+  for (const { code, at, toward } of trims) {
+    const normal = toward.map((v, k) => v - at[k]);
+    const length = Math.hypot(...normal);
+    const meshes = glb.meshes.filter((m) => m.name.startsWith(`coro_${code}_`));
+    assert.ok(meshes.length > 0, `the model has no coro_${code}_* mesh`);
+    for (const mesh of meshes) {
+      const [part] = meshWorldParts(mesh.name);
+      const faces = readAccessor(mesh.primitives[0].indices);
+      for (let f = 0; f < faces.length; f += 3) {
+        const centre = [0, 0, 0];
+        for (let k = 0; k < 3; k++) {
+          const p = transformPoint(part.matrix, ...part.positions.subarray(faces[f + k] * 3, faces[f + k] * 3 + 3));
+          for (let c = 0; c < 3; c++) centre[c] += p[c] / 3;
+        }
+        const beyond = centre.reduce((sum, v, c) => sum + (v - at[c]) * normal[c], 0) / length;
+        assert.ok(beyond <= 1e-6, `${mesh.name}: a face lies ${(beyond * 1000).toFixed(2)} mm beyond the plane of its trim`);
+      }
+    }
+  }
+});
+
+test('an area around a side branch is smaller than the zones of its trunk, and a branch area never leaves them', () => {
+  const zones = parseTerritories(territoriesRaw);
+  const vessels = parseCoronaries(coronariesRaw);
+  const rules = parseTerritoryRules(territoriesRaw);
+  const atlas = territoryAtlas();
+  const size = (code) => {
+    const mask = buildZoneMask(atlas, occlusionEffect(zones, vessels, code, rules).zones.map((z) => z.colour));
+    return mask.reduce((n, v) => n + (v ? 1 : 0), 0);
+  };
+  for (const [branch, trunk] of [['D1', 'LAD'], ['D2', 'LAD'], ['OM1', 'LCX'], ['OM2', 'LCX'], ['AM', 'RCA'], ['PDA', 'RCA'], ['PLB', 'RCA']]) {
+    const [small, large] = [size(branch), size(trunk)];
+    assert.ok(small > 1000, `${branch}: its area is only ${small} pixels`);
+    assert.ok(small < 0.6 * large, `${branch}: ${small} pixels against ${large} for ${trunk}`);
+  }
+});
+
 test('resolveViewState: with an atlas the infarct comes from an artery, the LAD until another is picked', () => {
   const caps = { hasAuthoredCutaway: true, hasTerritories: true };
   assert.equal(resolveViewState(caps, {}).occluded, 'LAD');
@@ -282,6 +495,26 @@ test('resolveViewState: with an atlas the infarct comes from an artery, the LAD 
   assert.equal(resolveViewState(caps, { territories: true }).territories, true);
   assert.equal(resolveViewState(caps, { territories: true, cutaway: true }).territories, false);
   assert.equal(resolveViewState({}, { territories: true }).territories, false);
+});
+
+test('resolveViewState: the supply type and the TIMI flow, and how much of the infarct they let show', () => {
+  const caps = { hasAuthoredCutaway: true, hasTerritories: true, dominanceTypes: ['right', 'left'], defaultDominance: 'right' };
+  assert.equal(resolveViewState(caps, {}).dominance, 'right');
+  assert.equal(resolveViewState(caps, { dominance: 'left' }).dominance, 'left');
+  assert.equal(resolveViewState(caps, { dominance: 'nope' }).dominance, 'right');
+  assert.equal(resolveViewState({ hasTerritories: true }, { dominance: 'left' }).dominance, null);
+  assert.equal(resolveViewState({}, { dominance: 'left' }).dominance, null);
+
+  const shown = (state) => resolveViewState({ ...caps, hasInfarct: true }, { infarct: 0.8, ...state });
+  assert.equal(shown({}).timi, 0);
+  assert.equal(shown({}).infarctShown, 0.8, 'complete occlusion: the whole infarct');
+  assert.equal(shown({ timi: 2 }).timi, 2);
+  near(shown({ timi: 2 }).infarctShown, 0.4);
+  assert.equal(shown({ timi: 3 }).infarctShown, 0, 'normal flow: nothing develops');
+  assert.equal(shown({ timi: 3 }).infarct, 0.8, 'the slider itself is not touched');
+  assert.equal(shown({ timi: 9 }).timi, DEFAULT_TIMI);
+  // without territories there is no artery to have flow in
+  assert.equal(resolveViewState({ hasInfarct: true }, { infarct: 0.8, timi: 3 }).infarctShown, 0.8);
 });
 
 // ----------------------------------------------------------------------------- anatomy sidecar

@@ -3,8 +3,10 @@
 //
 //   classifyMesh(name)             pure: mesh name -> outer | cutaway | silhouette | leads | coronary | conduction
 //   parseManifest(json)            pure: heart.manifest.json -> model, titles, default view, file names
-//   parseTerritories(json)         pure: heart.territories.json -> supply zones (key colour, artery, names)
-//   occlusionEffect(...)           pure: occluded artery -> its supply zones and affected ECG leads
+//   parseTerritories(json)         pure: heart.territories.json -> supply zones (key colour, artery, leads, names)
+//   parseTerritoryRules(json)      pure: the same file's supply types (right / left) and extra leads
+//   occlusionEffect(...)           pure: occluded artery (and supply type) -> its supply zones and affected ECG leads
+//   TIMI_GRADES / timiSeverity     pure: flow in the occluded artery -> how much of the infarct develops
 //   buildZoneMask / softenMask     pure: territory atlas pixels -> infarct mask of those zones
 //   parseAnatomyAnchors(json)      pure: heart.anatomy.json -> Map of anchors (position + skin)
 //   normalizeConductionNodes(raw)  pure: heart.conduction.json -> sorted clinical stages
@@ -94,15 +96,28 @@ export function coronaryLineage(vessels, code) {
 /** The artery an infarct starts from until another is chosen. */
 export const DEFAULT_OCCLUDED = 'LAD';
 
+/**
+ * The ECG leads the sidecars name (§5, §6), in the order a list of them is shown: the twelve standard
+ * ones, the right-sided chest leads V3R–V6R and the posterior ones V7–V9.
+ */
+export const ECG_LEADS = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6',
+  'V3R', 'V4R', 'V5R', 'V6R', 'V7', 'V8', 'V9'];
+
+/** Leads without repeats or names the viewer does not know, in the order of ECG_LEADS. */
+const sortedLeads = (leads) => [...new Set(Array.isArray(leads) ? leads : [])]
+  .filter((l) => ECG_LEADS.includes(l))
+  .sort((a, b) => ECG_LEADS.indexOf(a) - ECG_LEADS.indexOf(b));
+
 const rgbOfHex = (v) => {
   const hex = typeof v === 'string' ? /^#?([0-9a-f]{6})$/i.exec(v.trim())?.[1] : null;
   return hex ? [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16)) : null;
 };
 
 /**
- * Pure: heart.territories.json (§6, object or JSON text) -> [{ code, vessel, colour: [r, g, b], nameEn,
- * nameRu }]. Entries without a code, a §5 vessel or a key colour of their own (black is "no zone") are
- * skipped.
+ * Pure: heart.territories.json (§6, object or JSON text) -> [{ code, vessel, colour: [r, g, b], leads,
+ * parent, nameEn, nameRu }]. Entries without a code, a §5 vessel or a key colour of their own (black is
+ * "no zone") are skipped. A zone with a `parent` is the smaller area around a side branch, drawn in a
+ * shade of the colour of its parent zone; the others are the zones proper.
  */
 export function parseTerritories(raw) {
   let data = raw;
@@ -120,9 +135,75 @@ export function parseTerritories(raw) {
     if (!code || !colour || !CORONARY_CODES.includes(vessel)) continue;
     if (taken.has(colour.join()) || out.some((z) => z.code === code)) continue;
     taken.add(colour.join());
-    out.push({ code, vessel, colour, nameEn: text(entry.name_en), nameRu: text(entry.name_ru) });
+    out.push({
+      code, vessel, colour, leads: sortedLeads(entry.leads), parent: text(entry.parent),
+      nameEn: text(entry.name_en), nameRu: text(entry.name_ru),
+    });
   }
   return out;
+}
+
+/** The type of coronary supply the zones are given for until another is picked (§6 `dominance`). */
+export const DEFAULT_DOMINANCE = 'right';
+
+/**
+ * Pure: the rules of heart.territories.json that are not zones -> { dominance, extraLeads }.
+ * `dominance` is { default, types: Map<id, { id, nameEn, nameRu, zones, parents }> }: how the feeding
+ * artery of zones (`zones`: zone code -> artery) and the parent of side branches (`parents`: branch ->
+ * artery) differ from the file's usual (right) type. `extraLeads` is Map<artery, leads> shown on top of
+ * the leads of the zones, for an artery that feeds muscle through others (the left main: aVR).
+ */
+export function parseTerritoryRules(raw) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { data = null; }
+  }
+  const rules = { dominance: { default: null, types: new Map() }, extraLeads: new Map() };
+  if (!data || typeof data !== 'object') return rules;
+  const text = (v) => (typeof v === 'string' && v.trim() ? v : null);
+  const codeOf = (v) => (typeof v === 'string' && CORONARY_CODES.includes(v.toUpperCase()) ? v.toUpperCase() : null);
+  const table = (obj, keyOf) => {
+    const out = new Map();
+    for (const [key, value] of Object.entries(obj && typeof obj === 'object' ? obj : {})) {
+      const artery = codeOf(value);
+      const name = keyOf(key);
+      if (artery && name) out.set(name, artery);
+    }
+    return out;
+  };
+  const types = data.dominance && typeof data.dominance === 'object' ? data.dominance : {};
+  for (const [id, entry] of Object.entries(types)) {
+    if (id === 'default' || !entry || typeof entry !== 'object') continue;
+    rules.dominance.types.set(id, {
+      id,
+      nameEn: text(entry.name_en),
+      nameRu: text(entry.name_ru),
+      zones: table(entry.zones, (k) => text(k)),
+      parents: table(entry.parents, codeOf),
+    });
+  }
+  rules.dominance.default = rules.dominance.types.has(types.default) ? types.default : [...rules.dominance.types.keys()][0] ?? null;
+  for (const [key, leads] of Object.entries(data.extraLeads && typeof data.extraLeads === 'object' ? data.extraLeads : {})) {
+    if (codeOf(key)) rules.extraLeads.set(codeOf(key), sortedLeads(leads));
+  }
+  return rules;
+}
+
+/**
+ * Pure: the zones and branches as they are for the supply type `type` -> { zones, vessels }. The type the
+ * file is given for (its default) and an unknown one change nothing.
+ */
+export function applyDominance(zones, vessels, rules, type) {
+  const spec = type && type !== rules?.dominance.default ? rules?.dominance.types.get(type) : null;
+  if (!spec) return { zones, vessels };
+  const changed = new Map(vessels);
+  for (const [code, parent] of spec.parents) {
+    if (changed.has(code)) changed.set(code, { ...changed.get(code), parent });
+  }
+  return {
+    zones: zones.map((z) => (spec.zones.has(z.code) ? { ...z, vessel: spec.zones.get(z.code) } : z)),
+    vessels: changed,
+  };
 }
 
 /** The zones fed through `code`: its own and those of the branches coming off it (LM: LAD's and LCX's). */
@@ -131,17 +212,55 @@ export function zonesOfVessel(zones, vessels, code) {
 }
 
 /**
- * Pure: what an occlusion of the branch `code` shows -> { vessel, zones, affectedLeads }, or null. A side
- * branch with no zone of its own (D1) shows its parent artery's (LAD): `vessel` says whose it is, and
- * the leads are that artery's, so the dark area and the leads agree.
+ * Pure: what an occlusion of the branch `code` shows -> { vessel, zones, affectedLeads, vessels, key }, or
+ * null. A side branch that has an area of its own (D1) shows that area, and one that has none shows its
+ * parent artery's zones: `vessel` says whose they are. The leads are those of the zones shown, and any
+ * the rules add for the artery, so the dark area and the leads agree; a file without leads on its zones
+ * gives the artery's own (§5). `rules` and `dominance` (see parseTerritoryRules) pick the supply type;
+ * `vessels` is the branch map as that type makes it, and `key` names what is shown, for caches.
  */
-export function occlusionEffect(zones, vessels, code) {
-  for (const vessel of coronaryLineage(vessels, code)) {
-    const own = zonesOfVessel(zones, vessels, vessel);
-    if (own.length) return { vessel, zones: own, affectedLeads: vessels.get(vessel)?.affectedLeads ?? [] };
+export function occlusionEffect(zones, vessels, code, rules = null, dominance = null) {
+  const adjusted = applyDominance(zones, vessels, rules, dominance);
+  for (const vessel of coronaryLineage(adjusted.vessels, code)) {
+    const own = zonesOfVessel(adjusted.zones, adjusted.vessels, vessel);
+    if (!own.length) continue;
+    const leads = sortedLeads([...own.flatMap((z) => z.leads), ...(rules?.extraLeads.get(vessel) ?? [])]);
+    return {
+      vessel,
+      zones: own,
+      affectedLeads: leads.length ? leads : vessels.get(vessel)?.affectedLeads ?? [],
+      vessels: adjusted.vessels,
+      key: `${vessel}:${own.map((z) => z.code).join(',')}`,
+    };
   }
   return null;
 }
+
+// --------------------------------------------------------------------------- flow in the occluded artery (TIMI)
+
+/**
+ * TIMI flow grades of the occluded artery: how much of the muscle behind it still gets blood, as the
+ * share of the infarct that develops (`severity`: 1 darkens the whole zone, 0 nothing). The shares are the
+ * viewer's own teaching scale, not a measurement.
+ */
+export const TIMI_GRADES = [
+  { grade: 0, severity: 1, nameEn: 'TIMI 0 — no flow (complete occlusion)', nameRu: 'TIMI 0 — кровотока нет (полная окклюзия)' },
+  { grade: 1, severity: 0.85, nameEn: 'TIMI 1 — contrast penetrates, no perfusion', nameRu: 'TIMI 1 — контраст проникает, перфузии нет' },
+  { grade: 2, severity: 0.5, nameEn: 'TIMI 2 — partial (slow) perfusion', nameRu: 'TIMI 2 — частичная (замедленная) перфузия' },
+  { grade: 3, severity: 0, nameEn: 'TIMI 3 — normal flow', nameRu: 'TIMI 3 — кровоток нормальный' },
+];
+
+/** Complete occlusion until another grade is picked. */
+export const DEFAULT_TIMI = 0;
+
+/** The TIMI grade asked for (a number or numeric text), or DEFAULT_TIMI for anything else. */
+export function timiGrade(value) {
+  const n = typeof value === 'string' && value.trim() ? Number(value) : value;
+  return TIMI_GRADES.some((t) => t.grade === n) ? n : DEFAULT_TIMI;
+}
+
+/** How much of the infarct a TIMI grade lets develop, 0..1. */
+export const timiSeverity = (grade) => TIMI_GRADES.find((t) => t.grade === timiGrade(grade)).severity;
 
 /**
  * Pure: the pixels of the territory atlas ({ data, width, height }, RGBA or `channels` per pixel) that
@@ -1412,6 +1531,11 @@ export function resolveViewState(caps = {}, state = {}) {
   const asked = typeof state.occluded === 'string' ? state.occluded.toUpperCase() : null;
   const occluded = !caps.hasTerritories ? null : CORONARY_CODES.includes(asked) ? asked : DEFAULT_OCCLUDED;
   const territories = !!caps.hasTerritories && !!state.territories && showOuterSkin;
+  // How the muscle is supplied (right or left dominance) and how much flow is left in the occluded artery
+  const types = Array.isArray(caps.dominanceTypes) ? caps.dominanceTypes : [];
+  const dominance = !caps.hasTerritories ? null : types.includes(state.dominance) ? state.dominance : caps.defaultDominance ?? null;
+  const timi = timiGrade(state.timi);
+  const severity = caps.hasTerritories ? timiSeverity(timi) : 1;
 
   return {
     mode,
@@ -1422,12 +1546,16 @@ export function resolveViewState(caps = {}, state = {}) {
     showCoronaries,
     coronary,
     occluded,
+    dominance,
+    timi,
     territories,
     useRuntimeClip,
     cutPosition,
     leadsScheme,
     xray,
     infarct,
+    severity,
+    infarctShown: infarct * severity,
     bpm,
     speed,
     wavefront,
@@ -1502,6 +1630,7 @@ export class HeartModelDriver {
     // Supply territories (§6): the atlas gives the mask of whichever artery is occluded; heart.mask is
     // the stand-in when there is no atlas
     this.territoryZones = parseTerritories(sidecars.territories ?? null);
+    this.territoryRules = parseTerritoryRules(sidecars.territories ?? null);
     this.territoryPixels = sidecars.territoryPixels ?? null; // { data: RGBA, width, height }
     this.territoryTex = sidecars.territoryTex ?? null;
     this.standInMask = { texture: this.maskTex, pixels: this.maskPixels };
@@ -1558,6 +1687,8 @@ export class HeartModelDriver {
       hasScaffold: this.meshesByRole.silhouette.length > 0 || this.meshesByRole.leads.length > 0,
       hasInfarct: !!(this.infarctTex && this.infarctMaterials.length > 0 && (this.standInMask.texture || this.hasTerritoryData())),
       hasTerritories: this.hasTerritoryData() && !!this.territoryTex,
+      dominanceTypes: [...this.territoryRules.dominance.types.keys()],
+      defaultDominance: this.territoryRules.dominance.default,
       hasConduction: this.conductionNodes.length >= 2,
       hasAnatomyPins: this.anatomyAnchors.size > 0,
       hasHotspots: this.hotspots.length > 0,
@@ -1785,12 +1916,12 @@ export class HeartModelDriver {
   }
 
   /** Points the infarct (shading and conduction block) at the territory of the occluded artery. */
-  _selectOcclusion(code) {
-    const effect = code ? occlusionEffect(this.territoryZones, this.coronaries, code) : null;
+  _selectOcclusion(code, dominance = null) {
+    const effect = code ? occlusionEffect(this.territoryZones, this.coronaries, code, this.territoryRules, dominance) : null;
     this.occlusion = effect;
     let mask = this.standInMask;
     if (effect && this.hasTerritoryData()) {
-      mask = this.zoneMasks.get(effect.vessel);
+      mask = this.zoneMasks.get(effect.key);
       if (!mask) {
         const { THREE } = this;
         const { width, height } = this.territoryPixels;
@@ -1804,19 +1935,23 @@ export class HeartModelDriver {
         texture.generateMipmaps = true;
         texture.needsUpdate = true;
         mask = { texture, pixels: { data, width, height } };
-        this.zoneMasks.set(effect.vessel, mask);
+        this.zoneMasks.set(effect.key, mask);
       }
     }
     this.uInfarctMask.value = mask.texture;
     this.maskPixels = mask.pixels;
   }
 
-  /** Infarct development 0..1, for the host's own animation: shading and the occluded artery follow. */
-  setInfarctProgress(progress) {
+  /**
+   * Infarct development 0..1, for the host's own animation: shading and the occluded artery follow.
+   * `severity` (0..1, timiSeverity) is the share of it the flow left in the artery lets develop.
+   */
+  setInfarctProgress(progress, severity = 1) {
     const p = clamp(progress, 0, 1);
-    this.uInfarctProgress.value = p;
+    const shown = p * clamp(severity, 0, 1);
+    this.uInfarctProgress.value = shown;
     if (this.last) this.last.infarct = p;
-    this.occludedMaterial?.color.setRGB(...OCCLUDED_TINT.map((c) => 1 + (c - 1) * p));
+    this.occludedMaterial?.color.setRGB(...OCCLUDED_TINT.map((c) => 1 + (c - 1) * shown));
   }
 
   _restoreOcclusionMaterials() {
@@ -1828,7 +1963,7 @@ export class HeartModelDriver {
   _applyOcclusion() {
     if (!this.occlusion || !this.occludedMaterial) return;
     for (const mesh of this.meshesByRole.coronary) {
-      if (!coronaryLineage(this.coronaries, coronaryCodeOfMesh(mesh.name)).includes(this.occlusion.vessel)) continue;
+      if (!coronaryLineage(this.occlusion.vessels, coronaryCodeOfMesh(mesh.name)).includes(this.occlusion.vessel)) continue;
       this.preOcclusionMaterials.set(mesh, mesh.material);
       mesh.material = this.occludedMaterial;
     }
@@ -1893,8 +2028,8 @@ export class HeartModelDriver {
     if (!this.capabilities.hasConduction) return null;
     if (!resolved.wavefront && !resolved.streamlines) return null;
 
-    const infarctBucket = this.maskPixels ? Math.round(resolved.infarct * 10) : 0;
-    const scar = infarctBucket ? this.occlusion?.vessel ?? 'mask' : '';
+    const infarctBucket = this.maskPixels ? Math.round(resolved.infarctShown * 10) : 0;
+    const scar = infarctBucket ? this.occlusion?.key ?? 'mask' : '';
     const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}${scar}|${resolved.streamlineOrientation}`;
     if (this._solvedKey === key && this.activeSolution) return this.activeSolution;
 
@@ -2185,8 +2320,8 @@ export class HeartModelDriver {
     // the branches first, so the wavefront below saves and restores their real materials.
     this._restoreHighlightMaterials();
     this._restoreOcclusionMaterials();
-    this._selectOcclusion(r.occluded);
-    this.setInfarctProgress(r.infarct);
+    this._selectOcclusion(r.occluded, r.dominance);
+    this.setInfarctProgress(r.infarct, r.severity);
     this.uZoneTint.value = r.territories ? ZONE_TINT : 0;
 
     // 3. Wavefront material swap / restore (must run before X-ray so wavefront material gets alpha too)

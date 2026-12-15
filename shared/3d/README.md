@@ -9,7 +9,7 @@ The set is stored with **Git LFS** (`*.glb`, `*.blend`; see the root `.gitattrib
 | `heart.manifest.json` | Entry point of the set (asset-spec §10): titles, model, default view, and every other file under its key; written by the build |
 | `heart.glb` | 3D heart model (glTF 2.0 binary, ~30.3 MB), built from `source/heart.blend` by `tools/blender/build_heart.py`: meshes `heart_real_myocardium` and `heart_real_veins` (whole outer skin), `coro_<CODE>_<n>` (the coronary arteries by branch, on the skin's texture), `heart_cutaway_myocardium` (cutaway skin), `leads_electrodes`, `leads_labels`, and `scaffold_silhouette`, with embedded 2048² PBR textures |
 | `heart.coronaries.json` | Coronary branches (asset-spec §5): code, parent branch, zone, EN/RU names and affected ECG leads. **A draft until the customer signs it** ([review sheet](../../Docs/3D_Heart_Review_Stage_2_RU.pdf)) |
-| `heart.territories.json` | Supply zones (asset-spec §6): code, feeding artery, key colour in the atlas and EN/RU names. **A draft until the customer signs it** ([review sheet](../../Docs/3D_Heart_Review_Stage_3_RU.pdf)) |
+| `heart.territories.json` | Supply zones (asset-spec §6): code, feeding artery, key colour in the atlas, the ECG leads in which the zone's loss shows, and EN/RU names; "branch areas" (`parent`: a small zone of one side branch inside its trunk's zone); `dominance` (right/left supply type) and `extraLeads`. **A draft until the customer signs it** ([review sheet](../../Docs/3D_Heart_Review_Stage_3_RU.pdf)) |
 | `heart.territories.png` | Zone atlas (2048²) on the outer skin's UVs: one flat key colour per zone, black elsewhere; built by `tools/make-heart-territories.py` |
 | `heart.anatomy.json` | Model-specific 3D anchor coordinates (`position`, `skin`: `whole` / `cutaway` / `both`) pinning the heart anatomy reference structures onto `heart.glb` |
 | `heart.conduction.json` | Cardiac conduction pathway nodes (`sa`, `atria`, `av`, `his`, `bundles`, `purkinje`, `apex`), their 3D anchors, EN/RU labels, and depolarization arrival times (`ArrivalMs`) |
@@ -19,13 +19,14 @@ The set is stored with **Git LFS** (`*.glb`, `*.blend`; see the root `.gitattrib
 | `heart.mask.png` | Anterior-apical (LAD) infarct UV mask (2048² grayscale): the asset-spec §7 stand-in for a set without the zone atlas. With the atlas, the runtime makes the mask of the occluded artery from the atlas instead, for both texture blending and the scar in the depolarization solver |
 | `source/` | Raw artist-delivered 2048² PBR maps (`AO_*`, `BaseColor_*`, `Metallic_*`, `Normal_*`, `Roughness_*` for both whole and cutaway meshes) plus `heart.glb.log` (the original 3ds Max export log) |
 | `source/heart.blend` | Editable Blender master of `heart.glb` (~4.4 MB; its textures are linked from the maps beside it, not packed), split into the collections `base`, `guides` and `export` — see [Editing the model in Blender](#editing-the-model-in-blender) |
-| `source/heart.build.json` | Build parameters: the manifest's titles and default view (`manifest`), which `base` object becomes which exported mesh and how a part is split (`parts`), which artery tube is which branch and where tubes are cut (`coronaries`), where the supply zones lie (`territories`), the timing of the `beat` clip, and the probe's amplitudes |
+| `source/heart.build.json` | Build parameters: the manifest's titles and default view (`manifest`), which `base` object becomes which exported mesh and how a part is split (`parts`), which artery tube is which branch, where tubes are cut and which branches are shortened (`coronaries`, `trims`), where the supply zones lie (`territories`), the timing of the `beat` clip, and the probe's amplitudes |
 | `tools/blender/` | The build pipeline: `build_heart.py` (command line, and the CardioSim panel inside Blender) and the `cardiosim_heart` package it runs (also a Blender add-on) |
 | `tools/export-heart-glb.py` | The older entry point, kept so existing commands work: runs the same build, with only `--check` and `--out` |
-| `runtime/cardiosim3d.js` | How the preview and web/WebView viewers drive the file: mesh classification, the manifest (`parseManifest()`, `MANIFEST_FILE_KEYS`), coronary branches (`parseCoronaries()`, picking and highlight), anatomy catalog & pins, conduction pathway & ECG beat synthesis, Fast Marching eikonal wavefront & streamlines, supply zones and infarct by occluded artery (`parseTerritories()`, `occlusionEffect()`), infarct shader blending, and `HeartModelDriver` (Three.js) |
+| `runtime/cardiosim3d.js` | How the preview and web/WebView viewers drive the file: mesh classification, the manifest (`parseManifest()`, `MANIFEST_FILE_KEYS`), coronary branches (`parseCoronaries()`, picking and highlight), anatomy catalog & pins, conduction pathway & ECG beat synthesis, Fast Marching eikonal wavefront & streamlines, supply zones and infarct by occluded artery, supply type and TIMI flow (`parseTerritories()`, `parseTerritoryRules()`, `occlusionEffect()`, `timiSeverity()`), infarct shader blending, and `HeartModelDriver` (Three.js) |
 | `runtime/*.test.mjs` | `cardiosim3d.test.mjs` tests the runtime against `heart.glb` and the sidecars; `package.test.mjs` checks the set against the acceptance checklist of asset-spec §14 (items the set does not meet yet are reported as `todo`); `gltf-reader.mjs` is the GLB/image reader they share |
 | `tools/make-heart-infarct-maps.py` | Reproducible Python script that derives `heart.healthy.jpg`, `heart.infarct.jpg`, and `heart.mask.png` directly from `heart.glb` |
 | `tools/make-heart-territories.py` | Builds `heart.territories.png` from `heart.glb`, `heart.territories.json` and `source/heart.build.json`, and brings `heart.manifest.json` up to date |
+| `tools/trim-coronaries.py` | Shortens the branches listed in `source/heart.build.json` → `coronaries.trims` in an already built `heart.glb` (numpy only, no Blender); the Blender export runs the same code (`cardiosim_heart/trim.py`). Running it twice changes nothing |
 | `tools/heartmaps.py` | What the two map scripts share: reading the GLB and painting triangles into the UV atlas |
 | `tools/preview/` | Three.js preview page (`index.html`) and Windows launcher (`launch.bat`) that drives `heart.glb` and all sidecars through `runtime/cardiosim3d.js`: four app modes, whole/cutaway skin swap, X-ray, ECG leads scaffold, anatomy pins & reference cards, coronary branches picked by click or from a list, conduction playback + synchronized ECG strip + eikonal wavefront & streamlines, infarct progression + scar block from a chosen artery with its zones and ECG leads, supply-zone overlay, anatomical camera presets, EN/RU labels, and light/dark theme |
 | `build/` | Build output, not committed: `review/` (review renders) and `probe/` (the platform probe) |
@@ -41,7 +42,7 @@ Serve `shared/` over HTTP and open `/3d/tools/preview/`:
 python -m http.server 8767 --bind 127.0.0.1 --directory shared
 ```
 
-Then open http://127.0.0.1:8767/3d/tools/preview/ . The page reads `heart.manifest.json` first and takes the model, the sidecars, the title and the default view from it; `?manifest=<url>` points it at another set. `?model=<url>` opens a bare model instead, with its sidecars looked up beside it by the conventional names. If the page fails after an update with a "does not provide an export" error, the browser kept an old copy of the runtime: reload with the cache bypassed (Cmd/Ctrl+Shift+R). Other query parameters: `?mode=anatomy|leads|conduction|acs`, `?view=anterior|posterior|left|right|superior|inferior|leads`, `?cutaway=1`, `?cut=coronal|sagittal|axial|ventricles|center|purkinje`, `?xray=1`, `?leads=1`, `?infarct=0.7`, `?occluded=RCA`, `?territories=1`, `?wavefront=1`, `?streamlines=1`, `?pathway=1`, `?play=1`, `?anatomy=lad`, `?coronary=LAD`, `?dark=1`, `?lang=ru`. Console handle: `window.cardiosim.set({...})` / `.cut(...)` / `.info()`.
+Then open http://127.0.0.1:8767/3d/tools/preview/ . The page reads `heart.manifest.json` first and takes the model, the sidecars, the title and the default view from it; `?manifest=<url>` points it at another set. `?model=<url>` opens a bare model instead, with its sidecars looked up beside it by the conventional names. If the page fails after an update with a "does not provide an export" error, the browser kept an old copy of the runtime: reload with the cache bypassed (Cmd/Ctrl+Shift+R). Other query parameters: `?mode=anatomy|leads|conduction|acs`, `?view=anterior|posterior|left|right|superior|inferior|leads`, `?cutaway=1`, `?cut=coronal|sagittal|axial|ventricles|center|purkinje`, `?xray=1`, `?leads=1`, `?infarct=0.7`, `?occluded=RCA`, `?dominance=right|left`, `?timi=0|1|2|3`, `?territories=1`, `?wavefront=1`, `?streamlines=1`, `?pathway=1`, `?play=1`, `?anatomy=lad`, `?coronary=LAD`, `?dark=1`, `?lang=ru`. Console handle: `window.cardiosim.set({...})` / `.cut(...)` / `.info()`.
 
 Run the runtime tests and the §14 checklist against `heart.glb` and its sidecars:
 
@@ -172,10 +173,21 @@ It needs the same numpy and Pillow, writes `heart.territories.png` and updates `
 - `av_groove`: the ring of points where the ventricles begin; beyond it the atlas stays black;
 - `exclude`: capsules over what hangs over a ventricle but is not one (the left atrial appendage, the root of the pulmonary trunk);
 - `anterior_groove`, `posterior_groove`: the meshes that mark the interventricular grooves; `septal_band_mm` is the width of the strip that shows the septum;
-- `free_wall_split`, `apical_split`: where the left ventricle's free wall turns from anterior to lateral and from lateral to inferior, as fractions of the way from the anterior to the posterior groove;
+- `free_wall_split`, `apical_split`: where the left ventricle's free wall turns from anterior to lateral and from lateral to the diaphragmatic surface (inferior and posterior), as fractions of the way from the anterior to the posterior groove (`apical_split` is the same for the apical segments);
+- `posterior_to`: height along the axis below which the diaphragmatic surface is posterior (the posterobasal wall) and above which it is inferior;
 - `bleed_px`: how far each zone's colour runs past the edge of a UV island, so that seams show no gaps.
 
-The script also reports how far each zone agrees with "the nearest artery along the surface"; `--nearest PATH` writes that second map to compare.
+Branch areas (entries of `heart.territories.json` with `parent`) are not drawn from these rules: each is the part of its trunk's zones that lies nearer to that branch than to any other artery along the surface. Their key colour is a shade of the parent zone's colour. The script reports how far each zone agrees with "the nearest artery along the surface"; `--nearest PATH` writes that second map to compare, and `--preview PATH` writes the atlas with the branch areas in contrasting colours.
+
+### Shortening a branch
+
+`coronaries.trims` in `source/heart.build.json` lists branches that are cut short, each as `{ "code", "at", "toward" }`: the faces of every `coro_<CODE>_*` mesh whose centre lies on the `toward` side of the plane through `at` are dropped (glTF metres). The first diagonal `D1` is trimmed so that it ends within the LAD zones, as the customer asked on 2026-12-15. The Blender export applies it after writing `heart.glb`; for a file that is already built (no Blender), and to check:
+
+```bash
+python shared/3d/tools/trim-coronaries.py
+```
+
+The tubes lie over an unbroken myocardium surface, so a cut leaves no hole. After a trim, rebuild the infarct maps and the atlas (the two sections above).
 
 ## Coordinate frame & mesh conventions
 

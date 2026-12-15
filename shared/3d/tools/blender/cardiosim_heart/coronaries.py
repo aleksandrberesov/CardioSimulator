@@ -37,7 +37,8 @@ from .layout import Collections
 
 CODES = ("LM", "LAD", "D1", "D2", "S1", "LCX", "OM1", "OM2", "RCA", "AM", "PDA", "PLB")  # asset-spec §5
 REQUIRED = ("LAD", "LCX", "RCA")  # the three the infarct by artery needs (§5)
-LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6")
+LEADS = ("I", "II", "III", "aVR", "aVL", "aVF", "V1", "V2", "V3", "V4", "V5", "V6",
+         "V3R", "V4R", "V5R", "V6R", "V7", "V8", "V9")  # the twelve, the right chest leads, the posterior ones
 MESH_PATTERN = re.compile(r"^coro_([A-Z0-9]+)_([1-9][0-9]*)$")
 SPLIT_PREFIX = "coro_split_"
 SIDECAR = "heart.coronaries.json"

@@ -17,7 +17,7 @@
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD&occluded=RCA&territories=1
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD&occluded=RCA&dominance=left&timi=2&territories=1
   Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .coronary(...) / .info().
 -->
 <style>
@@ -194,6 +194,8 @@
 
   <h2>Infarct (ACS)</h2>
   <div class="row row2" id="occludedRow"><span id="occludedLabel">Artery</span><select id="occluded" title="The occluded artery"></select></div>
+  <div class="row row2" id="dominanceRow"><span id="dominanceLabel">Supply</span><select id="dominance" title="Type of coronary supply"></select></div>
+  <div class="row row2" id="timiRow"><span id="timiLabel">Flow</span><select id="timi" title="TIMI flow in the occluded artery"></select></div>
   <div id="occlusionText"></div>
   <div class="btns">
     <button id="infarctPlayBtn">▶ Develop infarct</button>
@@ -232,12 +234,16 @@ import {
   HeartModelDriver,
   MANIFEST_FILE_KEYS,
   DEFAULT_OCCLUDED,
+  DEFAULT_TIMI,
+  TIMI_GRADES,
   VIEW_DIRECTIONS,
   WAVEFRONT_SCHEMES,
   buildEcgTiming,
   clamp,
   coronaryLineage,
   ecgSampleAt,
+  timiGrade,
+  timiSeverity,
   occlusionEffect,
   isAnatomySkinShown,
   parseManifest,
@@ -528,6 +534,8 @@ const state = {
   showPins: true,
   coronary: '',
   occluded: DEFAULT_OCCLUDED,
+  dominance: '',
+  timi: DEFAULT_TIMI,
   territories: false,
 };
 
@@ -613,7 +621,12 @@ const zoneNames = (zones) => zones
   .map((z) => ((state.lang === 'ru' ? z.nameRu : z.nameEn) || z.code).toLocaleLowerCase(state.lang))
   .join(', ');
 
-/** The arteries with zones of their own or under them; a side branch counts as its parent artery. */
+/** What an occlusion of `code` shows, for the supply type picked. */
+const effectOf = (code) => (caps.hasTerritories
+  ? occlusionEffect(driver.territoryZones, driver.coronaries, code, driver.territoryRules, state.dominance || null)
+  : null);
+
+/** The arteries with zones of their own or under them; a side branch with no area of its own counts as its parent artery. */
 function populateOccluded() {
   const ru = state.lang === 'ru';
   const sel = $('occluded');
@@ -627,9 +640,30 @@ function populateOccluded() {
   }
   $('occludedLabel').textContent = ru ? 'Артерия' : 'Artery';
   $('territoriesLabel').textContent = ru ? 'Зоны кровоснабжения' : 'Show supply zones';
+
+  // the type of supply (only a file that names more than one) and the flow left in the artery
+  $('dominanceLabel').textContent = ru ? 'Тип кровоснабжения' : 'Supply';
+  const types = driver.territoryRules.dominance.types;
+  $('dominance').innerHTML = '';
+  for (const t of types.values()) {
+    const o = document.createElement('option');
+    o.value = t.id;
+    o.textContent = (ru ? t.nameRu : t.nameEn) || t.id;
+    $('dominance').append(o);
+  }
+  $('timiLabel').textContent = ru ? 'Кровоток' : 'Flow';
+  $('timi').innerHTML = '';
+  for (const t of TIMI_GRADES) {
+    const o = document.createElement('option');
+    o.value = String(t.grade);
+    o.textContent = ru ? t.nameRu : t.nameEn;
+    $('timi').append(o);
+  }
+
   const legend = $('legend');
   legend.innerHTML = '';
   for (const z of driver.territoryZones) {
+    if (z.parent) continue; // the smaller areas around side branches are shades of their parent zone
     const item = document.createElement('span');
     const swatch = document.createElement('i');
     swatch.style.background = `rgb(${z.colour.join(',')})`;
@@ -640,10 +674,15 @@ function populateOccluded() {
 
 function syncOcclusion() {
   const ru = state.lang === 'ru';
-  const effect = caps.hasTerritories ? occlusionEffect(driver.territoryZones, driver.coronaries, state.occluded) : null;
+  const effect = effectOf(state.occluded);
   $('occluded').value = effect?.vessel ?? '';
+  const types = driver.territoryRules.dominance;
+  $('dominance').value = types.types.has(state.dominance) ? state.dominance : types.default ?? '';
+  $('timi').value = String(timiGrade(state.timi));
+  const noInfarct = timiSeverity(state.timi) === 0;
   $('occlusionText').textContent = effect
     ? `${zoneNames(effect.zones)} · ${ru ? 'отведения' : 'leads'} ${effect.affectedLeads.join(', ') || '—'}`
+      + (noInfarct ? (ru ? ' · кровоток нормальный: инфаркта нет' : ' · normal flow: no infarct') : '')
     : '';
   $('territories').checked = state.territories;
   $('legend').classList.toggle('hidden', !state.territories);
@@ -662,11 +701,11 @@ function showCoronaryCard(code) {
   $('cardTitle').textContent = coronaryName(code);
   $('cardSub').textContent = path;
   $('cardSub').classList.remove('hidden');
-  const leads = v?.affectedLeads.join(', ');
+  const effect = effectOf(code);
+  const leads = (effect?.affectedLeads ?? v?.affectedLeads ?? []).join(', ');
   const lines = [leads
     ? `${ru ? 'Отведения ЭКГ' : 'ECG leads'}: ${leads}`
     : (ru ? 'Нет данных в heart.coronaries.json' : 'No data in heart.coronaries.json')];
-  const effect = caps.hasTerritories ? occlusionEffect(driver.territoryZones, driver.coronaries, code) : null;
   if (effect) {
     const own = effect.vessel === code ? '' : ru ? ` (бассейн ${effect.vessel})` : ` (of ${effect.vessel})`;
     lines.push(`${ru ? 'Зона инфаркта' : 'Infarct zone'}${own}: ${zoneNames(effect.zones)}`);
@@ -1063,6 +1102,17 @@ $('occluded').addEventListener('change', (e) => {
   syncUI();
   apply();
 });
+$('dominance').addEventListener('change', (e) => {
+  state.dominance = e.target.value;
+  syncUI();
+  apply();
+  if (state.coronary) showCoronaryCard(state.coronary);
+});
+$('timi').addEventListener('change', (e) => {
+  state.timi = +e.target.value;
+  syncUI();
+  apply();
+});
 $('territories').addEventListener('change', (e) => {
   state.territories = e.target.checked;
   if (state.territories) state.cutaway = false; // the zones are on the whole heart
@@ -1107,8 +1157,9 @@ if (!caps.hasInfarct) {
   $('infarctLabel').textContent = 'No infarct maps';
 }
 if (!caps.hasTerritories) {
-  for (const id of ['occludedRow', 'occlusionText', 'territoriesRow']) $(id).classList.add('hidden');
+  for (const id of ['occludedRow', 'dominanceRow', 'timiRow', 'occlusionText', 'territoriesRow']) $(id).classList.add('hidden');
 }
+if (caps.hasTerritories && caps.dominanceTypes.length < 2) $('dominanceRow').classList.add('hidden');
 if (!caps.hasScaffold) {
   $('leadsScheme').disabled = true;
   $('leadsScheme').parentElement.classList.add('disabled');
@@ -1175,6 +1226,8 @@ function info() {
     anatomyKey: state.anatomyKey || null,
     coronary: r.coronary ?? null,
     occluded: driver.occlusion?.vessel ?? null,
+    dominance: r.dominance ?? null,
+    timi: r.timi ?? null,
     zones: driver.occlusion?.zones.map((z) => z.code) ?? [],
     affectedLeads: driver.occlusion?.affectedLeads ?? [],
     territories: !!r.territories,
@@ -1265,6 +1318,8 @@ if (params.get('xray') === '1') state.xray = true;
 if (params.get('leads') === '1') state.leadsScheme = true;
 if (params.get('infarct')) state.infarct = clamp(+params.get('infarct'), 0, 1);
 if (params.get('occluded')) state.occluded = params.get('occluded').toUpperCase();
+if (params.get('dominance')) state.dominance = params.get('dominance');
+if (params.get('timi')) state.timi = +params.get('timi');
 if (params.get('territories') === '1') state.territories = true;
 if (params.get('pathway') === '1') state.pathwayGlyph = true;
 if (params.get('wavefront') === '1') state.wavefront = true;
@@ -1315,7 +1370,7 @@ window.cardiosim = {
     }
     for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed',
                      'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
-                     'occluded', 'territories']) {
+                     'occluded', 'dominance', 'timi', 'territories']) {
       if (k in patch) state[k] = patch[k];
     }
     if ('anatomy' in patch) selectAnatomy(patch.anatomy, { orbit: !('view' in patch) });

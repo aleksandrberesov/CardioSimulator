@@ -10,7 +10,7 @@ from pathlib import Path
 
 import bpy
 
-from . import coronaries, manifest
+from . import coronaries, manifest, trim
 from .config import asset_dir
 from .layout import BASE, EXPORT, GUIDES, Collections
 from .naming import classify, parts
@@ -138,6 +138,12 @@ def check(cfg: dict, cols: Collections, scene) -> Report:
         for code in coronaries.REQUIRED:
             if code not in codes:
                 r.errors.append(f"no coro_{code}_* mesh: {', '.join(coronaries.REQUIRED)} are required (asset-spec §5)")
+    try:
+        for t in trim.settings(cfg):                   # coronaries.trims: shortened after the export
+            if t["code"] not in codes:
+                r.errors.append(f"coronaries.trims names {t['code']}, but the model has no coro_{t['code']}_* mesh")
+    except trim.TrimError as e:
+        r.errors.append(str(e))
     errors, warnings = coronaries.check_sidecar(asset_dir() / coronaries.SIDECAR, codes)
     r.errors += errors
     r.warnings += warnings

@@ -9,8 +9,9 @@ sidebar (ui.py).
 Modules: config (paths, heart.build.json), frame (coordinate frames), layout (collections),
 naming (roles, export names, splitting a part),
 coronaries (the coro_<CODE>_<n> branches), beat (the `beat` clip), probe (platform trial
-model), validate, export, manifest (heart.manifest.json), review (renders), pipeline (stage order),
-cli, ui.
+model), validate, export, trim (shortens coronary branches in the exported .glb; plain numpy, also
+run by tools/trim-coronaries.py), manifest (heart.manifest.json), review (renders), pipeline (stage
+order), cli, ui.
 """
 
 bl_info = {

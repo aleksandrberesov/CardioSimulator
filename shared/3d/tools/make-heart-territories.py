@@ -13,13 +13,25 @@ THE RULES are a schematic of the AHA 17-segment model laid on this model:
     on the atria and great vessels, the atlas is black;
   * the interventricular grooves are where the model's own LAD and PDA run: from the anterior one,
     round the side, to the posterior one is the left ventricle's free wall; the rest is the right ventricle;
-  * the free wall, from the anterior groove: anterior (LAD), lateral (LCX), inferior (RCA), in the
-    proportions of the AHA segments; the septum is inside the heart, so on the surface it shows as a
-    band along the anterior groove (anteroseptal, LAD) and one behind the posterior groove
-    (inferior, RCA);
+  * the free wall, from the anterior groove: anterior (LAD), lateral (LCX) and, beyond the obtuse
+    marginals, the diaphragmatic surface, whose basal part is the posterior (posterobasal) wall and the
+    rest the inferior wall. Where the borders lie follows the model's arteries: the lateral wall
+    reaches as far as the obtuse marginals run, the diaphragmatic surface is where the posterolateral
+    branch and the posterior descending artery run. The septum is inside the heart, so on the surface
+    it shows as a band along the anterior groove (anteroseptal, LAD) and one behind the posterior
+    groove (inferior);
   * the apex is the LAD's;
   * what is not ventricle but hangs over one (the left atrial appendage, the root of the pulmonary
     trunk) is listed under `exclude` and stays black.
+
+  * around each side branch (D1, D2, OM1, OM2, AM, PDA, PLB) a smaller zone of its own: what lies nearer
+    to that branch than to any other artery along the surface, inside the zones its trunk feeds
+    (customer, stage 3: "make the zone for a branch smaller"). Such a zone's key colour is a shade of the
+    colour of the zone it mostly lies in (its `parent` in heart.territories.json), so a viewer that
+    paints the atlas as it is shows the zones undivided.
+
+Which artery feeds a zone is `vessel` in heart.territories.json, for the usual (right) supply type; the
+left type is in its `dominance`. The rules place the zones and the branch zones only.
 
 As a cross-check it also gives every point of the ventricles to the nearest artery along the surface and
 reports how far the two agree (`--nearest PATH` writes that second map, to look at where they differ).
@@ -48,11 +60,13 @@ MODELS = Path(__file__).resolve().parent.parent
 GLB = MODELS / "heart.glb"
 SIZE = 2048                  # must match the model's base-colour atlas
 
-# The zones the rules place; index 0 is outside every zone
-ZONES = (None, "ANTEROSEPTAL", "ANTERIOR", "LATERAL", "INFERIOR", "RIGHT_VENTRICLE")
-ANTEROSEPTAL, ANTERIOR, LATERAL, INFERIOR, RIGHT_VENTRICLE = range(1, 6)
-# The cross-check: the trunk behind each branch (the left main feeds no muscle of its own) and its colour
-TRUNK_OF = {"LAD": "LAD", "D1": "LAD", "D2": "LAD", "S1": "LAD", "LCX": "LCX", "OM1": "LCX", "OM2": "LCX",
+# The zones the rules place; index 0 is outside every zone. The branch zones come after them.
+ZONES = (None, "ANTEROSEPTAL", "ANTERIOR", "LATERAL", "POSTERIOR", "INFERIOR", "RIGHT_VENTRICLE")
+ANTEROSEPTAL, ANTERIOR, LATERAL, POSTERIOR, INFERIOR, RIGHT_VENTRICLE = range(1, 7)
+# The arteries the nearest-artery map tells apart (the left main and S1 have no tube that reaches the muscle),
+# and the trunk behind each: the cross-check and the branch zones go by it
+BRANCHES = ("LAD", "D1", "D2", "LCX", "OM1", "OM2", "RCA", "AM", "PDA", "PLB")
+TRUNK_OF = {"LAD": "LAD", "D1": "LAD", "D2": "LAD", "LCX": "LCX", "OM1": "LCX", "OM2": "LCX",
             "RCA": "RCA", "AM": "RCA", "PDA": "RCA", "PLB": "RCA"}
 TRUNKS = ("LAD", "LCX", "RCA")
 TRUNK_COLOURS = ("#FF9F0A", "#34C759", "#0A84FF")
@@ -131,6 +145,7 @@ class Territories:
         level = (cfg["apical_from"] - 0.12, cfg["apical_from"] + 0.12)
         first, second = (np.interp(h, level, (cfg["free_wall_split"][k], cfg["apical_split"][k])) for k in (0, 1))
         zone = np.where(fraction < first, ANTERIOR, np.where(fraction < second, LATERAL, INFERIOR))
+        zone[(zone == INFERIOR) & (h < cfg["posterior_to"])] = POSTERIOR          # the basal part of it
 
         band = cfg["septal_band_mm"] / 1000
         behind = wrap(posterior - angle) * radius      # > 0 on the right ventricle's side of the groove
@@ -176,9 +191,9 @@ def bleed(labels, covered, steps):
     return out
 
 
-def nearest_trunk(gltf, blob):
-    """For the cross-check: (V, T, trunk index per vertex) of the myocardium, each vertex given to the
-    artery nearest to it along the surface."""
+def nearest_branch(gltf, blob):
+    """(V, T, index into BRANCHES per vertex) of the myocardium, each vertex given to the artery whose
+    tube is nearest to it along the surface."""
     V, T, _ = mesh_world(gltf, blob, HEART_MESHES[0])
     _, weld = np.unique(np.round(V, 5), axis=0, return_inverse=True)
     weld = weld.reshape(-1)
@@ -194,7 +209,7 @@ def nearest_trunk(gltf, blob):
     trunk = np.full(len(P), -1)
     for name in coronary_meshes(gltf):
         code = name.split("_")[1]
-        if code not in TRUNK_OF:
+        if code not in BRANCHES:
             continue
         points = mesh_world(gltf, blob, name)[0][::3]
         for k in range(0, len(points), 256):
@@ -202,7 +217,7 @@ def nearest_trunk(gltf, blob):
             at = d.argmin(axis=1)
             for v, gap in zip(at, d[np.arange(len(at)), at]):
                 if gap < distance[v]:
-                    distance[v], trunk[v] = gap, TRUNKS.index(TRUNK_OF[code])
+                    distance[v], trunk[v] = gap, BRANCHES.index(code)
     queue = [(distance[v], v) for v in range(len(P)) if trunk[v] >= 0]
     heapq.heapify(queue)
     while queue:
@@ -217,9 +232,17 @@ def nearest_trunk(gltf, blob):
     return V, T, trunk[weld]
 
 
-def cross_check(territories, trunk_of_zone, gltf, blob):
-    """Share of the ventricles' surface, per zone, where the nearest artery is the zone's own."""
-    V, T, trunk = nearest_trunk(gltf, blob)
+def trunk_index(branch):
+    """The trunk (index into TRUNKS) behind each vertex's nearest artery, -1 where there is none."""
+    lookup = np.array([TRUNKS.index(TRUNK_OF[b]) for b in BRANCHES])
+    return np.where(branch >= 0, lookup[np.maximum(branch, 0)], -1)
+
+
+def cross_check(territories, trunk_of_zone, nearest):
+    """Share of the ventricles' surface, per zone, where the nearest artery's trunk is the zone's own.
+    `nearest` is what nearest_branch() returned."""
+    V, T, branch = nearest
+    trunk = trunk_index(branch)
     area = np.linalg.norm(np.cross(V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]), axis=1)
     zone = territories.classify(V[T].mean(axis=1))
     agree = np.zeros(len(T))
@@ -232,13 +255,15 @@ def cross_check(territories, trunk_of_zone, gltf, blob):
         print(f"  {ZONES[z]:16s} nearest artery agrees on {100 * (agree * area)[part].sum() / area[part].sum():3.0f}%")
     inside = zone > 0
     print(f"  all zones        nearest artery agrees on {100 * (agree * area)[inside].sum() / area[inside].sum():3.0f}%")
-    return V, T, trunk, zone
+    return V, T, branch, zone
 
 
-def write_nearest(path, gltf, blob, V, T, trunk, zone):
-    """The cross-check as an atlas of its own: the ventricles coloured by their nearest artery."""
+def write_nearest(path, gltf, blob, V, T, branch, zone):
+    """The cross-check as an atlas of its own: the ventricles coloured by the trunk of their nearest artery."""
     uv = mesh_world(gltf, blob, HEART_MESHES[0])[2] * SIZE - 0.5
     out = np.zeros((SIZE, SIZE, 3), np.uint8)
+    trunk = trunk_index(branch)
+    colours = np.array([rgb(c) for c in TRUNK_COLOURS], np.uint8)
     for tri, z in zip(T, zone):
         hit = triangle_pixels(uv[tri], SIZE, SIZE, eps=-0.05)
         if z == 0 or hit is None:
@@ -246,9 +271,41 @@ def write_nearest(path, gltf, blob, V, T, trunk, zone):
         x0, y0, l0, l1, l2, inside = hit
         ys, xs = np.nonzero(inside)
         corner = np.stack([l0[inside], l1[inside], l2[inside]]).argmax(axis=0)
-        colours = np.array([rgb(c) for c in TRUNK_COLOURS], np.uint8)
         out[ys + y0, xs + x0] = colours[trunk[tri][corner]]
     Image.fromarray(out).save(path)
+
+
+def nearest_artery_atlas(gltf, blob, V, T, branch):
+    """The atlas as a map of the nearest artery (index into BRANCHES, -1 for none): the myocardium by the
+    artery that `nearest_branch` found for the corner of each triangle that the pixel is closest to, and
+    every coronary tube by its own code."""
+    out = np.full((SIZE, SIZE), -1, np.int8)
+    uv = mesh_world(gltf, blob, HEART_MESHES[0])[2] * SIZE - 0.5
+    for tri in T:
+        hit = triangle_pixels(uv[tri], SIZE, SIZE, eps=-1e-6)
+        if hit is None:
+            continue
+        x0, y0, l0, l1, l2, inside = hit
+        ys, xs = np.nonzero(inside)
+        weights = np.stack([l0[inside], l1[inside], l2[inside]])
+        labels = branch[tri]
+        # the artery with the largest total weight among the corners, so a border between two arteries runs
+        # straight across the triangle instead of in steps round the corners
+        ranked = np.stack([(weights * (labels[:, None] == lab)).sum(axis=0) for lab in np.unique(labels)])
+        out[ys + y0, xs + x0] = np.unique(labels)[ranked.argmax(axis=0)]
+    for name in coronary_meshes(gltf):
+        code = name.split("_")[1]
+        if code not in BRANCHES:
+            continue
+        _, tubes, tube_uv = mesh_world(gltf, blob, name)
+        tube_uv = tube_uv * SIZE - 0.5
+        for tri in tubes:
+            hit = triangle_pixels(tube_uv[tri], SIZE, SIZE, eps=-1e-6)
+            if hit is not None:
+                x0, y0, _, _, _, inside = hit
+                ys, xs = np.nonzero(inside)
+                out[ys + y0, xs + x0] = BRANCHES.index(code)
+    return out
 
 
 def rgb(hex_colour):
@@ -257,28 +314,39 @@ def rgb(hex_colour):
 
 
 def load_zones(models):
-    """heart.territories.json, checked against the zones the rules place and the model's arteries."""
+    """heart.territories.json, checked against the zones the rules place and the model's arteries.
+    Returns (meta, zones, cells): the zones by code, and the branch zones (those with a `parent`) in file order."""
     meta = json.loads((models / "heart.territories.json").read_text(encoding="utf-8"))
     vessels = {v["code"] for v in json.loads((models / "heart.coronaries.json").read_text(encoding="utf-8"))["vessels"]}
-    zones = {t["code"]: t for t in meta["territories"]}
+    entries = meta["territories"]
+    zones = {t["code"]: t for t in entries if "parent" not in t}
+    cells = [t for t in entries if "parent" in t]
     if sorted(zones) != sorted(ZONES[1:]):
-        sys.exit(f"heart.territories.json names {sorted(zones)}, the rules place {sorted(ZONES[1:])}")
-    colours = [rgb(t["keyColor"]) for t in zones.values()]
+        sys.exit(f"heart.territories.json names the zones {sorted(zones)}, the rules place {sorted(ZONES[1:])}")
+    colours = [rgb(t["keyColor"]) for t in entries]
     if len(set(colours)) != len(colours) or (0, 0, 0) in colours:
         sys.exit("heart.territories.json: every zone needs a keyColor of its own, and not black")
-    for t in zones.values():
+    for t in entries:
         if t["vessel"] not in vessels:
             sys.exit(f"zone {t['code']}: vessel {t['vessel']} is not in heart.coronaries.json")
-    return meta, zones
+    for t in cells:
+        if t["parent"] not in zones:
+            sys.exit(f"zone {t['code']}: its parent {t['parent']} is not one of the zones {sorted(zones)}")
+        if t["vessel"] not in BRANCHES or TRUNK_OF[t["vessel"]] == t["vessel"]:
+            sys.exit(f"zone {t['code']}: a branch zone belongs to a side branch ({', '.join(b for b in BRANCHES if TRUNK_OF[b] != b)})")
+    if len({t["vessel"] for t in cells}) != len(cells):
+        sys.exit("heart.territories.json: one zone per side branch")
+    return meta, zones, cells
 
 
 def main():
     parser = argparse.ArgumentParser(description="Builds heart.territories.png")
     parser.add_argument("--nearest", type=Path, help="also write the nearest-artery cross-check map there")
+    parser.add_argument("--preview", type=Path, help="also write the atlas with every branch zone in a colour of its own")
     args = parser.parse_args()
 
     cfg = json.loads((MODELS / "source" / "heart.build.json").read_text(encoding="utf-8"))
-    meta, zones = load_zones(MODELS)
+    meta, zones, cells = load_zones(MODELS)
     gltf, blob = read_glb(GLB)
     territories = Territories(cfg["territories"], gltf, blob)
 
@@ -286,18 +354,38 @@ def main():
     positions, covered = atlas_positions(V, T, uv)
     labels = np.zeros((SIZE, SIZE), np.uint8)
     labels[covered] = territories.classify(positions[covered])
+
+    # A side branch's own zone: the part of the zones its trunk feeds that is nearer to it than to any other artery
+    big = labels.copy()
+    nearest = nearest_branch(gltf, blob)
+    artery_at = nearest_artery_atlas(gltf, blob, *nearest)
+    for n, cell in enumerate(cells, len(ZONES)):
+        fed = [z for z, code in enumerate(ZONES[1:], 1) if TRUNK_OF[cell["vessel"]] == TRUNK_OF.get(zones[code]["vessel"], zones[code]["vessel"])]
+        labels[(artery_at == BRANCHES.index(cell["vessel"])) & np.isin(big, fed)] = n
     labels = bleed(labels, covered, cfg["territories"]["bleed_px"])
 
-    palette = np.array([(0, 0, 0)] + [rgb(zones[code]["keyColor"]) for code in ZONES[1:]], np.uint8)
+    entries = [zones[code] for code in ZONES[1:]] + cells
+    palette = np.array([(0, 0, 0)] + [rgb(t["keyColor"]) for t in entries], np.uint8)
     atlas = MODELS / meta.get("atlas", "heart.territories.png")
     Image.fromarray(palette[labels]).save(atlas, optimize=True)
-    for z, code in enumerate(ZONES[1:], 1):
-        print(f"  {code:16s} {100 * (labels == z).mean():5.2f}% of the atlas")
+    if args.preview:
+        shown = palette.copy()
+        for n in range(len(ZONES), len(palette)):
+            shown[n] = [(255, 0, 255), (0, 255, 255), (255, 255, 255), (60, 60, 60), (255, 120, 120), (120, 255, 120), (120, 120, 255)][n - len(ZONES)]
+        Image.fromarray(shown[labels]).save(args.preview)
+    for z, entry in enumerate(entries, 1):
+        share = 100 * (labels == z).mean()
+        note = ""
+        if z >= len(ZONES):
+            inside = np.bincount(big[labels == z], minlength=len(ZONES))
+            note = "  lies in " + ", ".join(f"{ZONES[k]} {100 * inside[k] / inside.sum():.0f}%" for k in np.argsort(-inside)[:2] if inside[k])
+            note += f"  (parent in the file: {entry['parent']})"
+        print(f"  {entry['code']:16s} {share:5.2f}% of the atlas{note}")
         if not (labels == z).any():
-            sys.exit(f"zone {code} came out empty: check heart.build.json \"territories\"")
+            sys.exit(f"zone {entry['code']} came out empty: check heart.build.json \"territories\"")
 
-    trunk_of_zone = {z: TRUNKS.index(TRUNK_OF[zones[code]["vessel"]]) for z, code in enumerate(ZONES[1:], 1)}
-    checked = cross_check(territories, trunk_of_zone, gltf, blob)
+    trunk_of_zone = {z: TRUNKS.index(TRUNK_OF.get(zones[code]["vessel"], zones[code]["vessel"])) for z, code in enumerate(ZONES[1:], 1)}
+    checked = cross_check(territories, trunk_of_zone, nearest)
     if args.nearest:
         write_nearest(args.nearest, gltf, blob, *checked)
 

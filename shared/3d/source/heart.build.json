@@ -39,6 +39,9 @@
       { "code": "D2", "at": [0.0261, 0.0053, 0.021], "toward": [0.0277, 0.0042, 0.0211], "radius_mm": 3 },
       { "code": "OM2", "at": [0.0169, -0.0017, -0.0328], "toward": [0.016, -0.0037, -0.0334], "radius_mm": 2.5 },
       { "code": "PLB", "at": [-0.0125, -0.0302, -0.0057], "toward": [-0.0106, -0.0301, -0.0073], "radius_mm": 3 }
+    ],
+    "trims": [
+      { "code": "D1", "at": [0.0144, -0.01, 0.0016], "toward": [0.01805, -0.01493, -0.0063] }
     ]
   },
   "territories": {
@@ -59,8 +62,9 @@
     "septal_band_mm": 8,
     "apical_from": 0.667,
     "apex_from": 0.93,
-    "free_wall_split": [0.25, 0.75],
+    "free_wall_split": [0.25, 0.79],
     "apical_split": [0.3, 0.7],
+    "posterior_to": 0.38,
     "bleed_px": 4
   },
   "beat": {
