@@ -3,8 +3,8 @@
 **Created:** 2026-12-15
 **Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has steps 7
 and 8 and most of step 5. Android draws the shared model with the shared runtime (step 6), checked so far only in a
-desktop browser. Open: Android on a device (steps 4 and 6), the new controls of step 6, the Android half of step 7, and
-in step 5 the title and default view of the manifest and the colour of the lead axes.
+desktop browser. It reads the pack too (step 7). Open: Android on a device (steps 4, 6 and 7), the new controls of
+step 6, and in step 5 the title and default view of the manifest and the colour of the lead axes.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -51,7 +51,7 @@ beyond 1.0.1.945 is not released yet.
 | Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | yes (2026-12-16); the dialog is always light |
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | yes, without the wave (2026-12-16) |
 | Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16) |
-| Reading `heart3d.pak` | not planned | yes (2026-12-16) | no; `data/EncryptedArchive.kt` already reads the other packs |
+| Reading `heart3d.pak` | not planned | yes (2026-12-16) | yes (2026-12-16), not checked on a device |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
 [Left panel](sync/2026-09-android-3d-model-dialog-left-panel-controls-parity.md) says Windows was *finalized*
@@ -207,9 +207,14 @@ files to disk.
   `Limited` stop without it and no longer carry the open files. Checked on a published Release build: anatomy with
   pins, conduction with the heartbeat, LAD infarct and the zone overlay out of the pack; a damaged pack gives a
   message; a model from the Settings folder wins. Not in an installer yet.
-- **Android:** the app's pack reader, with the files handed to the page from memory through the WebView's request
-  interception (`WebViewAssetLoader` already serves `appassets.androidplatform.net`). Turn WebView debugging off in
-  release builds, or the model can be saved from the inspector.
+- **Android: done (2026-12-16) but for the check on a device.** `Heart3DPackHandler` answers the page's requests for
+  the files of the set out of the pack, decrypting them as they are read; the pack itself is read in place, inside the
+  APK. Gradle puts `Data/CurrentPackages/heart3d.pak` into every build but debug, which keeps the open files. Nothing
+  turns WebView debugging on, and it is off by itself in a build that is not debuggable.
+  - Android could not read any pack before this: its key was a placeholder and the header was read in the wrong byte
+    order, with the errors swallowed. So the bundled `Courses.pak` opens now for the first time.
+  - Checked: unit tests on the real pack, on damaged ones and on `Courses.pak`; in a desktop browser the page drew the
+    heart, the infarct and the cutaway with the files coming out of the pack through the app's own reader.
 - **Both:** a model chosen in Settings wins, then the pack (D2). Open files only in development builds.
 - **Check:** a release build contains no open `heart.*`; the heart looks the same as before; a damaged pack gives a
   message, not a crash.
@@ -261,7 +266,7 @@ Not for the Windows PC.
 | # | Question | Recommendation |
 |---|---|---|
 | D1 | Android: shared runtime, or port each feature by hand? | **Decided 2026-12-16:** shared runtime: one implementation to keep correct, and it is already tested |
-| D2 | Is `heart3d.pak` shipped inside the apps or loaded by the user? | Inside, with the existing choice of a model in Settings on top. Windows does this since 2026-12-16 |
+| D2 | Is `heart3d.pak` shipped inside the apps or loaded by the user? | Inside, with the existing choice of a model in Settings on top. Windows and Android do this since 2026-12-16; Android has no such setting |
 | D3 | Release the new zones before the customer signs the stage 3 sheet? | Build now, release after signing; only the JSON files and the zone atlas should change |
 
 ---
