@@ -12,11 +12,14 @@ heart.glb that is already built (tools/trim-coronaries.py). Running it twice cha
 
 Every coro_<CODE>_<n> mesh of that code loses the faces whose centre lies on the side of the plane
 through "at" that "toward" points to (glTF metres, like the rest of the file). A piece cut off from
-the rest of the tube goes too: only the biggest connected piece of what is left stays.
+the rest of the tube goes too: only the biggest connected piece of what is left stays. Morph targets
+(the `beat` clip and the platform probe) are cut to the same vertices; the plane is tested on the
+shape at rest.
 """
 
 import json
 import struct
+from dataclasses import dataclass
 from pathlib import Path
 
 import numpy as np
@@ -125,6 +128,19 @@ def _world_matrices(gltf: dict) -> dict:
 # ----------------------------------------------------------------------------- trimming
 
 
+@dataclass
+class Sparse:
+    """New contents of a sparse accessor: `values` at the vertices `at`, zero at the rest of `count`."""
+    at: np.ndarray
+    values: np.ndarray
+    count: int
+
+    def dense(self) -> np.ndarray:
+        out = np.zeros((self.count, self.values.shape[1]), self.values.dtype)
+        out[self.at] = self.values
+        return out
+
+
 def _biggest_piece(faces: np.ndarray, positions: np.ndarray) -> np.ndarray:
     """Mask over `faces` of the largest piece that is connected through shared points (points that
     coincide, as at a UV seam, count as one)."""
@@ -147,11 +163,32 @@ def _biggest_piece(faces: np.ndarray, positions: np.ndarray) -> np.ndarray:
     return label == ids[counts.argmax()]
 
 
+def _cut_sparse(gltf: dict, blob: bytes, index: int, used: np.ndarray) -> Sparse:
+    """The sparse accessor `index` (a morph target: only the vertices that move are stored) cut to the
+    vertices `used`."""
+    acc = gltf["accessors"][index]
+    sparse = acc["sparse"]
+    if "bufferView" in acc:
+        raise TrimError(f"accessor {index} is sparse over a base view; trimming does not handle those")
+
+    def read(part, kind, width):
+        view = gltf["bufferViews"][part["bufferView"]]
+        start = view.get("byteOffset", 0) + part.get("byteOffset", 0)
+        return np.frombuffer(blob, dtype=COMPONENT[kind], count=sparse["count"] * width, offset=start).reshape(-1, width)
+
+    at = read(sparse["indices"], sparse["indices"]["componentType"], 1)[:, 0]
+    values = read(sparse["values"], acc["componentType"], WIDTH[acc["type"]])
+    keep = np.isin(at, used)
+    cut = Sparse(np.searchsorted(used, at[keep]).astype(at.dtype), values[keep], len(used))
+    if not keep.any():  # nothing left moves: glTF has no empty views, so the first vertex gets its zero
+        cut = Sparse(np.zeros(1, at.dtype), np.zeros((1, values.shape[1]), values.dtype), len(used))
+    return cut
+
+
 def _cut_mesh(gltf: dict, blob: bytes, mesh: dict, world: np.ndarray, trim: dict) -> dict | None:
-    """{accessor index: new array} for the primitive of `mesh` once cut, or None when nothing is beyond the plane."""
+    """{accessor index: new array, or Sparse} for the primitive of `mesh` once cut, or None when nothing
+    is beyond the plane."""
     (prim,) = mesh["primitives"]
-    if prim.get("targets"):
-        raise TrimError(f"{mesh['name']} has morph targets; trimming does not handle those")
     attrs = {name: read_accessor(gltf, blob, i) for name, i in prim["attributes"].items()}
     faces = read_accessor(gltf, blob, prim["indices"]).astype(np.int64).reshape(-1, 3)
     positions = attrs["POSITION"].astype(np.float64)
@@ -169,6 +206,9 @@ def _cut_mesh(gltf: dict, blob: bytes, mesh: dict, world: np.ndarray, trim: dict
         out[prim["indices"]] = out[prim["indices"]].astype(np.uint32)
     for i in prim["attributes"].values():
         out[i] = read_accessor(gltf, blob, i)[used]
+    for i in (i for target in prim.get("targets", []) for i in target.values()):
+        sparse = "sparse" in gltf["accessors"][i]
+        out[i] = _cut_sparse(gltf, blob, i, used) if sparse else read_accessor(gltf, blob, i)[used]
     return out
 
 
@@ -203,7 +243,14 @@ def apply(cfg: dict, glb: Path) -> list[str]:
         return [f"trims: nothing beyond the planes ({', '.join(t['code'] for t in trims)}); {Path(glb).name} unchanged"]
 
     # Rebuild the binary chunk: the views of the cut accessors get their new data, the rest is copied as is.
-    replaced = {gltf["accessors"][i]["bufferView"]: data for i, data in new.items()}
+    replaced = {}
+    for i, data in new.items():
+        acc = gltf["accessors"][i]
+        if isinstance(data, Sparse):
+            replaced[acc["sparse"]["indices"]["bufferView"]] = data.at
+            replaced[acc["sparse"]["values"]["bufferView"]] = data.values
+        else:
+            replaced[acc["bufferView"]] = data
     source, chunks, cursor = memoryview(blob), [], 0
     for index, view in enumerate(gltf["bufferViews"]):
         start = view.get("byteOffset", 0)
@@ -214,6 +261,9 @@ def apply(cfg: dict, glb: Path) -> list[str]:
         cursor += pad + len(data)
     for i, data in new.items():
         acc = gltf["accessors"][i]
+        if isinstance(data, Sparse):
+            acc["sparse"]["count"] = len(data.at)
+            data = data.dense()
         acc["count"] = len(data)
         if acc["type"] == "VEC3" and "min" in acc:       # POSITION carries its bounds
             acc["min"], acc["max"] = data.min(axis=0).tolist(), data.max(axis=0).tolist()
