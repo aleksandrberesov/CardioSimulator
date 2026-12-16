@@ -1,9 +1,9 @@
 # Plan: 3D heart in the platform apps (work on the Windows PC)
 
 **Created:** 2026-12-15
-**Status:** IN PROGRESS (2026-12-16): step 1 done, step 2 too but for the two dialog plans; Windows has step 8 and most
-of step 5. Open: step 3, the
-Android half of step 4, steps 6 and 7, and in step 5 the manifest and the colour of the lead axes.
+**Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has step 8
+and most of step 5. Open: the Android half of step 4, steps 6 and 7, and in step 5 the manifest and the colour of the
+lead axes.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -88,10 +88,14 @@ clip. A copy of `shared/3d/build/probe/` from before that is out of date and can
 python shared\3d\tools\pack-heart3d.py
 ```
 
-It writes `Data\CurrentPackages\heart3d.pak` and reads it back through ContentPacker. So far the script has only
-run against a stand-in for ContentPacker, so watch two things on this first real run: that it finds or builds
-ContentPacker, and that its listing check accepts the output of `verify`. Build the pack again whenever the set
-changes.
+It writes `Data\CurrentPackages\heart3d.pak` and reads it back through ContentPacker. Build the
+pack again whenever the set changes.
+
+**Done (2026-12-16):** 11 files, 34.6 MB, from the set of `e91d57e`. Read with the `EncryptedArchive` of the Windows app,
+every file is the same as in `shared/3d`; a pack with one changed byte is refused (`AuthenticationTagMismatchException`).
+
+The script takes a prebuilt ContentPacker from `Tools/ContentPacker/bin` if there is one, however old. After a change of the
+cipher in `Win/src/CardioSimulator.Core/Data`, build ContentPacker again first.
 
 Files are at the root of the pack: `heart.manifest.json`, the model, and what `files` in the manifest names.
 
@@ -186,8 +190,9 @@ before and after is noted.
 **Reading `heart3d.pak` (step 7).** Read `heart.manifest.json` first, then the files it names. Never write decrypted
 files to disk.
 
-- **Windows:** `EncryptedArchive`, as for the other packs. To find out first: whether the model importer can load a
-  GLB from memory. If it cannot, that is the main work of this step.
+- **Windows:** `EncryptedArchive`, as for the other packs. The model importer can load
+  the GLB from memory (tried 2026-12-16 on the model out of the pack: the same meshes, textures and clips as from the
+  file), with `Importer.Load(stream, "heart.glb", "glb", out scene, null)`.
 - **Android:** the app's pack reader, with the files handed to the page from memory through the WebView's request
   interception (`WebViewAssetLoader` already serves `appassets.androidplatform.net`). Turn WebView debugging off in
   release builds, or the model can be saved from the inspector.
