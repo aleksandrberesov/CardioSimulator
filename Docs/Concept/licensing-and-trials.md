@@ -69,48 +69,58 @@ cd E:\VLN_Project\LicenseServer\artifacts\publish
 
 Run all build commands from `E:\VLN_Project\CardioSimulator\Win`.
 
-### 3.1. Full Production Build (`tools\build-production.ps1`)
-`tools\build-production.ps1` builds up to four deliverables under `$OutputRoot` (default `G:\My Drive\CardioSim\windowsVersion`) and copies the Russian licensing instruction document into each target folder:
+### 3.1. Production Build (`tools\build-production.ps1`)
+`tools\build-production.ps1` builds the customer release: one build of the Full edition, as an installer and a portable app. It writes to `CardioSim\windowsVersion` in the Google Drive folder on `G:` (`G:\My Drive\...` or the localized name, e.g. `G:\Мой диск\...`), or to `artifacts\distribution` when there is no such folder. `-OutputRoot` sets another folder.
 
-| Folder | Configuration | Licensing Mode |
-| :--- | :--- | :--- |
-| **`Full`** | `Release` | Perpetual Full edition (unlocked out of the box) |
-| **`Light`** | `Limited` | Perpetual Student Limited edition (unlocked out of the box) |
-| **`Demo`** | `Limited` | **VLN-Guard Licensed Limited Demo** (`RequireLicense=true`, prompts for key on first run; fallback `$DemoDays` = 10) |
-| **`FullDemo`** | `Release` | **VLN-Guard Licensed Full Demo** (`RequireLicense=true`, prompts for key on first run; fallback `$FullDemoDays` = 30) |
+| Output | Contents |
+| :--- | :--- |
+| **`antiAI-ECG-Simulator-Setup.exe`** | The installer. It asks for the version: **Instructor** (Full) or **Student** (Light, constructors and export hidden) |
+| **`Full\`** | The portable app |
+| **`Руководство пользователя.pdf`**, **`User Manual.pdf`** | The user manuals |
+| **`..\Preview3D\`** | The 3D heart preview tool |
 
 ```powershell
 cd E:\VLN_Project\CardioSimulator\Win
 
-# Build all 4 deliverables (Full, Light, Demo, FullDemo) and copy instructions to target folders:
+# Build the installer, the portable app, the manuals and Preview3D:
 .\tools\build-production.ps1
 
-# Build only the Full VLN-Guard licensed demo:
-.\tools\build-production.ps1 -Edition FullDemo -FullDemoDays 30
-
-# Build only the Student Limited VLN-Guard licensed demo:
-.\tools\build-production.ps1 -Edition Demo -DemoDays 14
-
-# (Optional) Build legacy unkeyed compile-time build-date demo:
-.\tools\build-production.ps1 -Edition FullDemo -UnlicensedCompileTimeDemo
+# Portable app only, without the installer:
+.\tools\build-production.ps1 -SkipInstaller
 ```
 
-### 3.2. Single Demo Build to `artifacts\publish` (`tools\build-demo.ps1`)
-```powershell
-# Build a 30-day VLN-Guard licensed Limited demo into artifacts\publish:
-.\tools\build-demo.ps1 -Days 30
+The app **asks for a licence key on first launch** (`RequireLicense=true`). The key decides what the customer gets:
 
-# Build a 14-day VLN-Guard licensed Full demo and launch it:
-.\tools\build-demo.ps1 -Days 14 -Full -Run
+| Key | Result |
+| :--- | :--- |
+| `VLN-CSIM-TRIAL-...` | A demo of the edition and number of days set in the key |
+| `VLN-CSIM-FULL-...` | The Full edition with no time limit |
+| `VLN-CSIM-STUD-...` | The Student edition with no time limit |
+
+- **A demo needs no build of its own**: send the same installer with a trial key. There are no separate `Light`, `Demo` and `FullDemo` builds any more.
+- **A Student installation stays Student with any key.** To get the Full edition, uninstall it, install the Instructor version and enter the key again: uninstalling deletes the licence.
+
+### 3.2. Separate Demo Build to `artifacts\publish` (`tools\build-demo.ps1`)
+This script builds a demo of one edition without an installer. In a licensed demo the key sets the trial length; `-Days` limits the trial only with `-UnlicensedCompileTimeDemo`.
+
+```powershell
+# Build a licensed Student (Limited) demo into artifacts\publish:
+.\tools\build-demo.ps1
+
+# Build a licensed Full demo and launch it:
+.\tools\build-demo.ps1 -Full -Run
+
+# Build a demo that asks for no key and expires 10 days after the build date:
+.\tools\build-demo.ps1 -Days 10 -UnlicensedCompileTimeDemo
 ```
 
 ---
 
 ## 4. Activating a Customer Workstation (Online & Air-Gapped Offline)
 
-The `VLN-Guard` Activation screen appears automatically on first launch of `Demo` / `FullDemo` builds (or when expired), and can also be opened anytime via **Settings $\rightarrow$ About $\rightarrow$ Activate / Upgrade License Key…**.
+The `VLN-Guard` Activation screen appears automatically on first launch without a licence (or when the trial has expired), and can also be opened anytime via **Settings $\rightarrow$ About $\rightarrow$ Activate / Upgrade License Key…**.
 
-> **Zero-Reinstall Upgrade**: Entering a perpetual commercial key (`VLN-CSIM-FULL-...`) or loading a commercial `.vlnlic` file into a `Demo` or `FullDemo` installation permanently unlocks the app without reinstalling.
+> **Zero-Reinstall Upgrade**: Entering a perpetual commercial key (`VLN-CSIM-FULL-...`) or loading a commercial `.vlnlic` file into an installation with a trial key removes the time limit without reinstalling. A Student installation stays Student.
 
 1. **Online Activation (1-Click)**:
    - Enter the key (`VLN-CSIM-TRIAL-...` or `VLN-CSIM-FULL-...`) and Server URL (`http://localhost:5100`), then click **Activate Key Online**.
