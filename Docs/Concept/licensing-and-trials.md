@@ -70,23 +70,22 @@ cd E:\VLN_Project\LicenseServer\artifacts\publish
 Run all build commands from `E:\VLN_Project\CardioSimulator\Win`.
 
 ### 3.1. Production Build (`tools\build-production.ps1`)
-`tools\build-production.ps1` builds the customer release: one build of the Full edition, as an installer and a portable app. It writes to `CardioSim\windowsVersion` in the Google Drive folder on `G:` (`G:\My Drive\...` or the localized name, e.g. `G:\Мой диск\...`), or to `artifacts\distribution` when there is no such folder. `-OutputRoot` sets another folder.
+`tools\build-production.ps1` builds the customer release: one build of the Full edition, packed into an installer. It writes to `CardioSim\windowsVersion` in the Google Drive folder on `G:` (`G:\My Drive\...` or the localized name, e.g. `G:\Мой диск\...`), or to `artifacts\distribution` when there is no such folder. `-OutputRoot` sets another folder.
 
 | Output | Contents |
 | :--- | :--- |
 | **`antiAI-ECG-Simulator-Setup.exe`** | The installer. It asks for the version: **Instructor** (Full) or **Student** (Light, constructors and export hidden) |
-| **`Full\`** | The portable app |
 | **`Руководство пользователя.pdf`**, **`User Manual.pdf`** | The user manuals |
 | **`..\Preview3D\`** | The 3D heart preview tool |
 
 ```powershell
 cd E:\VLN_Project\CardioSimulator\Win
 
-# Build the installer, the portable app, the manuals and Preview3D:
+# Build the installer, the manuals and Preview3D:
 .\tools\build-production.ps1
 
-# Portable app only, without the installer:
-.\tools\build-production.ps1 -SkipInstaller
+# Also put the portable app in a folder of your choice (everything in it is replaced):
+.\tools\build-production.ps1 -PortableOutputDir D:\Portable
 ```
 
 The app **asks for a licence key on first launch** (`RequireLicense=true`). The key decides what the customer gets:

@@ -73,23 +73,22 @@ cd E:\VLN_Project\LicenseServer\artifacts\publish
 Все команды сборки выполняются из корня проекта `E:\VLN_Project\CardioSimulator\Win`.
 
 ### 3.1. Производственная сборка (`build-production.ps1`)
-Скрипт `tools\build-production.ps1` собирает версию для клиентов: одну сборку полной редакции в виде установщика и портативной версии. Результат попадает в `CardioSim\windowsVersion` в папке Google Диска на `G:` (`G:\Мой диск\...` или `G:\My Drive\...` в зависимости от языка Windows), а если такой папки нет — в `artifacts\distribution`. Другую папку задаёт параметр `-OutputRoot`.
+Скрипт `tools\build-production.ps1` собирает версию для клиентов: одну сборку полной редакции, упакованную в установщик. Результат попадает в `CardioSim\windowsVersion` в папке Google Диска на `G:` (`G:\Мой диск\...` или `G:\My Drive\...` в зависимости от языка Windows), а если такой папки нет — в `artifacts\distribution`. Другую папку задаёт параметр `-OutputRoot`.
 
 | Результат | Содержимое |
 | :--- | :--- |
 | **`antiAI-ECG-Simulator-Setup.exe`** | Установщик. Предлагает выбрать версию: **преподавателя** (полная) или **студента** (Light, конструкторы и экспорт скрыты) |
-| **`Full\`** | Портативная версия программы |
 | **`Руководство пользователя.pdf`**, **`User Manual.pdf`** | Руководства пользователя |
 | **`..\Preview3D\`** | Программа просмотра 3D-модели сердца |
 
 ```powershell
 cd E:\VLN_Project\CardioSimulator\Win
 
-# Собрать установщик, портативную версию, руководства и Preview3D:
+# Собрать установщик, руководства и Preview3D:
 .\tools\build-production.ps1
 
-# Собрать только портативную версию, без установщика:
-.\tools\build-production.ps1 -SkipInstaller
+# Дополнительно положить портативную версию в указанную папку (её содержимое заменяется):
+.\tools\build-production.ps1 -PortableOutputDir D:\Portable
 ```
 
 При первом запуске программа **запрашивает лицензионный ключ** (`RequireLicense=true`). От ключа зависит, что получит клиент:
