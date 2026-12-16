@@ -3,7 +3,7 @@ Exports the Blender master shared/3d/source/heart.blend to shared/3d/heart.glb. 
 already in use keep working: it runs the build pipeline in shared/3d/tools/blender/ (rebuild the
 export collection from base and source/heart.build.json, check it, export it), the same as
 blender/build_heart.py without options. build_heart.py has the other options (review renders, the
-platform probe, partial builds, saving the .blend).
+partial builds, saving the .blend).
 
     macOS:   /Applications/Blender.app/Contents/MacOS/Blender -b shared/3d/source/heart.blend -P shared/3d/tools/export-heart-glb.py
     Windows: "C:\\Program Files\\Blender Foundation\\Blender 5.3\\blender.exe" -b shared\\3d\\source\\heart.blend -P shared\\3d\\tools\\export-heart-glb.py

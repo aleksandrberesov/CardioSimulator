@@ -13,7 +13,6 @@ writes heart.glb. A failed check writes nothing and exits with status 1. Options
     --out PATH    write the .glb here instead of shared/3d/heart.glb
     --stage S     build up to stage S and stop (no checks, no .glb)
     --review      also render front/back/left/cutaway views to shared/3d/build/review/
-    --probe       write the platform trial model shared/3d/build/probe/heart.probe.glb instead
     --save        save heart.blend afterwards, with the export collection empty
 
 In Blender, with heart.blend open: Text > Open this file in the Scripting workspace and Run Script.

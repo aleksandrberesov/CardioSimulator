@@ -8,8 +8,9 @@ sidebar (ui.py).
 
 Modules: config (paths, heart.build.json), frame (coordinate frames), layout (collections),
 naming (roles, export names, splitting a part),
-coronaries (the coro_<CODE>_<n> branches), beat (the `beat` clip), probe (platform trial
-model), validate, export, trim (shortens coronary branches in the exported .glb; plain numpy, also
+coronaries (the coro_<CODE>_<n> branches), conduction (the cond_* meshes and cond_node_* locators; purkinje grows
+the fibre network, plain numpy), leads (the axes of the lead scheme), beat (the `beat` clip; contraction is
+the motion it plays, plain numpy), validate, acceptance (the checklist of asset-spec §14), export, trim (shortens coronary branches in the exported .glb; plain numpy, also
 run by tools/trim-coronaries.py), manifest (heart.manifest.json), review (renders), pipeline (stage
 order), cli, ui.
 """

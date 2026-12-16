@@ -44,6 +44,62 @@
       { "code": "D1", "at": [0.0144, -0.01, 0.0016], "toward": [0.01805, -0.01493, -0.0063] }
     ]
   },
+  "conduction": {
+    "skin": "heart_cutaway_myocardium",
+    "network": [0.0047, -0.01491, 0.01178],
+    "cuts": [
+      { "at": [-0.0312, 0.0075, 0.0003], "toward": [-0.0314, 0.0058, 0.0029], "radius_mm": 3 },
+      { "at": [-0.0288, 0.0071, -0.0082], "toward": [-0.0278, 0.0051, -0.0091], "radius_mm": 3 },
+      { "at": [-0.0177, -0.0023, -0.0049], "toward": [-0.0192, 0.0003, -0.0071], "radius_mm": 3 },
+      { "at": [-0.0168, -0.0087, -0.0066], "toward": [-0.0175, -0.0113, -0.0069], "radius_mm": 2.2 },
+      { "at": [-0.014, -0.0035, -0.0013], "toward": [-0.0111, -0.0038, 0.0012], "radius_mm": 3 },
+      { "at": [-0.0094, -0.005, 0.0023], "toward": [-0.0075, -0.0066, 0.0035], "radius_mm": 3 },
+      { "at": [0.0266, -0.0303, 0.0261], "toward": [0.0281, -0.0317, 0.0276], "radius_mm": 3.5 }
+    ],
+    "parts": [
+      { "mesh": "cond_sa_node", "at": [[-0.0304, 0.009, -0.0041]], "nodes": ["sa", "sa"] },
+      { "mesh": "cond_internodal_1", "at": [[-0.0212, 0.001, -0.0085]], "nodes": ["sa", "av"] },
+      { "mesh": "cond_internodal_2", "at": [[-0.0374, -0.0122, 0.0049]], "nodes": ["sa", "av"] },
+      { "mesh": "cond_av_node", "at": [[-0.0167, -0.005, -0.0038]], "nodes": ["av", "his"] },
+      { "mesh": "cond_his", "at": [[-0.0121, -0.0034, 0.0004]], "nodes": ["his", "bundles"] },
+      { "mesh": "cond_bundle_right", "at": [[0.0086, -0.0173, 0.0146]], "nodes": ["bundles", "purkinje"] },
+      { "mesh": "cond_bundle_left", "at": [[0.01, -0.0174, 0.0128]], "nodes": ["bundles", "purkinje"] },
+      { "mesh": "cond_purkinje_right", "at": [[0.0094, -0.0276, 0.0412]], "nodes": ["purkinje", "apex"] },
+      { "mesh": "cond_purkinje_left", "at": [[0.0411, -0.0299, 0.0077]], "nodes": ["purkinje", "apex"] }
+    ],
+    "walls": {
+      "cuts": [
+        { "at": [0.005, 0.0016, 0.0055], "normal": [0.676, 0.422, 0.604] },
+        { "at": [-0.001, -0.0018, -0.0008], "normal": [0.458, 0.804, 0.379] }
+      ],
+      "from_height": 0.12,
+      "min_thickness_mm": 3
+    },
+    "nets": [
+      { "mesh": "cond_purkinje_right_net", "on": [0.012, -0.027, 0.033],
+        "starts": [[0.0105, -0.0187, 0.0157], [0.0255, -0.0336, 0.0357], [0.0094, -0.0276, 0.0412], [-0.0092, -0.0153, 0.0383]] },
+      { "mesh": "cond_purkinje_left_net", "on": [0.036, -0.029, 0.012],
+        "starts": [[0.0025, -0.0127, 0.0084], [0.0155, -0.021, 0.0166], [0.0368, -0.035, 0.0244], [0.0411, -0.0299, 0.0077], [0.0386, -0.0181, -0.0113]] }
+    ],
+    "net": { "spacing_mm": 4.8, "balance": 0.45, "step_mm": 1.2, "tip_radius_mm": 0.22, "max_radius_mm": 0.6 }
+  },
+  "leads": {
+    "rings": "leads_electrodes",
+    "labels": "leads_labels",
+    "frontal": { "I": 0, "II": 60, "III": 120, "aVF": 90, "aVL": -30, "aVR": -150 },
+    "horizontal": { "V1": 127, "V2": 86, "V3": 70, "V4": 54, "V5": 26, "V6": 0 },
+    "tube_mm": 1.6,
+    "arrow_mm": { "length": 10, "width": 5 },
+    "dash_mm": { "length": 6, "gap": 4 },
+    "spoke_reach_mm": 10,
+    "drop_labels": [
+      { "what": "label \"Fv\" at -164° in the frontal plane: no lead of the twelve", "at": [-0.141, 0.043, 0.0], "radius_mm": 8 },
+      { "what": "unreadable label at 153° in the horizontal plane, front right: no lead of the twelve", "at": [-0.125, 0.009, 0.063], "radius_mm": 8 }
+    ],
+    "add_labels": [
+      { "text": "I", "at": [0.1505, -0.009, 0.0], "height_mm": 10.5 }
+    ]
+  },
   "territories": {
     "axis": { "base": [0.002, 0.001, -0.011], "apex": [0.0409, -0.0333, 0.0284] },
     "av_groove": [
@@ -71,12 +127,28 @@
     "fps": 30,
     "cycle_ms": 800,
     "phases_ms": {
-      "atrial_systole": [60, 150, 260],
-      "ventricular_systole": [245, 420, 600]
-    }
-  },
-  "probe": {
-    "atrial_contraction": 0.04,
-    "ventricular_contraction": 0.07
+      "atrial_systole": [60, 160, 300],
+      "ventricular_systole": [245, 560, 750]
+    },
+    "ventricles": {
+      "descent_mm": 8,
+      "reach_mm": 42,
+      "twist_deg": [-3, 6],
+      "chambers": [
+        { "what": "left ventricle", "from": [0.0025, -0.0008, -0.013], "to": [0.0427, -0.0349, 0.0252], "radius_mm": [21, 10], "inward_mm": [5.9, 1.9], "wall_fade": 5.1 },
+        { "what": "right ventricle, inlet", "from": [-0.0265, -0.0139, 0.0041], "to": [0.0257, -0.0359, 0.0411], "radius_mm": [12.9, 5.4], "inward_mm": [5, 0.6], "wall_fade": 1.9 },
+        { "what": "right ventricle, front", "from": [-0.0189, 0.0075, 0.0153], "to": [0.0268, -0.0328, 0.0427], "radius_mm": [16, 9], "inward_mm": [5.2, 0.6], "wall_fade": 1.9 }
+      ]
+    },
+    "atria": {
+      "filling": 0.15,
+      "chambers": [
+        { "what": "left atrium", "from": [-0.004, 0.0063, -0.0221], "to": [-0.0208, 0.0144, -0.0307], "radius_mm": 15, "inward_mm": 2.5 },
+        { "what": "right atrium", "from": [-0.0344, -0.0123, 0.0026], "to": [-0.0478, 0.0103, -0.0076], "radius_mm": 15, "inward_mm": 3 }
+      ]
+    },
+    "fixed": [
+      { "what": "inferior vena cava", "from": [-0.0385, -0.034, -0.013], "to": [-0.037, -0.046, -0.013], "radius_mm": 8, "fade_mm": 26 }
+    ]
   }
 }

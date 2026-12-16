@@ -32,7 +32,7 @@ def source_dir() -> Path:
 
 
 def build_dir() -> Path:
-    """Build output that is not committed (review renders, the platform probe): shared/3d/build/."""
+    """Build output that is not committed (review renders): shared/3d/build/."""
     return asset_dir() / "build"
 
 

@@ -6,6 +6,9 @@ import { inflateSync } from 'node:zlib';
 /** Parses a .glb (path or Buffer) into { version, json, bin }. */
 export function readGlb(src) {
   const buf = typeof src === 'string' ? readFileSync(src) : src;
+  if (buf.subarray(0, 24).toString('ascii') === 'version https://git-lfs.') {
+    throw new Error('this .glb is only a Git LFS pointer: run `git lfs install`, then `git lfs pull`');
+  }
   if (buf.subarray(0, 4).toString('ascii') !== 'glTF') throw new Error('not a binary glTF (.glb) file');
   let off = 12, json = null, bin = null;
   while (off + 8 <= buf.length) {

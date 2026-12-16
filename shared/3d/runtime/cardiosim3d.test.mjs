@@ -8,10 +8,13 @@ import {
   ANATOMICAL_CUT_ORDER,
   ANATOMY_BY_KEY,
   ANATOMY_GROUPS,
+  BEAT_CLIP,
   CONDUCTION_CUT_ORDER,
   CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
   CORONARY_CODES,
+  CONDUCTION_LOCATOR_PREFIX,
+  CONDUCTION_NET_SUFFIX,
   CUT_PRESETS,
   DEFAULT_DOMINANCE,
   DEFAULT_TIMI,
@@ -23,12 +26,15 @@ import {
   WAVEFRONT_SCHEMES,
   applyDominance,
   areaWeightedCentroid,
+  beatClipPosition,
   buildEcgTiming,
   buildStreamlines,
   buildZoneMask,
   classifyMesh,
   computeCutPlaneSpec,
   computeCutawayViewDirection,
+  conductionArrivals,
+  conductionStageAt,
   coronaryCodeOfMesh,
   coronaryLineage,
   ecgSampleAt,
@@ -42,10 +48,12 @@ import {
   parseTerritories,
   parseTerritoryRules,
   phaseCaptionForKey,
+  resolveConductionNodes,
   resolveViewState,
   sampleConduction,
   sampleWavefrontScheme,
   softenMask,
+  solveChambers,
   solveEikonal,
   timiGrade,
   timiSeverity,
@@ -79,6 +87,9 @@ const roleWorldParts = (role) => glb.meshes.filter((m) => classifyMesh(m.name) =
 const branchNames = ['AM_1', 'D1_1', 'D2_1', 'LAD_1', 'LAD_2', 'LAD_3', 'LCX_1', 'LM_1', 'OM1_1', 'OM2_1',
   'PDA_1', 'PLB_1', 'RCA_1', 'RCA_2'].map((s) => `coro_${s}`);
 
+const conductionNames = ['sa_node', 'internodal_1', 'internodal_2', 'av_node', 'his', 'bundle_right', 'bundle_left',
+  'purkinje_right', 'purkinje_left', 'purkinje_right_net', 'purkinje_left_net'].map((s) => `cond_${s}`);
+
 // ----------------------------------------------------------------------------- mesh classification
 
 test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
@@ -87,10 +98,12 @@ test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
     heart_real_myocardium: 'outer',
     heart_real_veins: 'outer',
     heart_cutaway_myocardium: 'cutaway',
+    leads_axes: 'leads',
     leads_electrodes: 'leads',
     leads_labels: 'leads',
     scaffold_silhouette: 'silhouette',
     ...Object.fromEntries(branchNames.map((n) => [n, 'coronary'])),
+    ...Object.fromEntries(conductionNames.map((n) => [n, 'conduction'])),
   });
 });
 
@@ -336,6 +349,15 @@ test('occlusionEffect: with the left type of supply the circumflex feeds the inf
   assert.deepEqual(applyDominance(zones, vessels, null, 'left'), { zones, vessels });
 });
 
+test('the leads of a branch in heart.coronaries.json are those of the zones it feeds', () => {
+  // A viewer without the zones shows affectedLeads, one with them the leads of the zones: they must agree.
+  const vessels = parseCoronaries(coronariesRaw);
+  const zones = parseTerritories(territoriesRaw), rules = parseTerritoryRules(territoriesRaw);
+  for (const [code, v] of vessels) {
+    assert.deepEqual(v.affectedLeads, occlusionEffect(zones, vessels, code, rules, DEFAULT_DOMINANCE).affectedLeads, code);
+  }
+});
+
 test('TIMI grades: flow in the occluded artery lets less of the infarct develop', () => {
   assert.deepEqual(TIMI_GRADES.map((t) => t.grade), [0, 1, 2, 3]);
   assert.ok(TIMI_GRADES.every((t) => t.nameEn && t.nameRu));
@@ -349,6 +371,19 @@ test('TIMI grades: flow in the occluded artery lets less of the infarct develop'
   for (const bad of [4, -1, 1.5, 'x', '', null, undefined, NaN]) assert.equal(timiGrade(bad), DEFAULT_TIMI, `${bad}`);
   assert.equal(timiSeverity('3'), 0);
   assert.equal(timiSeverity('nope'), 1);
+});
+
+test('an infarct that develops step by step is held back by the flow left in the artery', () => {
+  const driver = Object.assign(Object.create(HeartModelDriver.prototype), { uInfarctProgress: { value: 0 }, last: null });
+  driver.setInfarctProgress(0.6);
+  near(driver.uInfarctProgress.value, 0.6); // nothing applied yet: an artery without flow
+  driver.last = resolveViewState({ hasInfarct: true, hasTerritories: true }, { infarct: 0, timi: 2 });
+  for (const p of [0.2, 0.7, 1]) {
+    driver.setInfarctProgress(p);
+    near(driver.uInfarctProgress.value, p * timiSeverity(2));
+    near(driver.last.infarct, p);
+    near(driver.last.infarctShown, p * timiSeverity(2));
+  }
 });
 
 test('buildZoneMask picks the pixels of the asked colours, softenMask only blurs their border', () => {
@@ -563,6 +598,103 @@ test('normalizeConductionNodes parses heart.conduction.json into 7 ordered stage
   assert.match(phaseCaptionForKey('av', 'ru'), /Сегмент PR/);
 });
 
+/** Arrival times (ms) and world positions of the vertices of a cond_* mesh of heart.glb. */
+function conductionVertices(name, nodes = normalizeConductionNodes(conductionRaw)) {
+  const prim = glb.meshes.find((m) => m.name === name).primitives[0];
+  const uv = readAccessor(prim.attributes.TEXCOORD_0);
+  const [part] = meshWorldParts(name);
+  const points = [];
+  for (let i = 0; i < part.positions.length; i += 3) points.push(transformPoint(part.matrix, ...part.positions.subarray(i, i + 3)));
+  return { points, times: conductionArrivals(Array.from({ length: points.length }, (_, i) => uv[i * 2]), nodes) };
+}
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+test('resolveConductionNodes: places from the locators, heart.conduction.json overrides them', () => {
+  const locators = Object.fromEntries(['apex', 'sa', 'av'].map((key, i) => [key, [i, 0, 0]]));
+  const plain = resolveConductionNodes(locators, null);
+  assert.deepEqual(plain.map((n) => [n.key, n.arrivalMs]), [['sa', 0], ['av', 100], ['apex', 245]], 'times of the template');
+  assert.equal(plain[0].labelRu, 'СА-узел');
+  const moved = resolveConductionNodes(locators, [{ key: 'av', anchor: [9, 9, 9], arrivalMs: 120 }]);
+  assert.deepEqual(moved.map((n) => [n.key, n.anchor[0], n.arrivalMs]), [['sa', 1, 0], ['av', 9, 120], ['apex', 0, 245]]);
+  assert.deepEqual(resolveConductionNodes({}, conductionRaw), normalizeConductionNodes(conductionRaw), 'a model without locators');
+  assert.deepEqual(resolveConductionNodes(null, null), []);
+});
+
+test('resolveViewState shows the conduction system where the view is about it or looks into the heart', () => {
+  const caps = { hasConduction: true, hasConductionMeshes: true, hasAuthoredCutaway: true, hasScaffold: true };
+  const shown = (state, c = caps) => resolveViewState(c, state).showConduction;
+  assert.equal(shown({ mode: 'conduction' }), true);
+  assert.equal(shown({ mode: 'anatomy', cutaway: true }), true);
+  assert.equal(shown({ mode: 'acs', xray: true }), true);
+  assert.equal(shown({ mode: 'anatomy', pathwayGlyph: true }), true);
+  assert.equal(shown({ mode: 'anatomy' }), false);
+  assert.equal(shown({ mode: 'leads', leadsScheme: true }), false);
+  assert.equal(shown({ mode: 'conduction' }, { hasConduction: true }), false, 'a model without cond_* meshes');
+});
+
+test('conductionArrivals reads the arrival time of a vertex from U, between the stages', () => {
+  const times = [...conductionArrivals([0, 1 / 6, 2 / 6, 2.5 / 6, 1, 1.2, -1])];
+  [0, 60, 100, 135, 245, 245, 0].forEach((ms, i) => near(times[i], ms, 1e-3));
+  near(conductionArrivals([2 / 6], [{ key: 'av', arrivalMs: 130 }])[0], 130, 1e-3); // heart.conduction.json decides
+});
+
+test('the nodes of heart.conduction.json are the locators of heart.glb and lie on the parts they name', () => {
+  const nodes = new Map(normalizeConductionNodes(conductionRaw).map((n) => [n.key, n]));
+  const locators = glb.nodes.filter((n) => n.name?.startsWith(CONDUCTION_LOCATOR_PREFIX));
+  assert.equal(locators.length, 7);
+  for (const l of locators) {
+    const node = nodes.get(l.name.slice(CONDUCTION_LOCATOR_PREFIX.length));
+    assert.ok(distance(l.translation, node.anchor) < 1e-5, `${l.name} differs from heart.conduction.json`);
+  }
+  const parts = {
+    sa: ['cond_sa_node'], atria: ['cond_internodal_1'], av: ['cond_av_node'], his: ['cond_his'],
+    bundles: ['cond_his', 'cond_bundle_right', 'cond_bundle_left'], purkinje: ['cond_bundle_right', 'cond_bundle_left'], apex: ['cond_purkinje_left'],
+  };
+  for (const [key, names] of Object.entries(parts)) {
+    const d = Math.min(...names.flatMap((n) => conductionVertices(n).points.map((p) => distance(p, nodes.get(key).anchor))));
+    assert.ok(d < 0.0025, `${key} is ${(d * 1000).toFixed(1)} mm from ${names}`);
+  }
+  // The SA node belongs to the right atrium, below the superior vena cava (the old file had it left of the aorta).
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const sa = nodes.get('sa').anchor, svc = pins.get('svc').position;
+  assert.ok(sa[0] < -0.02 && sa[1] < svc[1] && distance(sa, svc) < 0.04, 'the SA node is not by the superior vena cava');
+});
+
+test('the impulse runs through the cond_* meshes of heart.glb in order and without a jump', () => {
+  const range = (name) => { const { times } = conductionVertices(name); return [Math.min(...times), Math.max(...times)]; };
+  const expected = {
+    cond_sa_node: [0, 0], cond_internodal_1: [0, 100], cond_internodal_2: [0, 100], cond_av_node: [100, 170], cond_his: [170, 190],
+    cond_bundle_right: [190, 210], cond_bundle_left: [190, 210],
+  };
+  for (const [name, [from, to]] of Object.entries(expected)) {
+    const [a, b] = range(name);
+    assert.ok(Math.abs(a - from) < 1 && Math.abs(b - to) < 1, `${name}: ${a.toFixed(0)}-${b.toFixed(0)} ms, expected ${from}-${to}`);
+  }
+  for (const side of ['right', 'left']) {
+    near(range(`cond_purkinje_${side}`)[0], 210, 0.5);
+    const [from, to] = range(`cond_purkinje_${side}_net`);
+    assert.ok(from >= 190 && to <= 245.01, `the ${side} network: ${from}-${to} ms`); // some of it leaves the bundles
+  }
+  assert.ok(Math.max(...['right', 'left'].flatMap((s) => [range(`cond_purkinje_${s}`)[1], range(`cond_purkinje_${s}_net`)[1]])) > 244);
+});
+
+test('solveChambers: the wave does not cross from the atria to the ventricles, only their own seeds light them', () => {
+  // a strip of 21 x 2 points, 1 mm apart; the right half is ventricle
+  const positions = [], triangles = [];
+  for (let i = 0; i <= 20; i++) positions.push(i, 0, 0, i, 1, 0);
+  for (let i = 0; i < 20; i++) triangles.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+  const { mesh } = SurfaceMesh.weld(new Float32Array(positions), new Int32Array(triangles), 1e-4);
+  const at = (x) => mesh.nearestVertex([x, 0, 0]);
+  const ventricular = Uint8Array.from({ length: mesh.vertexCount }, (_, i) => (mesh.positions[i * 3] > 10.5 ? 1 : 0));
+  const seeds = { atria: [{ vertexIndex: at(0), timeOffsetMs: 0 }], ventricles: [{ vertexIndex: at(20), timeOffsetMs: 210 }] };
+  const time = solveChambers(mesh, { ...seeds, ventricular });
+  near(time[at(10)], 10, 1e-3);
+  near(time[at(20)], 210, 1e-3);
+  near(time[at(11)], 219, 1e-3); // 1 mm from a lit atrium, and still the last to light
+  const blocked = Uint8Array.from({ length: mesh.vertexCount }, (_, i) => (mesh.positions[i * 3] === 15 ? 1 : 0));
+  assert.equal(solveChambers(mesh, { ...seeds, ventricular, blocked })[at(15)], Infinity, 'scar stays dark');
+});
+
 test('sampleConduction interpolates along pathway and returns null after apex', () => {
   const nodes = normalizeConductionNodes(conductionRaw);
   const s0 = sampleConduction(nodes, 0);
@@ -575,6 +707,16 @@ test('sampleConduction interpolates along pathway and returns null after apex', 
 
   assert.equal(sampleConduction(nodes, 245), null);
   assert.equal(sampleConduction(nodes, 400), null);
+});
+
+test('conductionStageAt names the stage the impulse is in, so the caption agrees with the glow and the ECG', () => {
+  const nodes = normalizeConductionNodes(conductionRaw);
+  const { qrsOffMs } = buildEcgTiming(75, nodes);
+  const at = (ms) => conductionStageAt(nodes, ms, qrsOffMs);
+  assert.deepEqual([0, 59, 60, 100, 169, 170, 190, 210, 244, 245, 299].map(at),
+    ['sa', 'sa', 'atria', 'av', 'av', 'his', 'bundles', 'purkinje', 'purkinje', 'apex', 'apex']);
+  assert.equal(at(qrsOffMs), null);
+  assert.equal(conductionStageAt([], 10), null);
 });
 
 test('buildEcgTiming anchors R peak to apex and ecgSampleAt is strictly periodic', () => {
@@ -592,6 +734,182 @@ test('buildEcgTiming anchors R peak to apex and ecgSampleAt is strictly periodic
   near(ecgSampleAt(123, k75), ecgSampleAt(123 + k75.cycleMs, k75), 1e-4);
   // R peak near 1 mV
   assert.ok(ecgSampleAt(k75.rMu, k75) > 0.85);
+});
+
+// ----------------------------------------------------------------------------- heartbeat
+
+const buildConfig = JSON.parse(readFileSync(here('../source/heart.build.json'), 'utf8'));
+
+/** [{ name, rest, atrial, ventricular, indices }] of every mesh that beats: flat xyz at rest and the two moves. */
+const beatingMeshes = () => glb.meshes.filter((m) => m.primitives[0].targets).map((m) => {
+  const [prim] = m.primitives;
+  const [atrial, ventricular] = prim.targets.map((t) => readAccessor(t.POSITION));
+  return { name: m.name, rest: readAccessor(prim.attributes.POSITION), atrial, ventricular, indices: readAccessor(prim.indices) };
+});
+
+test('beatClipPosition plays the clip as it is at 75 bpm, without a jump at any heart rate', () => {
+  for (let t = 0; t < 800; t += 5) near(beatClipPosition(t, 800), t / 800, 1e-9);
+  for (const bpm of [40, 60, 75, 100, 130, 180]) {
+    const cycle = 60000 / bpm;
+    let last = beatClipPosition(0, cycle);
+    for (let t = 0.5; t <= cycle; t += 0.5) {
+      const now = beatClipPosition(Math.min(t, cycle - 1e-9), cycle);
+      const step = (now - last + 1) % 1; // the clip is a loop
+      assert.ok(step >= 0 && step < 0.02, `${bpm} bpm, ${t} ms: the clip jumps by ${step.toFixed(3)}`);
+      last = now;
+    }
+    near((beatClipPosition(0, cycle) - last + 1) % 1, 0, 0.01);
+  }
+});
+
+test('the contractions start when the impulse arrives, at every heart rate', () => {
+  const clip = (ms) => ms / BEAT_CLIP.cycleMs;
+  const nodes = normalizeConductionNodes(conductionRaw);
+  const arrival = (key) => nodes.find((n) => n.key === key).arrivalMs;
+  assert.equal(BEAT_CLIP.atrialMs, arrival('atria'));
+  assert.equal(BEAT_CLIP.ventricularMs, arrival('apex'));
+  for (const bpm of [40, 75, 120, 180]) {
+    near(beatClipPosition(BEAT_CLIP.atrialMs, 60000 / bpm), clip(BEAT_CLIP.atrialMs), 1e-9);
+    near(beatClipPosition(BEAT_CLIP.ventricularMs, 60000 / bpm), clip(BEAT_CLIP.ventricularMs), 1e-9);
+  }
+});
+
+test('BEAT_CLIP is the timing heart.glb was built with, and the ventricles are smallest near the end of the T wave', () => {
+  const { cycle_ms: cycleMs, phases_ms: phases } = buildConfig.beat;
+  assert.deepEqual(BEAT_CLIP, {
+    cycleMs, atrialMs: phases.atrial_systole[0], ventricularMs: phases.ventricular_systole[0], endMs: phases.ventricular_systole[2],
+  });
+  const [clip] = glb.animations;
+  for (const { input, output } of clip.samplers) {
+    const times = readAccessor(input), weights = readAccessor(output);
+    near(times.at(-1), cycleMs / 1000, 1e-4);
+    let peak = 0;
+    times.forEach((s, i) => {
+      const ms = s * 1000, [atrial, ventricular] = weights.slice(i * 2, i * 2 + 2);
+      if (ms <= BEAT_CLIP.atrialMs) near(atrial, 0);
+      if (ms <= BEAT_CLIP.ventricularMs || ms >= BEAT_CLIP.endMs) near(ventricular, 0);
+      if (ventricular > weights[peak * 2 + 1]) peak = i;
+    });
+    const tEnd = buildEcgTiming(75, normalizeConductionNodes(conductionRaw)).tEndMs;
+    assert.ok(Math.abs(times[peak] * 1000 - tEnd) < 50, `smallest at ${times[peak] * 1000} ms, the T wave ends at ${tEnd} ms`);
+  }
+});
+
+test('the layers of the heart move as one: the arteries, veins and fibres stay on the muscle', () => {
+  const meshes = beatingMeshes();
+  // [muscle, what lies on it, how near to count as on it, how far it may come apart]. The vessels lie on the
+  // outer surface. Parts of the conduction system run inside the wall, which stretches as it thickens, so
+  // only the fibres right on its surface are compared; they follow the wall along the middle of the tube
+  // (beat.py), which is up to 0.8 mm from its side.
+  for (const [skin, layers, on, limit] of [
+    ['heart_real_myocardium', /^(coro_|heart_real_veins)/, 0.0015, 0.0012],
+    ['heart_cutaway_myocardium', /^cond_/, 0.0005, 0.0008],
+  ]) {
+    let compared = 0;
+    const muscle = meshes.find((m) => m.name === skin);
+    const nearest = nearestPointFinder(muscle.rest);
+    for (const layer of meshes.filter((m) => layers.test(m.name))) {
+      for (let i = 0; i < layer.rest.length / 3; i += 5) {
+        const p = [0, 1, 2].map((c) => layer.rest[i * 3 + c]);
+        const at = nearest(...p);
+        const gap = Math.hypot(...p.map((v, c) => v - muscle.rest[at * 3 + c]));
+        if (gap > on) continue; // not on the surface here
+        compared++;
+        for (const key of ['atrial', 'ventricular']) {
+          const apart = Math.hypot(...[0, 1, 2].map((c) => layer[key][i * 3 + c] - muscle[key][at * 3 + c]));
+          assert.ok(apart < limit, `${layer.name} comes ${(apart * 1000).toFixed(1)} mm apart from ${skin} (${key})`);
+        }
+      }
+    }
+    assert.ok(compared > 500, `only ${compared} points compared with ${skin}`);
+  }
+});
+
+test('in systole the apex and the great vessels stay, the valve plane comes down to the apex, the heart gets smaller', () => {
+  const skin = beatingMeshes().find((m) => m.name === 'heart_real_myocardium');
+  const { base, apex } = buildConfig.territories.axis;
+  const axis = base.map((v, i) => apex[i] - v), length = Math.hypot(...axis);
+  const nearest = nearestPointFinder(skin.rest);
+  const move = (key, p) => { const k = nearest(...p) * 3; return [0, 1, 2].map((c) => skin[key][k + c] * 1000); };
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const size = (key, pin) => Math.hypot(...move(key, pins.get(pin).position));
+
+  assert.ok(size('ventricular', 'apex') < 1.5, 'the apex moves');
+  for (const pin of ['svc', 'ivc', 'pulmonary_veins']) assert.ok(size('ventricular', pin) < 0.5, `${pin} moves`);
+  for (const groove of buildConfig.territories.av_groove) {
+    const down = move('ventricular', groove).reduce((sum, v, i) => sum + (v * axis[i]) / length, 0);
+    assert.ok(down > 2 && down < 10, `the groove at ${groove} comes down by ${down.toFixed(1)} mm`);
+  }
+  assert.ok(size('atrial', 'right_atrium') > 2 && size('atrial', 'left_atrium') > 1.5, 'the atria do not contract');
+  assert.ok(size('atrial', 'left_ventricle') < 1 && size('atrial', 'apex') < 0.5, 'the ventricles contract with the atria');
+
+  const volume = (key) => {
+    const at = (i) => [0, 1, 2].map((c) => skin.rest[i * 3 + c] + (key ? skin[key][i * 3 + c] : 0));
+    let sum = 0;
+    for (let i = 0; i < skin.indices.length; i += 3) {
+      const [a, b, c] = [at(skin.indices[i]), at(skin.indices[i + 1]), at(skin.indices[i + 2])];
+      sum += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    }
+    return Math.abs(sum / 6);
+  };
+  const shrink = 1 - volume('ventricular') / volume();
+  assert.ok(shrink > 0.05 && shrink < 0.12, `the outer volume shrinks by ${(shrink * 100).toFixed(1)} %`);
+});
+
+test('in systole the free wall of the left ventricle thickens by 30-45 %, as in a healthy heart', () => {
+  const meshes = beatingMeshes();
+  const outer = meshes.find((m) => m.name === 'heart_real_myocardium');
+  const inner = meshes.find((m) => m.name === 'heart_cutaway_myocardium'); // the outer skin has no inside
+  const { chambers } = buildConfig.beat.ventricles;
+  const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a) => a.map((v) => v / Math.hypot(...a));
+  const along = (a, dir, t) => a.map((v, i) => v + dir[i] * t);
+  const toLine = (p, { from, to }) => {
+    const ab = sub(to, from), t = Math.min(1, Math.max(0, dot(sub(p, from), ab) / dot(ab, ab)));
+    return Math.hypot(...sub(p, along(from, ab, t)));
+  };
+  /** Where the ray meets the mesh at rest, nearest first: [{ t, at: that place in systole }]. */
+  const hits = (mesh, o, dir) => {
+    const out = [];
+    const at = (array, i) => [array[i * 3], array[i * 3 + 1], array[i * 3 + 2]];
+    for (let i = 0; i < mesh.indices.length; i += 3) {
+      const v = [mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]];
+      const [a, b, c] = v.map((k) => at(mesh.rest, k));
+      const e1 = sub(b, a), e2 = sub(c, a), h = cross(dir, e2), det = dot(e1, h);
+      if (Math.abs(det) < 1e-15) continue;
+      const s = sub(o, a), q = cross(s, e1), w1 = dot(s, h) / det, w2 = dot(dir, q) / det, t = dot(e2, q) / det;
+      if (w1 < 0 || w2 < 0 || w1 + w2 > 1 || t <= 0) continue;
+      const moves = v.map((k) => at(mesh.ventricular, k));
+      out.push({ t, at: along(o, dir, t).map((x, c2) => x + moves[0][c2] * (1 - w1 - w2) + moves[1][c2] * w1 + moves[2][c2] * w2) });
+    }
+    return out.sort((x, y) => x.t - y.t);
+  };
+  const left = chambers.find((c) => c.what === 'left ventricle'), right = chambers.filter((c) => c !== left);
+  const { base, apex } = buildConfig.territories.axis;
+  const axis = unit(sub(apex, base)), side = unit(cross(axis, [0, 1, 0])), up = cross(axis, side);
+  const thickening = [];
+  for (const t of [0.2, 0.35, 0.5]) {
+    const middle = along(left.from, sub(left.to, left.from), t);
+    for (let deg = 0; deg < 360; deg += 20) {
+      const a = (deg * Math.PI) / 180;
+      const dir = side.map((v, i) => v * Math.cos(a) + up[i] * Math.sin(a));
+      const [out] = hits(outer, middle, dir);
+      // away from the right ventricle, where the cutaway still has the wall
+      if (!out || Math.min(...right.map((c) => toLine(along(middle, dir, out.t), c))) < 0.022) continue;
+      const wall = hits(inner, middle, dir).filter((x) => x.t < out.t - 0.006 && x.t > out.t - 0.018 && x.t < 0.022).at(-1);
+      if (wall) thickening.push(Math.hypot(...sub(out.at, wall.at)) / (out.t - wall.t) - 1);
+    }
+  }
+  const mean = thickening.reduce((s, v) => s + v, 0) / thickening.length;
+  assert.ok(thickening.length > 10, `only ${thickening.length} places on the wall`);
+  assert.ok(mean > 0.3 && mean < 0.45, `the wall thickens by ${(mean * 100).toFixed(0)} % (${thickening.length} places)`);
+});
+
+test('resolveViewState: the heart beats unless it is switched off, and only with a clip', () => {
+  assert.equal(resolveViewState({ hasBeatClip: true }, {}).beat, true);
+  assert.equal(resolveViewState({ hasBeatClip: true }, { beat: false }).beat, false);
+  assert.equal(resolveViewState({}, { beat: true }).beat, false);
 });
 
 test('hotspots sidecar parses cleanly as an array', () => {
@@ -736,7 +1054,9 @@ test('areaWeightedCentroid and computeCutawayViewDirection point at the missing 
 
 test('computeCutawayViewDirection looks into the opening of the cutaway skin of heart.glb', () => {
   const wholeSkin = [...roleWorldParts('outer'), ...roleWorldParts('coronary')]; // as the driver takes it
-  const dir = computeCutawayViewDirection(wholeSkin, roleWorldParts('cutaway'), 0.001);
+  // as HeartModelDriver.cutawaySurfaceMeshes(): the artist's conduction network was part of that skin
+  const network = conductionNames.filter((n) => !n.endsWith(CONDUCTION_NET_SUFFIX)).flatMap(meshWorldParts);
+  const dir = computeCutawayViewDirection(wholeSkin, [...roleWorldParts('cutaway'), ...network], 0.001);
   assert.ok(dir, 'the cutaway skin should differ from the outer skin by a removed wall');
   near(Math.hypot(...dir), 1, 1e-9);
   // Heart3DDialog.ComputeCutawayViewDirection gives about (0.83, 0.38, 0.40) for this model; the
@@ -833,7 +1153,7 @@ test('nearestPointFinder agrees with a brute-force search', () => {
  * The driver's own wavefront solve on the whole skin of heart.glb, with just enough of Three.js
  * stood in for it. Returns the meshes (in wholeSkinMeshes() order) and solve(meshes, infarct).
  */
-function wholeSkinSolver(maskPixels = null) {
+function wholeSkinSolver(maskPixels = null, { conduction = false } = {}) {
   class Vector3 {
     fromBufferAttribute(a, i) { [this.x, this.y, this.z] = a.at(i); return this; }
     applyMatrix4(m) { [this.x, this.y, this.z] = transformPoint(m.elements, this.x, this.y, this.z); return this; }
@@ -876,6 +1196,22 @@ function wholeSkinSolver(maskPixels = null) {
     conductionNodes: normalizeConductionNodes(conductionRaw),
     heartMaxDim: Math.max(...high.map((v, k) => v - low[k])),
   });
+  if (conduction) {
+    const outer = meshes.filter((m) => classifyMesh(m.name) === 'outer');
+    driver.meshesByRole = {
+      outer,
+      conduction: conductionNames.map((name) => {
+        const [part] = meshWorldParts(name);
+        return {
+          name,
+          matrixWorld: { elements: part.matrix },
+          geometry: { attributes: { position: attribute(part.positions, 3), arrival: attribute(conductionVertices(name).times, 1) } },
+        };
+      }),
+    };
+    driver.territoryZones = parseTerritories(territoriesRaw);
+    driver.territoryPixels = territoryAtlas();
+  }
   return { meshes, solve: (list, infarct) => driver._solveWavefrontFor(list, infarct, 'propagation') };
 }
 
@@ -939,4 +1275,24 @@ test('an infarct from the occluded artery blocks the wave in that artery\'s terr
   assert.ok(dark.LAD.size > 100 && dark.RCA.size > 100, `blocked vertices: LAD ${dark.LAD.size}, RCA ${dark.RCA.size}`);
   const both = [...dark.LAD].filter((i) => dark.RCA.has(i)).length;
   assert.ok(both < 0.05 * Math.min(dark.LAD.size, dark.RCA.size), `${both} vertices dark for both arteries`);
+});
+
+test('the wave over heart.glb: atria in the P wave, ventricles in the QRS from the apex to the base', () => {
+  const { meshes, solve } = wholeSkinSolver(null, { conduction: true });
+  const muscle = meshes.find((m) => m.name === 'heart_real_myocardium');
+  const times = solve(meshes, 0).meshTimes.get(muscle);
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const at = (key) => {
+    const target = pins.get(key).position;
+    let best = -1, bestD = Infinity;
+    muscle.world.forEach((p, i) => { const d = distance(p, target); if (d < bestD) { bestD = d; best = i; } });
+    return times[best];
+  };
+  for (const key of ['right_atrium', 'left_atrium']) assert.ok(at(key) > 20 && at(key) < 100, `${key} lights at ${at(key)} ms`);
+  const timing = buildEcgTiming(75, normalizeConductionNodes(conductionRaw));
+  for (const key of ['right_ventricle', 'left_ventricle', 'apex']) {
+    assert.ok(at(key) >= timing.qrsOnMs && at(key) <= timing.qrsOffMs, `${key} lights at ${at(key)} ms, the QRS is ${timing.qrsOnMs}-${timing.qrsOffMs}`);
+  }
+  assert.ok(at('apex') < at('left_ventricle') && at('left_ventricle') < at('lcx'), 'apex, free wall, then the base by the circumflex');
+  assert.ok(times.filter((t) => !Number.isFinite(t)).length < 0.01 * times.length, 'hardly anything stays dark');
 });

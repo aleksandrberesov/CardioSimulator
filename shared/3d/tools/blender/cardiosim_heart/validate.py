@@ -1,5 +1,6 @@
 """Checks of the export collection against Docs/asset-spec-3d-heart.md §4 and §13, run before every
-export. Errors stop the export; warnings point at features the viewers will hide.
+export. Errors stop the export; warnings point at what to look at. The acceptance checklist of §14 is in
+acceptance.py and runs from here.
 
 The checks see the meshes the way the exporter and the viewers do: after modifiers, with the role
 classify() gives each mesh name.
@@ -10,17 +11,16 @@ from pathlib import Path
 
 import bpy
 
-from . import coronaries, manifest, trim
+from . import acceptance, contraction, coronaries, manifest, trim
 from .config import asset_dir
 from .layout import BASE, EXPORT, GUIDES, Collections
-from .naming import classify, parts
+from .naming import HEART_ROLES, classify, parts
 
 MAX_TRIS = 500_000           # asset-spec §4: whole model, Android budget
 HEART_SIZE_M = (0.05, 0.30)  # a real heart is ~0.12 m; outside this the units or scale are wrong
 # tools/make-heart-infarct-maps.py reads these meshes' UVs and base colour: the realistic skin, split
 # from the artist's `hear`, all on one texture atlas (keep in step with HEART_MESHES there)
 INFARCT_MESHES = ("heart_real_myocardium", "heart_real_veins")
-COND_NODES = [f"cond_node_{k}" for k in ("sa", "atria", "av", "his", "bundles", "purkinje", "apex")]
 
 
 @dataclass
@@ -71,7 +71,9 @@ def _actions(objects):
     return found
 
 
-def check(cfg: dict, cols: Collections, scene) -> Report:
+def check(cfg: dict, cols: Collections, scene, whole_set: bool = False) -> Report:
+    """whole_set: the files beside heart.glb must be right too. A build only warns about them, because the
+    infarct maps and the zone atlas are made from the model it is about to write."""
     r = Report()
     depsgraph = bpy.context.evaluated_depsgraph_get()
     objects = sorted(cols.export.all_objects, key=lambda o: o.name)
@@ -106,12 +108,9 @@ def check(cfg: dict, cols: Collections, scene) -> Report:
     roles = {role for _, role, _ in r.rows}
     if objects and "outer" not in roles:
         r.errors.append("no outer heart skin: name it `heart_real_*` (asset-spec §4.1)")
-    if objects and "cutaway" not in roles:
-        r.warnings.append("no cutaway skin (`heart_cutaway_*`): the Cut view will be unavailable")
     if r.total > MAX_TRIS:
         r.errors.append(f"{r.total:,} triangles, the limit is {MAX_TRIS:,} (asset-spec §4)")
 
-    names = {ob.name for ob in objects}
     skin_materials = set()
     for name in INFARCT_MESHES:
         ob = cols.export.all_objects.get(name)
@@ -148,13 +147,16 @@ def check(cfg: dict, cols: Collections, scene) -> Report:
     r.errors += errors
     r.warnings += warnings
 
-    present = [n for n in COND_NODES if n in names]
-    if present and len(present) < len(COND_NODES):
-        r.warnings.append("conduction locators missing: "
-                          f"{', '.join(n for n in COND_NODES if n not in present)} (asset-spec §4.2)")
+    r.errors += acceptance.model(cols, asset_dir())
+    (r.errors if whole_set else r.warnings).extend(acceptance.files(cfg, cols, asset_dir(), with_manifest=whole_set))
+    still = [ob.name for ob in objects if ob.type == 'MESH' and classify(ob.data.name) in HEART_ROLES
+             and [k.name for k in getattr(ob.data.shape_keys, "key_blocks", [])][1:] != list(contraction.KEYS)]
+    if still:
+        r.errors.append(f"no shape keys {' and '.join(contraction.KEYS)} on {', '.join(still)}: the layers of "
+                        "the heart would come apart when it beats")
     actions = _actions(objects)
-    if actions and actions != {"beat"}:
-        r.warnings.append(f"animations {sorted(actions)}: the viewers expect one clip named `beat` (asset-spec §4.3)")
+    if actions != {"beat"}:
+        r.errors.append(f"animations {sorted(actions)}: the viewers expect one clip named `beat` (asset-spec §4.3)")
 
     try:
         manifest.settings(cfg)
