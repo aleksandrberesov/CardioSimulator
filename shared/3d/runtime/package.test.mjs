@@ -1,13 +1,11 @@
 // Acceptance checklist of Docs/asset-spec-3d-heart.md §14, run against the asset set in shared/3d/:
 //   node --test "shared/3d/runtime/*.test.mjs"
 //
-// One test per checklist item (items with two parts are split). What the set does not meet yet is
-// marked `todo` with the plan stage that delivers it (Docs/plans/2026-12-3d-heart-asset-spec-conformity.md
-// §5): a todo test still runs and is reported, but does not fail the run. Plan stage 8 removes the
-// last todo. How the viewers use these files is tested in cardiosim3d.test.mjs.
+// One test per checklist item (items with two parts are split). Since plan stage 6 the set meets all of
+// them (Docs/plans/2026-12-3d-heart-asset-spec-conformity.md §5). How the viewers use these files is tested
+// in cardiosim3d.test.mjs.
 //
-// To check another folder with the same layout (the platform probe in shared/3d/build/probe/, or a
-// delivery), set CARDIOSIM_ASSET_DIR to it.
+// To check another folder with the same layout, such as a delivery, set CARDIOSIM_ASSET_DIR to it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
@@ -314,7 +312,7 @@ test('§14.8 the territory atlas has flat colours: black and the keyColors of he
   for (const t of meta.territories) assert.ok(vessels.has(t.vessel), `zone ${t.code}: vessel ${t.vessel} is not in heart.coronaries.json`);
 });
 
-test('§14.9 one seamless `beat` clip, no root motion, about 30 fps', { todo: 'plan stage 6' }, () => {
+test('§14.9 one seamless `beat` clip, no root motion, about 30 fps', () => {
   const anims = gltf.animations ?? [];
   assert.equal(anims.length, 1, `expected one animation, found ${anims.length}`);
   const [beat] = anims;
@@ -334,6 +332,21 @@ test('§14.9 one seamless `beat` clip, no root motion, about 30 fps', { todo: 'p
     assert.ok(step > 1 / 40 && step < 1 / 24, `keys every ${step.toFixed(4)} s, expected ~1/30 s`);
     for (let k = 0; k < per; k++) {
       assert.ok(Math.abs(v[k] - v[v.length - per + k]) < 1e-3, 'the first and last frames differ: the loop has a seam');
+    }
+  }
+});
+
+test('§4.3 the `beat` clip moves every layer of the heart, and nothing else', () => {
+  const [beat] = gltf.animations;
+  const driven = new Set(beat.channels.map((ch) => gltf.nodes[ch.target.node].mesh));
+  for (const [i, mesh] of gltf.meshes.entries()) {
+    const heart = ['outer', 'cutaway', 'coronary', 'conduction'].includes(classifyMesh(mesh.name));
+    assert.equal(driven.has(i), heart, `${mesh.name} ${heart ? 'does not beat' : 'beats, but is no part of the heart'}`);
+    if (!heart) continue;
+    assert.deepEqual(mesh.extras?.targetNames, ['atrial_systole', 'ventricular_systole'], mesh.name);
+    for (const target of mesh.primitives.flatMap((p) => p.targets)) {
+      assert.deepEqual(Object.keys(target).sort(), ['NORMAL', 'POSITION'], mesh.name);
+      for (const a of Object.values(target)) assert.ok(!gltf.accessors[a].sparse, `${mesh.name}: not every importer reads sparse targets`);
     }
   }
 });

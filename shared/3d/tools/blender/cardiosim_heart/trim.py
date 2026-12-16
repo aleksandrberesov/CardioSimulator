@@ -13,7 +13,7 @@ heart.glb that is already built (tools/trim-coronaries.py). Running it twice cha
 Every coro_<CODE>_<n> mesh of that code loses the faces whose centre lies on the side of the plane
 through "at" that "toward" points to (glTF metres, like the rest of the file). A piece cut off from
 the rest of the tube goes too: only the biggest connected piece of what is left stays. Morph targets
-(the `beat` clip and the platform probe) are cut to the same vertices; the plane is tested on the
+(the `beat` clip) are cut to the same vertices; the plane is tested on the
 shape at rest.
 """
 

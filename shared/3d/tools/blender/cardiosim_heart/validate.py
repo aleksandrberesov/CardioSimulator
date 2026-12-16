@@ -10,10 +10,10 @@ from pathlib import Path
 
 import bpy
 
-from . import coronaries, manifest, trim
+from . import contraction, coronaries, manifest, trim
 from .config import asset_dir
 from .layout import BASE, EXPORT, GUIDES, Collections
-from .naming import classify, parts
+from .naming import HEART_ROLES, classify, parts
 
 MAX_TRIS = 500_000           # asset-spec §4: whole model, Android budget
 HEART_SIZE_M = (0.05, 0.30)  # a real heart is ~0.12 m; outside this the units or scale are wrong
@@ -152,9 +152,14 @@ def check(cfg: dict, cols: Collections, scene) -> Report:
     if present and len(present) < len(COND_NODES):
         r.warnings.append("conduction locators missing: "
                           f"{', '.join(n for n in COND_NODES if n not in present)} (asset-spec §4.2)")
+    still = [ob.name for ob in objects if ob.type == 'MESH' and classify(ob.data.name) in HEART_ROLES
+             and [k.name for k in getattr(ob.data.shape_keys, "key_blocks", [])][1:] != list(contraction.KEYS)]
+    if still:
+        r.errors.append(f"no shape keys {' and '.join(contraction.KEYS)} on {', '.join(still)}: the layers of "
+                        "the heart would come apart when it beats")
     actions = _actions(objects)
-    if actions and actions != {"beat"}:
-        r.warnings.append(f"animations {sorted(actions)}: the viewers expect one clip named `beat` (asset-spec §4.3)")
+    if actions != {"beat"}:
+        r.errors.append(f"animations {sorted(actions)}: the viewers expect one clip named `beat` (asset-spec §4.3)")
 
     try:
         manifest.settings(cfg)

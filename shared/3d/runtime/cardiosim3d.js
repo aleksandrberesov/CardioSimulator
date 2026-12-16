@@ -985,6 +985,36 @@ export function ecgSampleAt(tMs, timing) {
   return sum;
 }
 
+// --------------------------------------------------------------------------- heartbeat
+
+/**
+ * When the heart contracts in the `beat` clip (asset-spec §4.3), in ms of the clip's own cycle: the atria
+ * from `atrialMs`, the ventricles from `ventricularMs`, at rest again from `endMs` until the next cycle's
+ * `atrialMs`. The same times as "beat" in source/heart.build.json, which the clip is built from.
+ */
+export const BEAT_CLIP = { cycleMs: 800, atrialMs: 60, ventricularMs: 245, endMs: 750 };
+
+/**
+ * Where in the `beat` clip (0..1 of its length) the heart is at tMs into a cycle of cycleMs. The impulse
+ * takes the same time to the ventricles at every heart rate, so both contractions start at the times they
+ * have in the clip. How long the ventricles work follows the heart rate as the QT interval of the ECG does
+ * (buildEcgTiming), and the rest between two beats takes what is left. In a fast heart that is next to
+ * nothing: the ventricles relax until just before the atria contract again, early in the next cycle.
+ */
+export function beatClipPosition(tMs, cycleMs) {
+  const { cycleMs: clipMs, atrialMs, ventricularMs, endMs } = BEAT_CLIP;
+  const left = Math.max(cycleMs + atrialMs - ventricularMs, 1); // until the atria contract again
+  const work = Math.min((endMs - ventricularMs) * Math.cbrt(cycleMs / clipMs), 0.95 * left);
+  const t = tMs < atrialMs ? tMs + cycleMs : tMs;
+  let clip = t;
+  if (t > ventricularMs + work) {
+    clip = endMs + ((t - ventricularMs - work) / (left - work)) * (clipMs + atrialMs - endMs);
+  } else if (t > ventricularMs) {
+    clip = ventricularMs + ((t - ventricularMs) / work) * (endMs - ventricularMs);
+  }
+  return (clip % clipMs) / clipMs;
+}
+
 // --------------------------------------------------------------------------- wavefront schemes & intensity
 
 const AP_UPSTROKE_MS = 10;
@@ -1585,6 +1615,7 @@ export function resolveViewState(caps = {}, state = {}) {
   const wavefront = !!caps.hasConduction && !!state.wavefront;
   const streamlines = !!caps.hasConduction && !!state.streamlines;
   const pathwayGlyph = !!caps.hasConduction && !!state.pathwayGlyph;
+  const beat = !!caps.hasBeatClip && state.beat !== false; // the heart contracts while the cycle plays
   // The cond_* meshes lie inside the muscle: shown where the view is about them or looks into the heart
   const showConduction = !!caps.hasConductionMeshes && (mode === 'conduction' || cutaway || xray || pathwayGlyph);
   const scheme = WAVEFRONT_SCHEMES[state.wavefrontScheme] ? state.wavefrontScheme : 'classic';
@@ -1631,6 +1662,7 @@ export function resolveViewState(caps = {}, state = {}) {
     wavefront,
     streamlines,
     pathwayGlyph,
+    beat,
     showConduction,
     wavefrontScheme: scheme,
     streamlineOrientation: orientation,
@@ -1691,6 +1723,8 @@ export class HeartModelDriver {
       this.beatAction.play();
       this.beatAction.paused = true;
     }
+    this._beatPoints = null;       // finds the vertex of the heart nearest to a point (_bindToBeat)
+    this._beatBindings = new Map(); // place at rest -> the vertex it moves with (movedPoint)
 
     // Sidecars
     this.anatomyAnchors = parseAnatomyAnchors(sidecars.anatomy ?? null);
@@ -1800,6 +1834,79 @@ export class HeartModelDriver {
     return [...this.meshesByRole.cutaway, ...this.meshesByRole.conduction.filter((m) => !m.name.endsWith(CONDUCTION_NET_SUFFIX))];
   }
 
+  /** The world box of a mesh at rest. Box3.expandByObject() would add how far the heartbeat takes it. */
+  _restBox(mesh) {
+    return new this.THREE.Box3().setFromBufferAttribute(mesh.geometry.attributes.position).applyMatrix4(mesh.matrixWorld);
+  }
+
+  /** { mesh, index } of the vertex of the beating heart nearest to a place at rest, or null. */
+  _bindToBeat(x, y, z) {
+    if (!this.beatClip) return null;
+    if (!this._beatPoints) {
+      const points = [], owners = [];
+      const v = new this.THREE.Vector3();
+      for (const role of ['outer', 'cutaway', 'coronary', 'conduction']) {
+        for (const mesh of this.meshesByRole[role]) {
+          if (!mesh.geometry.morphAttributes.position?.length || !mesh.morphTargetInfluences) continue;
+          const pos = mesh.geometry.attributes.position;
+          owners.push({ mesh, first: points.length / 3 });
+          for (let i = 0; i < pos.count; i++) {
+            v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+            points.push(v.x, v.y, v.z);
+          }
+        }
+      }
+      this._beatPoints = { nearest: points.length ? nearestPointFinder(points) : () => -1, owners };
+    }
+    const at = this._beatPoints.nearest(x, y, z);
+    if (at < 0) return null;
+    const owner = this._beatPoints.owners.reduce((best, o) => (o.first <= at ? o : best)); // in order of `first`
+    return { mesh: owner.mesh, index: at - owner.first };
+  }
+
+  /**
+   * Where a place on or in the heart at rest ([x, y, z], such as an anatomy pin) is at this moment of the
+   * beat. All layers of the heart move as one, so it moves with the vertex nearest to it.
+   */
+  movedPoint(position) {
+    const key = position.join();
+    if (!this._beatBindings.has(key)) this._beatBindings.set(key, this._bindToBeat(...position));
+    const bound = this._beatBindings.get(key);
+    const out = [...position];
+    if (!bound) return out;
+    const { mesh, index } = bound;
+    const v = new this.THREE.Vector3(), step = new this.THREE.Vector3();
+    mesh.geometry.morphAttributes.position.forEach((target, k) => {
+      const weight = mesh.morphTargetInfluences[k];
+      if (weight) v.addScaledVector(step.fromBufferAttribute(target, index), weight);
+    });
+    const e = mesh.matrixWorld.elements;
+    for (let r = 0; r < 3; r++) out[r] += e[r] * v.x + e[4 + r] * v.y + e[8 + r] * v.z;
+    return out;
+  }
+
+  /** Gives line segments that lie on the heart (a flat xyz array, two points each) its heartbeat. */
+  _moveSegmentsWithBeat(lines, positions) {
+    const { THREE } = this;
+    const lead = this._bindToBeat(positions[0], positions[1], positions[2])?.mesh;
+    if (!lead) return;
+    const targets = lead.geometry.morphAttributes.position.map(() => new Float32Array(positions.length));
+    const v = new THREE.Vector3();
+    for (let i = 0; i < positions.length; i += 6) {
+      const middle = [0, 1, 2].map((c) => (positions[i + c] + positions[i + 3 + c]) / 2);
+      const { mesh, index } = this._bindToBeat(...middle);
+      const e = mesh.matrixWorld.elements;
+      targets.forEach((target, k) => {
+        v.fromBufferAttribute(mesh.geometry.morphAttributes.position[k], index);
+        for (let c = 0; c < 3; c++) target[i + c] = target[i + 3 + c] = e[c] * v.x + e[4 + c] * v.y + e[8 + c] * v.z;
+      });
+    }
+    lines.geometry.morphAttributes.position = targets.map((t) => new THREE.BufferAttribute(t, 3));
+    lines.geometry.morphTargetsRelative = true;
+    lines.updateMorphTargets();
+    lines.morphTargetInfluences = lead.morphTargetInfluences; // the clip drives the mesh's own array
+  }
+
   /** The branch codes the model has, in the order of CORONARY_CODES. */
   coronaryCodes() {
     const present = new Set(this.meshesByRole.coronary.map((m) => coronaryCodeOfMesh(m.name)));
@@ -1818,7 +1925,8 @@ export class HeartModelDriver {
       const role = classifyMesh(o.name);
       this.meshesByRole[role].push(o);
       this.allMeshes.push({ mesh: o, role });
-      this.fullBox.expandByObject(o);
+      const box = this._restBox(o);
+      this.fullBox.union(box);
 
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
@@ -1828,7 +1936,7 @@ export class HeartModelDriver {
       }
 
       if (role === 'outer' || role === 'coronary' || role === 'conduction') {
-        this.heartBox.expandByObject(o);
+        this.heartBox.union(box);
       }
       if (role === 'silhouette' || role === 'leads' || role === 'cutaway') {
         o.visible = false;
@@ -1932,7 +2040,7 @@ export class HeartModelDriver {
       return;
     }
     const box = new THREE.Box3();
-    for (const m of [...this.meshesByRole.leads, ...this.wholeSkinMeshes()]) box.expandByObject(m);
+    for (const m of [...this.meshesByRole.leads, ...this.wholeSkinMeshes()]) box.union(this._restBox(m));
     const sz = box.getSize(new THREE.Vector3());
     let maxDim = LEADS_FRAME_PADDING * Math.max(sz.x, sz.y, sz.z);
     let centroid = box.getCenter(new THREE.Vector3());
@@ -2419,6 +2527,7 @@ export class HeartModelDriver {
       clippingPlanes: this.last?.useRuntimeClip ? [this.clipPlane] : [],
     });
     this.streamlineLines = new THREE.LineSegments(geo, mat);
+    this._moveSegmentsWithBeat(this.streamlineLines, positions);
     this.streamlineLines.renderOrder = 3;
     this.overlayGroup.add(this.streamlineLines);
   }
@@ -2478,7 +2587,7 @@ export class HeartModelDriver {
   coronaryViewDirection(code) {
     const { THREE } = this;
     const box = new THREE.Box3();
-    for (const m of this.meshesByRole.coronary) if (coronaryCodeOfMesh(m.name) === code) box.expandByObject(m);
+    for (const m of this.meshesByRole.coronary) if (coronaryCodeOfMesh(m.name) === code) box.union(this._restBox(m));
     if (box.isEmpty()) return [...VIEW_DIRECTIONS.anterior];
     const d = box.getCenter(new THREE.Vector3()).sub(this.heartCentroid);
     // A branch near the middle of the heart (the left main) has no side of its own: look from above left.
@@ -2598,15 +2707,17 @@ export class HeartModelDriver {
 
   /**
    * Advances dynamic conduction visuals (pulse sphere, wavefront vertex colors, streamline colors,
-   * and optional glTF 'beat' clip) for cycle time tMs (0..cycleMs).
+   * and optional glTF 'beat' clip) for cycle time tMs (0..cycleMs). Paused, the heart keeps the shape it
+   * has at tMs; at 0 (reset) it is at rest.
    */
   updateConduction(tMs, cycleMs, playing, lang = 'en') {
     const r = this.last;
     if (!r) return { phaseText: '' };
 
-    // Optional glTF 'beat' clip synced to cycle fraction
+    // Optional glTF 'beat' clip, its contractions in step with the impulse
     if (this.beatAction && this.beatClip) {
-      this.beatAction.time = playing ? (tMs / cycleMs) * this.beatClip.duration : 0;
+      const beating = r.beat && (playing || tMs > 0);
+      this.beatAction.time = beating ? beatClipPosition(tMs, cycleMs) * this.beatClip.duration : 0;
       this.mixer.update(0);
     }
 
@@ -2616,7 +2727,8 @@ export class HeartModelDriver {
 
     let phaseText = '';
     if (playing && this.capabilities.hasConduction) {
-      const sample = sampleConduction(this.conductionNodes, tMs);
+      const places = this.conductionNodes.map((n) => ({ ...n, anchor: this.movedPoint(n.anchor) }));
+      const sample = sampleConduction(places, tMs);
       if (this.pulseMesh) {
         if (sample) this.pulseMesh.position.set(...sample.position);
         this.pulseMesh.visible = !!sample && !r.showConduction; // the modelled system glows along instead

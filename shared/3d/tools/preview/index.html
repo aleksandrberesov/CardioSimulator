@@ -17,7 +17,7 @@
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD&occluded=RCA&dominance=left&timi=2&territories=1
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD&occluded=RCA&dominance=left&timi=2&territories=1&bpm=75&play=1&beat=0&t=560 (ms into the cycle)
   Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .coronary(...) / .info().
 -->
 <style>
@@ -162,7 +162,7 @@
   <h2>Coronary arteries</h2>
   <select id="coronary" title="Pick a branch here or click it on the model"></select>
 
-  <h2>Conduction</h2>
+  <h2>Heartbeat and conduction</h2>
   <div class="btns">
     <button id="playBtn">▶ Start</button>
     <select id="speed" style="width:auto">
@@ -182,6 +182,7 @@
     <label class="check"><input id="pathwayGlyph" type="checkbox"> Pathway</label>
     <label class="check"><input id="wavefront" type="checkbox"> Wavefront</label>
     <label class="check"><input id="streamlines" type="checkbox"> Streamlines</label>
+    <label class="check" title="The heart contracts while the cycle plays"><input id="beat" type="checkbox" checked> Heartbeat</label>
   </div>
   <div class="row row2" id="schemeRow"><span>Colours</span><select id="wavefrontScheme"></select></div>
   <div class="row row2" id="orientRow"><span>Lines</span>
@@ -527,6 +528,7 @@ const state = {
   pathwayGlyph: false,
   wavefront: false,
   streamlines: false,
+  beat: true,
   wavefrontScheme: 'classic',
   streamlineOrientation: 'propagation',
   anatomyGroup: ANATOMY_GROUPS[0].key,
@@ -824,6 +826,7 @@ function apply() {
   infoDirty = true;
   showInfo();
   updatePins(true);
+  pinsMovedAt = beatKey();
 }
 
 // ---------------------------------------------------------------- reference ECG strip (Heart3DDialog port)
@@ -886,9 +889,33 @@ const raycaster = new THREE.Raycaster();
 const pinOcclusion = new Map();
 let lastOccAt = 0;
 const pinsHost = $('pins');
+let shownPins = []; // { rest: place on the heart at rest, els: what is drawn there }
+let pinsMovedAt = '';
+
+/** Changes whenever the beat has moved the heart. */
+const beatKey = () => (driver.last?.beat && (state.playing || state.cycleTimeMs > 0) ? `${state.cycleTimeMs}/${state.bpm}` : 'rest');
+
+/** Screen position of a place on the heart at rest, where the beat has taken it. */
+function pinOnScreen(rest) {
+  const pt = new THREE.Vector3(...driver.movedPoint(rest));
+  const ndc = pt.clone().project(camera);
+  return { pt, ndc, sx: (ndc.x * 0.5 + 0.5) * innerWidth, sy: (-ndc.y * 0.5 + 0.5) * innerHeight };
+}
+
+/** Moves the pins that are up along with the beating heart; updatePins() makes them anew. */
+function movePins() {
+  for (const { rest, els } of shownPins) {
+    const { sx, sy } = pinOnScreen(rest);
+    for (const el of els) {
+      el.style.left = `${sx}px`;
+      el.style.top = `${sy}px`;
+    }
+  }
+}
 
 function updatePins(forceOcclusion = false) {
   pinsHost.innerHTML = '';
+  shownPins = [];
   if (!state.showPins || (!caps.hasAnatomyPins && !caps.hasHotspots)) return;
 
   const grp = ANATOMY_GROUPS.find((g) => g.key === state.anatomyGroup) ?? ANATOMY_GROUPS[0];
@@ -903,13 +930,9 @@ function updatePins(forceOcclusion = false) {
   const tol = Math.max(driver.heartMaxDim * 0.04, 1e-4);
 
   const renderPin = (posArr, numberText, title, key, selected, onClick) => {
-    const pt = new THREE.Vector3(...posArr);
+    const { pt, ndc, sx, sy } = pinOnScreen(posArr);
     if (pt.clone().sub(camPos).dot(camDir) <= 0) return;
-    const ndc = pt.clone().project(camera);
     if (ndc.x < -1.05 || ndc.x > 1.05 || ndc.y < -1.05 || ndc.y > 1.05 || ndc.z > 1) return;
-
-    const sx = (ndc.x * 0.5 + 0.5) * innerWidth;
-    const sy = (-ndc.y * 0.5 + 0.5) * innerHeight;
 
     let occluded = pinOcclusion.get(key) ?? false;
     if (doOcc || !pinOcclusion.has(key)) {
@@ -931,6 +954,8 @@ function updatePins(forceOcclusion = false) {
     btn.title = title;
     btn.addEventListener('click', (e) => { e.stopPropagation(); onClick(); });
     pinsHost.append(btn);
+    const els = [btn];
+    shownPins.push({ rest: posArr, els });
 
     if (selected) {
       const lbl = document.createElement('div');
@@ -939,6 +964,7 @@ function updatePins(forceOcclusion = false) {
       lbl.style.top = `${sy}px`;
       lbl.textContent = occluded ? `${title} (${state.lang === 'ru' ? 'сзади' : 'behind'})` : title;
       pinsHost.append(lbl);
+      els.push(lbl);
     }
   };
 
@@ -1092,6 +1118,7 @@ $('bpm').addEventListener('input', (e) => {
 $('pathwayGlyph').addEventListener('change', (e) => { state.pathwayGlyph = e.target.checked; apply(); });
 $('wavefront').addEventListener('change', (e) => { state.wavefront = e.target.checked; apply(); });
 $('streamlines').addEventListener('change', (e) => { state.streamlines = e.target.checked; apply(); });
+$('beat').addEventListener('change', (e) => { state.beat = e.target.checked; apply(); });
 $('wavefrontScheme').addEventListener('change', (e) => { state.wavefrontScheme = e.target.value; apply(); });
 $('streamlineOrientation').addEventListener('change', (e) => { state.streamlineOrientation = e.target.value; apply(); });
 
@@ -1151,6 +1178,10 @@ $('dark').addEventListener('change', (e) => setDark(e.target.checked));
 if (!caps.hasConduction) {
   for (const id of ['playBtn', 'resetCond', 'speed', 'bpm', 'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation']) $(id).disabled = true;
 }
+if (!caps.hasBeatClip) {
+  $('beat').disabled = true;
+  $('beat').parentElement.classList.add('disabled');
+}
 if (!caps.hasInfarct) {
   $('infarct').disabled = true;
   $('infarctPlayBtn').disabled = true;
@@ -1181,6 +1212,7 @@ function syncUI() {
   $('pathwayGlyph').checked = state.pathwayGlyph;
   $('wavefront').checked = state.wavefront;
   $('streamlines').checked = state.streamlines;
+  $('beat').checked = caps.hasBeatClip && state.beat;
   $('wavefrontScheme').value = state.wavefrontScheme;
   $('streamlineOrientation').value = state.streamlineOrientation;
   $('infarct').value = state.infarct;
@@ -1220,6 +1252,8 @@ function info() {
     playing: state.playing,
     bpm: state.bpm,
     speed: state.speed,
+    beat: !!r.beat,
+    cycleTimeMs: Math.round(state.cycleTimeMs),
     wavefront: !!r.wavefront,
     streamlines: !!r.streamlines,
     pathwayGlyph: !!r.pathwayGlyph,
@@ -1289,6 +1323,10 @@ renderer.setAnimationLoop((now) => {
     lastCamKey = camKey;
     updatePins(false);
   }
+  if (beatKey() !== pinsMovedAt) {
+    pinsMovedAt = beatKey();
+    movePins();
+  }
 
   renderer.render(scene, camera);
   if (infoDirty) {
@@ -1324,7 +1362,9 @@ if (params.get('territories') === '1') state.territories = true;
 if (params.get('pathway') === '1') state.pathwayGlyph = true;
 if (params.get('wavefront') === '1') state.wavefront = true;
 if (params.get('streamlines') === '1') state.streamlines = true;
+if (params.get('beat') === '0') state.beat = false;
 if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
+if (params.get('t')) state.cycleTimeMs = clamp(+params.get('t') || 0, 0, 60000 / state.bpm);
 
 // The manifest's default view applies unless the URL picks one; its `leads` view opens the leads scheme,
 // as the Leads view button does.
@@ -1368,8 +1408,8 @@ window.cardiosim = {
       if (!('cutaway' in patch)) state.cutaway = true;
       if (!('cutPosition' in patch)) state.cutPosition = driver.defaultCutPosition(state.cutPreset);
     }
-    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed',
-                     'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
+    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed', 'cycleTimeMs',
+                     'pathwayGlyph', 'wavefront', 'streamlines', 'beat', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
                      'occluded', 'dominance', 'timi', 'territories']) {
       if (k in patch) state[k] = patch[k];
     }

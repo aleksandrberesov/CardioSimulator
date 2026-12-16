@@ -7,7 +7,6 @@ writes nothing, and a background run exits with status 1.
 """
 
 import argparse
-import shutil
 import sys
 from pathlib import Path
 
@@ -15,8 +14,6 @@ import bpy
 
 from . import config, export, manifest, pipeline, review, validate
 from .config import BuildError
-
-PROBE_DIR = "probe"  # build/probe/: heart.glb + copies of the sidecars, a drop-in set for the apps
 
 
 def _parse(argv, prog: str, full: bool):
@@ -27,9 +24,6 @@ def _parse(argv, prog: str, full: bool):
         p.add_argument("--stage", choices=pipeline.STAGES,
                        help="build up to this stage and stop: no checks, no .glb")
         p.add_argument("--review", action="store_true", help="also render the review views to shared/3d/build/review/")
-        p.add_argument("--probe", action="store_true",
-                       help=f"add the platform probe layers and write them, with copies of the sidecars, "
-                            f"to shared/3d/build/{PROBE_DIR}/ instead of heart.glb")
         p.add_argument("--save", action="store_true",
                        help="save heart.blend afterwards (layout and guides; the export collection is saved empty)")
     return p.parse_args(argv)
@@ -43,22 +37,10 @@ def write_manifest(cfg: dict, model: Path) -> Path:
         raise BuildError(str(e)) from None
 
 
-def _copy_sidecars(folder: Path) -> None:
-    """Copies heart.* sidecars next to a probe model, so viewers that look for them beside the model
-    (the preview, the apps) load the probe like the real set."""
-    src = config.asset_dir()
-    if folder.resolve() == src.resolve():
-        return
-    for f in sorted(src.glob("heart.*")):
-        if f.is_file() and f.name not in ("heart.glb", manifest.NAME):
-            shutil.copy2(f, folder / f.name)
-            print(f"copied {f.name} to {folder}")
-
-
 def _run(args) -> None:
     scene = bpy.context.scene
-    stage, probe = getattr(args, "stage", None), getattr(args, "probe", False)
-    build = pipeline.run(scene, stop_after=stage, with_probe=probe)
+    stage = getattr(args, "stage", None)
+    build = pipeline.run(scene, stop_after=stage)
     for note in build.notes:
         print(note)
 
@@ -70,15 +52,11 @@ def _run(args) -> None:
         if args.check:
             print("checks passed (--check: nothing written)")
         else:
-            out = args.out.resolve() if args.out else (
-                config.build_dir() / PROBE_DIR / "heart.glb" if probe else config.default_glb())
+            out = args.out.resolve() if args.out else config.default_glb()
             export.export_glb(build.cols, out, build.cfg)
             print(f"wrote {out} ({out.stat().st_size / 1e6:.1f} MB)")
-            if probe:
-                _copy_sidecars(out.parent)
-            if probe or not args.out:  # a whole set: the model with its sidecars beside it
+            if not args.out:  # the model with its sidecars beside it
                 print(f"wrote {write_manifest(build.cfg, out)}")
-            if not probe and not args.out:
                 print("next: node --test \"shared/3d/runtime/*.test.mjs\"\n"
                       "      and, if the realistic skin's UV layout or base colour changed: "
                       "python3 shared/3d/tools/make-heart-infarct-maps.py")

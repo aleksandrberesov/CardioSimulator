@@ -32,6 +32,7 @@ def export_glb(cols: Collections, out: Path, cfg: dict | None = None) -> None:
         export_animations=True, export_animation_mode='ACTIONS', export_merge_animation='ACTION',
         export_force_sampling=True, export_frame_range=False, export_anim_slide_to_zero=False,
         export_morph=True, export_morph_normal=True, export_morph_tangent=False, export_skins=True,
+        export_try_sparse_sk=False,               # plain morph targets: not every importer reads sparse ones
         export_draco_mesh_compression_enable=False,  # the viewers have no Draco decoder
         export_meshopt_compression_enable=False,
     )

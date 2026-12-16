@@ -1,18 +1,17 @@
 """The build: base + guides + source/heart.build.json -> the export collection (plan §3.2).
 
-Stages run in a fixed order and each needs the ones before it. Plan stages 1-6 add their generators
-to STAGES (names -> coronaries -> conduction -> leads), always with `beat` last, because the
-contraction gives shape keys to every exported mesh.
+Stages run in a fixed order and each needs the ones before it (names -> coronaries -> conduction -> leads
+-> beat). `beat` is always last, because the contraction gives shape keys to every mesh of the heart.
 """
 
 from dataclasses import dataclass, field
 
 import bpy
 
-from . import conduction, config, coronaries, layout, leads, naming, probe
+from . import beat, conduction, config, coronaries, layout, leads, naming
 from .config import BuildError
 
-STAGES = ("layout", "parts", "coronaries", "conduction", "leads")
+STAGES = ("layout", "parts", "coronaries", "conduction", "leads", "beat")
 GENERATORS = {"parts": naming.build_parts, "coronaries": coronaries.build,
               "conduction": conduction.build, "leads": leads.build}  # stage -> fn(cfg, cols) -> notes; "layout" is ensure_layout()
 
@@ -24,14 +23,11 @@ class Build:
     notes: list = field(default_factory=list)
 
 
-def run(scene=None, stop_after: str | None = None, with_probe: bool = False) -> Build:
-    """Rebuilds the export collection through `stop_after` (default: every stage). with_probe adds the
-    platform probe layers (probe.py) on top of a full build."""
+def run(scene=None, stop_after: str | None = None) -> Build:
+    """Rebuilds the export collection through `stop_after` (default: every stage)."""
     scene = scene or bpy.context.scene
     if stop_after is not None and stop_after not in STAGES:
         raise BuildError(f"unknown stage {stop_after!r}; stages: {', '.join(STAGES)}")
-    if with_probe and stop_after not in (None, STAGES[-1]):
-        raise BuildError("the probe needs a full build")
     cfg = config.load()
     notes = []
     if (note := config.blender_version_note(cfg)):
@@ -44,10 +40,10 @@ def run(scene=None, stop_after: str | None = None, with_probe: bool = False) -> 
     for stage in STAGES:
         if stage in GENERATORS:
             build.notes += GENERATORS[stage](cfg, cols) or []
+        elif stage == "beat":
+            build.notes += beat.build(cfg, cols, scene)
         if stage == stop_after:
             break
-    if with_probe:
-        probe.add(cfg, cols, scene)
     layout.show(scene, cols, built=len(cols.export.all_objects) > 0)
     return build
 

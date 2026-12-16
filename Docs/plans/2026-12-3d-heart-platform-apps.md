@@ -18,13 +18,13 @@ each other: S small, M medium, L large.
 | 1 | Set up the PC | S | — | the three checks in section 3 pass |
 | 2 | Inventory of both apps | S | 1 | the "to check" cells in section 2 are filled in |
 | 3 | Build `heart3d.pak` | S | 1 | the script reports every file decrypted; **closes the repository part of stage 7** |
-| 4 | Test model in Windows and Android | S | 1 | results table in section 5 filled in; **unblocks stage 6** |
+| 4 | Try the current model in Windows and Android | S | 1 | results table in section 5 filled in; **decides how the apps play the heartbeat** |
 | 5 | Windows: bring the viewer up to the current set | L | 2 | section 6 checks pass |
 | 6 | Android: move to the shared runtime | L | 2, decision D1 | section 7 checks pass |
 | 7 | Read `heart3d.pak` in Windows, then Android | M | 3, 5, 6 | the apps run with no open `heart.*` files in the release build |
-| 8 | Conduction system, then heartbeat | M | 4; the heartbeat also needs stage 6 done in `shared/3d` | section 8 |
+| 8 | Conduction system, then heartbeat | M | 4 | section 8 |
 
-Do 3 and 4 first: they are short, and 4 is the only thing holding up stage 6. Steps 5 and 6 are
+Do 3 and 4 first: they are short, and 4 shows whether the apps can play the heartbeat clip. Steps 5 and 6 are
 independent of each other.
 
 ---
@@ -47,6 +47,7 @@ which was not available when this was written. Step 2 checks them.
 | X-ray opacity 0.5 | yes | yes, per the answers log | yes, per the answers log |
 | Lead axes `leads_axes` | yes (2026-12-15) | no | no |
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | no; the old nodes in `heart.conduction.json` were wrong there too | no |
+| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | no | no |
 | Reading `heart3d.pak` | not planned | no; `EncryptedArchive` already reads the other packs | no; to check which class reads packs (`data/crypto/`) |
 
 Also settle in step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -70,13 +71,12 @@ node --test "shared/3d/runtime/*.test.mjs"
 dotnet --list-sdks
 ```
 
-- The first check lists 11 files, 32.5 MB. It fails if `heart.glb` is only an LFS pointer.
-- The tests: 61 in all, 60 pass, 1 `todo` (stage 6), 0 fail.
+- The first check lists 11 files, 36.1 MB. It fails if `heart.glb` is only an LFS pointer.
+- The tests: 68 in all, 68 pass, 0 fail.
 - `dotnet` lists an 8.0 SDK, and `Win\src\CardioSimulator.Core` exists.
 
-**Copy the test model from the Mac:** the whole folder `shared/3d/build/probe/` (about 35 MB), to the same place
-here, again if it was copied before 2026-12-16. It is not in git. Its `heart.glb` has SHA-256 `98aceda05693e959…`. With Blender
-5.3 on the PC it can be built instead: `build_heart.py -- --probe`.
+There is no separate test model any more: since stage 6 (2026-12-16) `shared/3d/heart.glb` itself has the heartbeat
+clip. A copy of `shared/3d/build/probe/` from before that is out of date and can be deleted.
 
 ---
 
@@ -89,23 +89,23 @@ python shared\3d\tools\pack-heart3d.py
 It writes `Data\CurrentPackages\heart3d.pak` and reads it back through ContentPacker. So far the script has only
 run against a stand-in for ContentPacker, so watch two things on this first real run: that it finds or builds
 ContentPacker, and that its listing check accepts the output of `verify`. Build the pack again whenever the set
-changes, at the latest after stage 6.
+changes.
 
 Files are at the root of the pack: `heart.manifest.json`, the model, and what `files` in the manifest names.
 
 ---
 
-## 5. Step 4: the test model in both apps
+## 5. Step 4: the current model in both apps
 
-Load `shared\3d\build\probe\heart.glb` as a model in Settings, in the Windows app and on a real Android device (if
+Load `shared\3d\heart.glb` as a model in Settings, in the Windows app and on a real Android device (if
 Android has no such setting, put it in place of `heart.glb` in the assets of a debug build).
-It is the normal model, with the real conduction system of stage 4, plus a crude trial version of the heartbeat that
-stage 6 will add. Only the file format is being tested, not how the heartbeat looks.
+It has the conduction system of stage 4 and the heartbeat of stage 6. What is tested here is whether each app can read
+them; the preview shows how they should look.
 
 | # | Check | Windows | Android | If it fails |
 |---|---|---|---|---|
-| 1 | The model loads, textures in place | | | stop: compare with the normal `heart.glb` first |
-| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 28 meshes | | | stage 6 needs another way to move the heart in that app: the app applies the morph offsets itself, or a skeleton (the alternative in Р5) |
+| 1 | The model loads, textures in place | | | stop: compare with the preview first |
+| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 28 meshes | | | that app applies the morph offsets itself, from the two targets in the file |
 | 3 | All layers move together; arteries stay on the wall | | | note which mesh stays behind |
 | 4 | The 7 empties `cond_node_sa … cond_node_apex` arrive by name, with positions | | | that app takes the path from `heart.conduction.json`, which holds the same places |
 | 5 | The yellow `cond_*` meshes are bright (the Windows importer reads base colour only, no emission) and keep their UV map | | | the app sets its own bright material for `cond_*`; without UV it cannot light them in step with the impulse |
@@ -113,8 +113,8 @@ stage 6 will add. Only the file format is being tested, not how the heartbeat lo
 | 7 | Leads view: axes visible, in the theme's ink like the rings; scheme framed well | | | fixed in step 5 or 6 |
 | 8 | Android: smooth enough, no out-of-memory on the weakest supported device | — | | note the device; texture compression becomes a task |
 
-Checks 2 and 3 decide stage 6, checks 4 and 5 step 8. A failure there is a result, not a blocker: write it down and
-the stage is built the other way. Put the filled table here and one line in the answers log, §4.
+Checks 2 to 5 decide how step 8 is done. A failure there is a result, not a blocker: write it down and step 8 takes
+the other way. Put the filled table here and one line in the answers log, §4.
 
 ---
 
@@ -202,7 +202,11 @@ files to disk.
 - **Wave over the muscle:** atria from the SA node, ventricles only from the points of `cond_purkinje_*`
   (`solveChambers`, `_ventricularMask`). Check at 75 bpm: right atrium about 47 ms, apex 223, right ventricle 238, left
   ventricle 244.
-- **Heartbeat:** after stage 6, the clip `beat` in time with the heart rate, the way section 5 showed to work.
+- **Heartbeat:** the clip `beat`, the way section 5 showed to work. Find the place in the clip with `beatClipPosition`
+  (do not just stretch the clip to the cycle, or the ventricles contract before or after the QRS), and move the anatomy
+  pins with the wall as `movedPoint` does. Pause keeps the shape, reset returns to rest. Test values, ms into
+  the cycle → ms into the clip: at 40 bpm 60 → 60, 245 → 245, 300 → 290, 400 → 371; at 75 bpm unchanged; at 120 bpm
+  0 → 675, 245 → 245, 300 → 338, 400 → 507; at 180 bpm 0 → 562, 60 → 60, 245 → 245, 300 → 442.
 
 ---
 

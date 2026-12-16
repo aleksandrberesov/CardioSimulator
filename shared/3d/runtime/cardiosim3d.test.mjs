@@ -8,6 +8,7 @@ import {
   ANATOMICAL_CUT_ORDER,
   ANATOMY_BY_KEY,
   ANATOMY_GROUPS,
+  BEAT_CLIP,
   CONDUCTION_CUT_ORDER,
   CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
@@ -25,6 +26,7 @@ import {
   WAVEFRONT_SCHEMES,
   applyDominance,
   areaWeightedCentroid,
+  beatClipPosition,
   buildEcgTiming,
   buildStreamlines,
   buildZoneMask,
@@ -710,6 +712,122 @@ test('buildEcgTiming anchors R peak to apex and ecgSampleAt is strictly periodic
   near(ecgSampleAt(123, k75), ecgSampleAt(123 + k75.cycleMs, k75), 1e-4);
   // R peak near 1 mV
   assert.ok(ecgSampleAt(k75.rMu, k75) > 0.85);
+});
+
+// ----------------------------------------------------------------------------- heartbeat
+
+const buildConfig = JSON.parse(readFileSync(here('../source/heart.build.json'), 'utf8'));
+
+/** [{ name, rest, atrial, ventricular, indices }] of every mesh that beats: flat xyz at rest and the two moves. */
+const beatingMeshes = () => glb.meshes.filter((m) => m.primitives[0].targets).map((m) => {
+  const [prim] = m.primitives;
+  const [atrial, ventricular] = prim.targets.map((t) => readAccessor(t.POSITION));
+  return { name: m.name, rest: readAccessor(prim.attributes.POSITION), atrial, ventricular, indices: readAccessor(prim.indices) };
+});
+
+test('beatClipPosition plays the clip as it is at 75 bpm, without a jump at any heart rate', () => {
+  for (let t = 0; t < 800; t += 5) near(beatClipPosition(t, 800), t / 800, 1e-9);
+  for (const bpm of [40, 60, 75, 100, 130, 180]) {
+    const cycle = 60000 / bpm;
+    let last = beatClipPosition(0, cycle);
+    for (let t = 0.5; t <= cycle; t += 0.5) {
+      const now = beatClipPosition(Math.min(t, cycle - 1e-9), cycle);
+      const step = (now - last + 1) % 1; // the clip is a loop
+      assert.ok(step >= 0 && step < 0.02, `${bpm} bpm, ${t} ms: the clip jumps by ${step.toFixed(3)}`);
+      last = now;
+    }
+    near((beatClipPosition(0, cycle) - last + 1) % 1, 0, 0.01);
+  }
+});
+
+test('the contractions start when the impulse arrives, at every heart rate', () => {
+  const clip = (ms) => ms / BEAT_CLIP.cycleMs;
+  const nodes = normalizeConductionNodes(conductionRaw);
+  const arrival = (key) => nodes.find((n) => n.key === key).arrivalMs;
+  assert.equal(BEAT_CLIP.atrialMs, arrival('atria'));
+  assert.equal(BEAT_CLIP.ventricularMs, arrival('apex'));
+  for (const bpm of [40, 75, 120, 180]) {
+    near(beatClipPosition(BEAT_CLIP.atrialMs, 60000 / bpm), clip(BEAT_CLIP.atrialMs), 1e-9);
+    near(beatClipPosition(BEAT_CLIP.ventricularMs, 60000 / bpm), clip(BEAT_CLIP.ventricularMs), 1e-9);
+  }
+});
+
+test('BEAT_CLIP is the timing heart.glb was built with, and the ventricles are smallest near the end of the T wave', () => {
+  const { cycle_ms: cycleMs, phases_ms: phases } = buildConfig.beat;
+  assert.deepEqual(BEAT_CLIP, {
+    cycleMs, atrialMs: phases.atrial_systole[0], ventricularMs: phases.ventricular_systole[0], endMs: phases.ventricular_systole[2],
+  });
+  const [clip] = glb.animations;
+  for (const { input, output } of clip.samplers) {
+    const times = readAccessor(input), weights = readAccessor(output);
+    near(times.at(-1), cycleMs / 1000, 1e-4);
+    let peak = 0;
+    times.forEach((s, i) => {
+      const ms = s * 1000, [atrial, ventricular] = weights.slice(i * 2, i * 2 + 2);
+      if (ms <= BEAT_CLIP.atrialMs) near(atrial, 0);
+      if (ms <= BEAT_CLIP.ventricularMs || ms >= BEAT_CLIP.endMs) near(ventricular, 0);
+      if (ventricular > weights[peak * 2 + 1]) peak = i;
+    });
+    const tEnd = buildEcgTiming(75, normalizeConductionNodes(conductionRaw)).tEndMs;
+    assert.ok(Math.abs(times[peak] * 1000 - tEnd) < 50, `smallest at ${times[peak] * 1000} ms, the T wave ends at ${tEnd} ms`);
+  }
+});
+
+test('the layers of the heart move as one: the arteries, veins and fibres stay on the muscle', () => {
+  const meshes = beatingMeshes();
+  for (const [skin, layers] of [['heart_real_myocardium', /^(coro_|heart_real_veins)/], ['heart_cutaway_myocardium', /^cond_/]]) {
+    const muscle = meshes.find((m) => m.name === skin);
+    const nearest = nearestPointFinder(muscle.rest);
+    for (const layer of meshes.filter((m) => layers.test(m.name))) {
+      for (let i = 0; i < layer.rest.length / 3; i += 7) {
+        const p = [0, 1, 2].map((c) => layer.rest[i * 3 + c]);
+        const at = nearest(...p);
+        const gap = Math.hypot(...p.map((v, c) => v - muscle.rest[at * 3 + c]));
+        if (gap > 0.0015) continue; // not on the surface here
+        for (const key of ['atrial', 'ventricular']) {
+          const apart = Math.hypot(...[0, 1, 2].map((c) => layer[key][i * 3 + c] - muscle[key][at * 3 + c]));
+          assert.ok(apart < 0.0012, `${layer.name} comes ${(apart * 1000).toFixed(1)} mm apart from ${skin} (${key})`);
+        }
+      }
+    }
+  }
+});
+
+test('in systole the apex and the great vessels stay, the valve plane comes down to the apex, the heart gets smaller', () => {
+  const skin = beatingMeshes().find((m) => m.name === 'heart_real_myocardium');
+  const { base, apex } = buildConfig.territories.axis;
+  const axis = base.map((v, i) => apex[i] - v), length = Math.hypot(...axis);
+  const nearest = nearestPointFinder(skin.rest);
+  const move = (key, p) => { const k = nearest(...p) * 3; return [0, 1, 2].map((c) => skin[key][k + c] * 1000); };
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const size = (key, pin) => Math.hypot(...move(key, pins.get(pin).position));
+
+  assert.ok(size('ventricular', 'apex') < 1.5, 'the apex moves');
+  for (const pin of ['svc', 'ivc', 'pulmonary_veins']) assert.ok(size('ventricular', pin) < 0.5, `${pin} moves`);
+  for (const groove of buildConfig.territories.av_groove) {
+    const down = move('ventricular', groove).reduce((sum, v, i) => sum + (v * axis[i]) / length, 0);
+    assert.ok(down > 2 && down < 10, `the groove at ${groove} comes down by ${down.toFixed(1)} mm`);
+  }
+  assert.ok(size('atrial', 'right_atrium') > 2 && size('atrial', 'left_atrium') > 1.5, 'the atria do not contract');
+  assert.ok(size('atrial', 'left_ventricle') < 1 && size('atrial', 'apex') < 0.5, 'the ventricles contract with the atria');
+
+  const volume = (key) => {
+    const at = (i) => [0, 1, 2].map((c) => skin.rest[i * 3 + c] + (key ? skin[key][i * 3 + c] : 0));
+    let sum = 0;
+    for (let i = 0; i < skin.indices.length; i += 3) {
+      const [a, b, c] = [at(skin.indices[i]), at(skin.indices[i + 1]), at(skin.indices[i + 2])];
+      sum += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    }
+    return Math.abs(sum / 6);
+  };
+  const shrink = 1 - volume('ventricular') / volume();
+  assert.ok(shrink > 0.05 && shrink < 0.12, `the outer volume shrinks by ${(shrink * 100).toFixed(1)} %`);
+});
+
+test('resolveViewState: the heart beats unless it is switched off, and only with a clip', () => {
+  assert.equal(resolveViewState({ hasBeatClip: true }, {}).beat, true);
+  assert.equal(resolveViewState({ hasBeatClip: true }, { beat: false }).beat, false);
+  assert.equal(resolveViewState({}, { beat: true }).beat, false);
 });
 
 test('hotspots sidecar parses cleanly as an array', () => {
