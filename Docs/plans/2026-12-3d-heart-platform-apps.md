@@ -1,9 +1,9 @@
 # Plan: 3D heart in the platform apps (work on the Windows PC)
 
 **Created:** 2026-12-15
-**Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has step 8
-and most of step 5. Open: the Android half of step 4, steps 6 and 7, and in step 5 the manifest and the colour of the
-lead axes.
+**Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has steps 7
+and 8 and most of step 5. Open: the Android halves of steps 4 and 7, step 6, and in step 5 the title and default view
+of the manifest and the colour of the lead axes.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -41,7 +41,7 @@ beyond 1.0.1.945 is not released yet.
 |---|---|---|---|
 | Rendering | Three.js 0.170 | HelixToolkit.SharpDX, `Heart3DDialog.cs` | Three.js in a WebView, `Heart3DViewer.kt` + `assets/heart3d/conduction.js` |
 | Current `heart.glb` (new mesh names, `coro_*` split out) | yes | yes (2026-12-16) | no: an older 97.9 MB model of 38 unnamed meshes, without a clip; not in git (`*.glb` is ignored) |
-| `heart.manifest.json` | yes | no | no |
+| `heart.manifest.json` | yes | model and file names, out of the pack (2026-12-16); title and default view not used | no |
 | Coronary branches: pick, card, highlight | yes | yes, 1.0.1.945 | no |
 | Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | no |
 | Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | no |
@@ -50,7 +50,7 @@ beyond 1.0.1.945 is not released yet.
 | Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | no |
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | no |
 | Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | no |
-| Reading `heart3d.pak` | not planned | no; `EncryptedArchive` already reads the other packs | no; `data/EncryptedArchive.kt` already reads the other packs |
+| Reading `heart3d.pak` | not planned | yes (2026-12-16) | no; `data/EncryptedArchive.kt` already reads the other packs |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
 [Left panel](sync/2026-09-android-3d-model-dialog-left-panel-controls-parity.md) says Windows was *finalized*
@@ -190,9 +190,12 @@ before and after is noted.
 **Reading `heart3d.pak` (step 7).** Read `heart.manifest.json` first, then the files it names. Never write decrypted
 files to disk.
 
-- **Windows:** `EncryptedArchive`, as for the other packs. The model importer can load
-  the GLB from memory (tried 2026-12-16 on the model out of the pack: the same meshes, textures and clips as from the
-  file), with `Importer.Load(stream, "heart.glb", "glb", out scene, null)`.
+- **Windows: done (2026-12-16).** `HeartManifest` and `HeartModelFiles` (Core, with tests) read the whole pack into
+  memory when the 3D window opens, and refuse it whole if a byte is wrong or a file is missing. The build takes
+  `Assets\heart3d.pak`, copied there by hand from `Data\CurrentPackages` (`Win/README_BUILD.md`); `Release` and
+  `Limited` stop without it and no longer carry the open files. Checked on a published Release build: anatomy with
+  pins, conduction with the heartbeat, LAD infarct and the zone overlay out of the pack; a damaged pack gives a
+  message; a model from the Settings folder wins. Not in an installer yet.
 - **Android:** the app's pack reader, with the files handed to the page from memory through the WebView's request
   interception (`WebViewAssetLoader` already serves `appassets.androidplatform.net`). Turn WebView debugging off in
   release builds, or the model can be saved from the inspector.
@@ -247,7 +250,7 @@ Not for the Windows PC.
 | # | Question | Recommendation |
 |---|---|---|
 | D1 | Android: shared runtime, or port each feature by hand? | Shared runtime: one implementation to keep correct, and it is already tested |
-| D2 | Is `heart3d.pak` shipped inside the apps or loaded by the user? | Inside, with the existing choice of a model in Settings on top |
+| D2 | Is `heart3d.pak` shipped inside the apps or loaded by the user? | Inside, with the existing choice of a model in Settings on top. Windows does this since 2026-12-16 |
 | D3 | Release the new zones before the customer signs the stage 3 sheet? | Build now, release after signing; only the JSON files and the zone atlas should change |
 
 ---
