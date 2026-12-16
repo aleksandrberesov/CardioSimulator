@@ -12,5 +12,5 @@ Single source of truth for assets, 3D model files, localization catalogs, and re
 
 ## Conventions
 
-- **Plaintext sources only:** `shared/` holds authoring and cross-platform source files. Large encrypted dataset `.pak` bundles (`Pathologies*.pak`, `Courses.pak`, `QuestionBank.pak`, `Oske.pak`) are built by `Tools/` and kept outside this repository in `Data/CurrentPackages/`.
+- **Plaintext sources only:** `shared/` holds authoring and cross-platform source files. Large encrypted dataset `.pak` bundles (`Pathologies*.pak`, `Courses.pak`, `QuestionBank.pak`, `Oske.pak`) are built by `Tools/`, and `heart3d.pak` by `shared/3d/tools/pack-heart3d.py`; they are kept outside this repository in `Data/CurrentPackages/`.
 - **Platform consumption:** platform repositories (`Win/`, `Android/`, `Mac/`, `Web/`) sit next to `shared/` inside `CardioSimulator/` and reference `../shared/` (or `../../../shared/`) during their build/asset-bundling steps rather than maintaining divergent copies.

@@ -1,0 +1,232 @@
+# Plan: 3D heart in the platform apps (work on the Windows PC)
+
+**Created:** 2026-12-15
+**Status:** NOT STARTED
+**Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
+
+Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
+What the app must do is set by the [asset spec](../asset-spec-3d-heart.md); the stages (1–8) are those of the
+[main plan](2026-12-3d-heart-asset-spec-conformity.md), whose §8 this file expands. Sizes compare the steps with
+each other: S small, M medium, L large.
+
+---
+
+## 1. Order of work
+
+| Step | What | Size | Needs | Done when |
+|---|---|---|---|---|
+| 1 | Set up the PC | S | — | the three checks in section 3 pass |
+| 2 | Inventory of both apps | S | 1 | the "to check" cells in section 2 are filled in |
+| 3 | Build `heart3d.pak` | S | 1 | the script reports every file decrypted; **closes the repository part of stage 7** |
+| 4 | Test model in Windows and Android | S | 1 | results table in section 5 filled in; **unblocks stages 4 and 6** |
+| 5 | Windows: bring the viewer up to the current set | L | 2 | section 6 checks pass |
+| 6 | Android: move to the shared runtime | L | 2, decision D1 | section 7 checks pass |
+| 7 | Read `heart3d.pak` in Windows, then Android | M | 3, 5, 6 | the apps run with no open `heart.*` files in the release build |
+| 8 | Conduction system and heartbeat | M | 4, and stages 4 and 6 done in `shared/3d` | section 8 |
+
+Do 3 and 4 first: they are short, and 4 is the only thing holding up stages 4 and 6. Steps 5 and 6 are
+independent of each other.
+
+---
+
+## 2. Where things stand
+
+"Shared" is `shared/3d/runtime/cardiosim3d.js` with the preview: it has everything below, tested, and is the
+reference for both apps. The app columns come from the documents in this repository, not from the app code,
+which was not available when this was written. Step 2 checks them.
+
+| Feature | Shared | Windows | Android |
+|---|---|---|---|
+| Rendering | Three.js 0.170 | HelixToolkit.SharpDX, `Heart3DDialog.cs` | Three.js in a WebView, `Heart3DViewer.kt` + `assets/heart3d/conduction.js` |
+| Current `heart.glb` (new mesh names, `coro_*` split out) | yes | to check: no old names in the code (searched 2026-12-09), not run with the new file | to check: same; the August plan found a different 97 MB model there |
+| `heart.manifest.json` | yes | to check | to check |
+| Coronary branches: pick, card, highlight | yes | to check | to check |
+| Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | no |
+| Zones after the customer's answers of 2026-12-15 | yes | **unclear**: the stage 3 review sheet says ported but not released, the [answers log](2026-12-3d-heart-customer-answers-next-stages.md) says not ported | no |
+| Wave does not run along the vessel tubes | yes | to check | to check |
+| X-ray opacity 0.5 | yes | yes, per the answers log | yes, per the answers log |
+| Lead axes `leads_axes` | yes (2026-12-15) | no | no |
+| Reading `heart3d.pak` | not planned | no; `EncryptedArchive` already reads the other packs | no; to check which class reads packs (`data/crypto/`) |
+
+Also settle in step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
+[Left panel](sync/2026-09-android-3d-model-dialog-left-panel-controls-parity.md) says Windows was *finalized*
+without a settings window; [settings overlay](sync/2026-09-android-3d-model-dialog-settings-overlay-parity.md)
+says the opposite. Look at `Heart3DDialog.cs`, keep the plan that matches it and mark the other superseded.
+
+---
+
+## 3. Step 1: set up the PC
+
+Needed: Git with **git-lfs**, the **.NET 8 SDK**, Node.js, Python 3.9+, Android Studio. Blender 5.3 only if the
+model will be built here too; the Mac can keep doing that.
+
+```powershell
+git lfs install
+git pull
+git lfs pull
+python shared\3d\tools\pack-heart3d.py --check
+node --test "shared/3d/runtime/*.test.mjs"
+dotnet --list-sdks
+```
+
+- The first check lists 11 files, 32.1 MB. It fails if `heart.glb` is only an LFS pointer.
+- The tests: 53 in all, 51 pass, 2 `todo` (stages 4 and 6), 0 fail.
+- `dotnet` lists an 8.0 SDK, and `Win\src\CardioSimulator.Core` exists.
+
+**Copy the test model from the Mac:** the whole folder `shared/3d/build/probe/` (about 35 MB), to the same place
+here. It is not in git. Its `heart.glb` has SHA-256 `2df9efb00ffd16f5…`. With Blender
+5.3 on the PC it can be built instead: `build_heart.py -- --probe`.
+
+---
+
+## 4. Step 3: build `heart3d.pak`
+
+```powershell
+python shared\3d\tools\pack-heart3d.py
+```
+
+It writes `Data\CurrentPackages\heart3d.pak` and reads it back through ContentPacker. So far the script has only
+run against a stand-in for ContentPacker, so watch two things on this first real run: that it finds or builds
+ContentPacker, and that its listing check accepts the output of `verify`. Build the pack again whenever the set
+changes, at the latest after stages 4 and 6.
+
+Files are at the root of the pack: `heart.manifest.json`, the model, and what `files` in the manifest names.
+
+---
+
+## 5. Step 4: the test model in both apps
+
+Load `shared\3d\build\probe\heart.glb` as a model in Settings, in the Windows app and on a real Android device (if
+Android has no such setting, put it in place of `heart.glb` in the assets of a debug build).
+It is the normal model plus crude trial versions of what stages 4 and 6 will add. Only the file format is being
+tested, not how it looks.
+
+| # | Check | Windows | Android | If it fails |
+|---|---|---|---|---|
+| 1 | The model loads, textures in place | | | stop: compare with the normal `heart.glb` first |
+| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 18 meshes | | | stage 6 needs another way to move the heart in that app: the app applies the morph offsets itself, or a skeleton (the alternative in Р5) |
+| 3 | All layers move together; arteries stay on the wall | | | note which mesh stays behind |
+| 4 | The 7 empties `cond_node_sa … cond_node_apex` arrive by name, with positions | | | stage 4 keeps `heart.conduction.json` as the source of the path in that app |
+| 5 | The yellow tube `cond_probe_path` is bright (the Windows importer reads base colour only, no emission) | | | the app sets its own bright material for `cond_*` |
+| 6 | Arteries disappear in the cutaway view | | | fixed in step 5 or 6 |
+| 7 | Leads view: axes visible, in the theme's ink like the rings; scheme framed well | | | fixed in step 5 or 6 |
+| 8 | Android: smooth enough, no out-of-memory on the weakest supported device | — | | note the device; texture compression becomes a task |
+
+Checks 1–5 decide stages 4 and 6. A failure there is a result, not a blocker: write it down and the stage is
+built the other way. Put the filled table here and one line in the answers log, §4.
+
+---
+
+## 6. Step 5: Windows
+
+The rules go into `CardioSimulator.Core` with tests, the drawing into `Heart3DDialog`. Port from the shared
+runtime, not from prose: the functions below are small and free of Three.js.
+
+| # | Feature | Port from | Watch out for |
+|---|---|---|---|
+| 1 | Manifest first: model, file names, titles, default view | `parseManifest`, `MANIFEST_FILE_KEYS` | without a manifest, fall back to the usual names |
+| 2 | Artery meshes `coro_<CODE>_<n>` belong to the whole heart | `classifyMesh`, `resolveViewState` | shown and hidden with the outer skin, hidden in cutaway, solid in X-ray; `heart_real_myocardium` no longer contains them |
+| 3 | Pick a branch by click or list: card, branch yellow, its parents orange | `parseCoronaries`, `coronaryLineage` | in X-ray the click goes through the wall |
+| 4 | Zones and infarct by artery, with all rules of 2026-12-15 | `parseTerritories`, `parseTerritoryRules`, `occlusionEffect`, `buildZoneMask`, `softenMask` | branch areas (`parent`), right or left supply (`dominance`), `extraLeads` for LM; not shown on the cutaway skin |
+| 5 | TIMI 0–3 | `timiSeverity` | 1 / 0.85 / 0.5 / 0, multiplied by the infarct slider; scar blocks the wave where mask × progress ≥ 0.4 |
+| 6 | Wave solved on the muscle only; arteries and veins copy the time of the muscle under them | `nearestPointFinder`, commits `21f5f11`, `e1419b6` | otherwise vessels light late or never |
+| 7 | Lead axes | nothing to port: `leads_axes` counts as a lead mesh by name | recolour it for the theme with the rings and labels |
+
+**Test values** for `CardioSimulator.Core.Tests`, produced by `occlusionEffect` from the current JSON files. Zones
+of a trunk also include the areas of its branches. The default artery is LAD, the default supply is right.
+
+| Artery | Zones, right supply | Leads, right supply | Left supply instead |
+|---|---|---|---|
+| LM | ANTEROSEPTAL, ANTERIOR, LATERAL + D1, D2, OM1, OM2 areas | I, aVR, aVL, V1–V6 | adds POSTERIOR, INFERIOR + PDA, PLB areas; adds II, III, aVF, V7–V9 |
+| LAD | ANTEROSEPTAL, ANTERIOR + D1, D2 areas | V1–V4 | same |
+| LCX | LATERAL + OM1, OM2 areas | I, aVL, V5, V6 | adds POSTERIOR, INFERIOR + PDA, PLB areas; adds II, III, aVF, V7–V9 |
+| RCA | POSTERIOR, INFERIOR, RIGHT_VENTRICLE + AM, PDA, PLB areas | II, III, aVF, V3R–V6R, V7–V9 | only RIGHT_VENTRICLE + AM area; V3R–V6R |
+| D1, D2 | own area | V1–V4 | same |
+| OM1, OM2 | own area | I, aVL, V5, V6 | same |
+| AM | own area | V3R–V6R | same |
+| PDA | own area | II, III, aVF | same |
+| PLB | own area | II, III, aVF, V7–V9 | same |
+
+The customer has not signed the zones yet. Read everything from the JSON files and hard-code nothing, so that
+corrections after the review need new files, not new code.
+
+**Check:** Core tests pass; the dialog and the preview, side by side, show the same zones, leads and highlights for
+LAD, LCX, RCA, D1 and PLB with right and left supply and TIMI 0 and 2.
+
+---
+
+## 7. Step 6: Android
+
+**Recommended (D1): run the shared runtime in the WebView instead of porting each feature.** Android already draws
+with Three.js, and `HeartModelDriver` takes `THREE` from the host page for exactly this use. It brings every
+feature in section 2 at once, and later stages arrive with a file update. The
+[August texture plan](../../Implementation/plans/sync/2026-08-android-3d-heart-texture-infarct-parity.md), not started
+by its status, then becomes unnecessary.
+
+1. Compare the Three.js in `assets/heart3d/vendor/` with 0.170.0, which the runtime is tested with; update it if
+   older. The app must use its own copy: the preview loads Three.js from the internet, the app must not.
+2. Move the inline page out of `Heart3DViewer.kt` into an asset file that imports `cardiosim3d.js`. The working
+   example is `shared/3d/tools/preview/index.html`.
+3. Keep `Heart3DController`'s `window.setXxx(...)` calls and point them at the driver's view state, so the Compose
+   dialog changes little. Add calls for artery, supply type, TIMI, zone overlay and branch picking.
+4. Have Gradle copy `shared/3d/heart.*` and the runtime into the assets at build time. No second copy in git.
+5. Remove `conduction.js` once its functions are covered.
+
+**Check:** the same side-by-side comparison as in section 6, on a device and offline (airplane mode); the app size
+before and after is noted.
+
+---
+
+## 8. Steps 7 and 8
+
+**Reading `heart3d.pak` (step 7).** Read `heart.manifest.json` first, then the files it names. Never write decrypted
+files to disk.
+
+- **Windows:** `EncryptedArchive`, as for the other packs. To find out first: whether the model importer can load a
+  GLB from memory. If it cannot, that is the main work of this step.
+- **Android:** the app's pack reader, with the files handed to the page from memory through the WebView's request
+  interception (`WebViewAssetLoader` already serves `appassets.androidplatform.net`). Turn WebView debugging off in
+  release builds, or the model can be saved from the inspector.
+- **Both:** a model chosen in Settings wins, then the pack (D2). Open files only in development builds.
+- **Check:** a release build contains no open `heart.*`; the heart looks the same as before; a damaged pack gives a
+  message, not a crash.
+
+**Conduction system and heartbeat (step 8).** Starts when stages 4 and 6 are done in `shared/3d`, and follows the
+results of section 5: the path of the wave from `cond_node_*`, the `cond_*` meshes visible in X-ray and cutaway, the
+clip `beat` played in time with the heart rate. On Android it comes with the runtime.
+
+---
+
+## 9. Mac and Web
+
+Not for the Windows PC.
+
+- **Mac:** the app is Swift and needs a Mac to build. It has no 3D heart and no reader for packs yet. The likely way
+  is Android's: the shared runtime in a `WKWebView`. It needs its own plan after step 6 shows how that works out.
+- **Web:** the repository is empty. The preview page is a starting point, but a browser would need the decryption key,
+  so a pack does not protect the model there. Decide how to protect it before planning the rest.
+
+---
+
+## 10. Decisions to make
+
+| # | Question | Recommendation |
+|---|---|---|
+| D1 | Android: shared runtime, or port each feature by hand? | Shared runtime: one implementation to keep correct, and it is already tested |
+| D2 | Is `heart3d.pak` shipped inside the apps or loaded by the user? | Inside, with the existing choice of a model in Settings on top |
+| D3 | Release the new zones before the customer signs the stage 3 sheet? | Build now, release after signing; only the JSON files and the zone atlas should change |
+
+---
+
+## 11. Not in this plan
+
+- Electrodes V3R–V6R and V7–V9 on the model: wait for question 6 of the
+  [stage 3 sheet, second edition](../3D_Heart_Review_Stage_3_v2_RU.pdf). Until then the apps only name these leads.
+- ECG changes that follow the occluded artery (ST elevation in the affected leads, main plan §8): the zones already
+  give the list of leads, but there are no signals for the new ones. It needs its own plan with a clinician.
+
+## 12. Rules while working
+
+- No branches: commit on `master` in `Android`, on `main` here and in `Win`.
+- A fix to the rules goes into `shared/3d/runtime` with a test first, then into the apps.
+- After each step, set its status here and correct section 2. Update `asset-spec` §17.5 when an app gains a feature.

@@ -27,6 +27,7 @@ The set is stored with **Git LFS** (`*.glb`, `*.blend`; see the root `.gitattrib
 | `tools/make-heart-infarct-maps.py` | Reproducible Python script that derives `heart.healthy.jpg`, `heart.infarct.jpg`, and `heart.mask.png` directly from `heart.glb` |
 | `tools/make-heart-territories.py` | Builds `heart.territories.png` from `heart.glb`, `heart.territories.json` and `source/heart.build.json`, and brings `heart.manifest.json` up to date |
 | `tools/trim-coronaries.py` | Shortens the branches listed in `source/heart.build.json` → `coronaries.trims` in an already built `heart.glb` (numpy only, no Blender); the Blender export runs the same code (`cardiosim_heart/trim.py`). Running it twice changes nothing |
+| `tools/pack-heart3d.py` | Packs the set into the encrypted `heart3d.pak` the apps ship, through `Tools/ContentPacker` ([Packing the set](#packing-the-set)) |
 | `tools/heartmaps.py` | What the two map scripts share: reading the GLB and painting triangles into the UV atlas |
 | `tools/preview/` | Three.js preview page (`index.html`) and Windows launcher (`launch.bat`) that drives `heart.glb` and all sidecars through `runtime/cardiosim3d.js`: four app modes, whole/cutaway skin swap, X-ray, ECG leads scaffold, anatomy pins & reference cards, coronary branches picked by click or from a list, conduction playback + synchronized ECG strip + eikonal wavefront & streamlines, infarct progression + scar block from a chosen artery with its zones and ECG leads, supply-zone overlay, anatomical camera presets, EN/RU labels, and light/dark theme |
 | `build/` | Build output, not committed: `review/` (review renders) and `probe/` (the platform probe) |
@@ -202,6 +203,22 @@ python shared/3d/tools/trim-coronaries.py
 ```
 
 The tubes lie over an unbroken myocardium surface, so a cut leaves no hole. After a trim, rebuild the infarct maps and the atlas (the two sections above).
+
+## Packing the set
+
+The apps ship the set as one encrypted file, `heart3d.pak` (asset-spec §12), in the same container as the pathology and course packs. After the set is built and the tests pass:
+
+```bash
+python shared/3d/tools/pack-heart3d.py
+```
+
+It takes the files `heart.manifest.json` names, puts them at the root of a ZIP and has `Tools/ContentPacker` encrypt it to `Data/CurrentPackages/heart3d.pak` (outside git, like the other packs; `--output PATH` writes elsewhere). Then it reads the pack back: ContentPacker must list exactly those files and decrypt each one. Only a pack that passes replaces the old one, and the plain ZIP is deleted.
+
+It refuses a set that is not whole: a file the manifest names is missing, a `heart.*` file is not in the manifest, a JSON is broken, or `heart.glb` is still a Git LFS pointer. `--check` only runs these checks and lists the files.
+
+ContentPacker has to run: either prebuilt (in the repository root or `Tools/ContentPacker/bin`, or given with `--packer PATH`), or through the .NET 8 SDK with the Windows repository checked out in `Win/`, whose `CardioSimulator.Core` holds the cipher. Without them, `--zip PATH` writes just the ZIP, the same bytes on every run, to encrypt elsewhere with `ContentPacker pack heart3d.zip heart3d.pak`. That ZIP is not protected: do not ship it.
+
+The preview keeps reading the open files; it does not read packs.
 
 ## Coordinate frame & mesh conventions
 
