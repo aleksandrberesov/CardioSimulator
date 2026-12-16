@@ -1,7 +1,7 @@
 # Plan: Port 3D Heart Texture + Infarct Transition + Leads-Scheme Toggle to Android
 
 **Created:** 2026-08-08
-**Status:** NOT STARTED
+**Status:** SUPERSEDED (2026-12-16): Android runs the shared runtime instead, see [step 6 of the platform plan](../../../Docs/plans/2026-12-3d-heart-platform-apps.md)
 **Direction:** **Windows → Android**
 
 **Target (Android) source root:** `E:\VLN_Project\CardioSimulator\Android\app\src\main\`

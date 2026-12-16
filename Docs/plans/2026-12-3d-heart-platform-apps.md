@@ -2,8 +2,9 @@
 
 **Created:** 2026-12-15
 **Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has steps 7
-and 8 and most of step 5. Open: the Android halves of steps 4 and 7, step 6, and in step 5 the title and default view
-of the manifest and the colour of the lead axes.
+and 8 and most of step 5. Android draws the shared model with the shared runtime (step 6), checked so far only in a
+desktop browser. Open: Android on a device (steps 4 and 6), the new controls of step 6, the Android half of step 7, and
+in step 5 the title and default view of the manifest and the colour of the lead axes.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -39,17 +40,17 @@ beyond 1.0.1.945 is not released yet.
 
 | Feature | Shared | Windows | Android |
 |---|---|---|---|
-| Rendering | Three.js 0.170 | HelixToolkit.SharpDX, `Heart3DDialog.cs` | Three.js in a WebView, `Heart3DViewer.kt` + `assets/heart3d/conduction.js` |
-| Current `heart.glb` (new mesh names, `coro_*` split out) | yes | yes (2026-12-16) | no: an older 97.9 MB model of 38 unnamed meshes, without a clip; not in git (`*.glb` is ignored) |
-| `heart.manifest.json` | yes | model and file names, out of the pack (2026-12-16); title and default view not used | no |
+| Rendering | Three.js 0.170 | HelixToolkit.SharpDX, `Heart3DDialog.cs` | Three.js 0.170 in a WebView, `Heart3DViewer.kt` + `assets/heart3d/index.html` on the shared runtime (2026-12-16) |
+| Current `heart.glb` (new mesh names, `coro_*` split out) | yes | yes (2026-12-16) | yes (2026-12-16), copied from `shared/3d` by Gradle |
+| `heart.manifest.json` | yes | model and file names, out of the pack (2026-12-16); title and default view not used | model and file names (2026-12-16); title and default view not used |
 | Coronary branches: pick, card, highlight | yes | yes, 1.0.1.945 | no |
-| Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | no |
-| Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | no |
-| Wave does not run along the vessel tubes | yes | yes, 1.0.1.945 | no wave over the muscle at all |
+| Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | infarct of the LAD zone only: no controls for artery, supply type, TIMI and zones |
+| Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | the LAD zone, as above |
+| Wave does not run along the vessel tubes | yes | yes, 1.0.1.945 | the wave is off: no control for it |
 | X-ray opacity 0.5 | yes | yes | yes |
-| Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | no |
-| Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | no |
-| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | no |
+| Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | yes (2026-12-16); the dialog is always light |
+| Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | yes, without the wave (2026-12-16) |
+| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16) |
 | Reading `heart3d.pak` | not planned | yes (2026-12-16) | no; `data/EncryptedArchive.kt` already reads the other packs |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -183,6 +184,16 @@ by its status, then becomes unnecessary.
 **Check:** the same side-by-side comparison as in section 6, on a device and offline (airplane mode); the app size
 before and after is noted.
 
+**Done (2026-12-16), but for the new calls of point 3 and the check on a device.** `Android` commit `3d9af4f`.
+
+- `copySharedHeart3d` in `app/build.gradle.kts` copies the set and the runtime. `Android` has to be checked out inside
+  this repository, with the LFS files pulled; the build says so if not.
+- The debug APK went from 79.3 to 65.5 MB.
+- Whole heart, cutaway, infarct, lead scheme, X-ray, playback and "Edit pathway" were checked in a desktop browser, on
+  the same page and files. The wave stays off.
+- The cut position slider shows only where it does something; the cutaway of the model has a fixed opening.
+- The old model was not in git. The one copy on the Windows PC is now in `Data/OldData/android-heart3d/`.
+
 ---
 
 ## 8. Steps 7 and 8
@@ -249,7 +260,7 @@ Not for the Windows PC.
 
 | # | Question | Recommendation |
 |---|---|---|
-| D1 | Android: shared runtime, or port each feature by hand? | Shared runtime: one implementation to keep correct, and it is already tested |
+| D1 | Android: shared runtime, or port each feature by hand? | **Decided 2026-12-16:** shared runtime: one implementation to keep correct, and it is already tested |
 | D2 | Is `heart3d.pak` shipped inside the apps or loaded by the user? | Inside, with the existing choice of a model in Settings on top. Windows does this since 2026-12-16 |
 | D3 | Release the new zones before the customer signs the stage 3 sheet? | Build now, release after signing; only the JSON files and the zone atlas should change |
 
