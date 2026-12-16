@@ -10,6 +10,9 @@
 //   buildZoneMask / softenMask     pure: territory atlas pixels -> infarct mask of those zones
 //   parseAnatomyAnchors(json)      pure: heart.anatomy.json -> Map of anchors (position + skin)
 //   normalizeConductionNodes(raw)  pure: heart.conduction.json -> sorted clinical stages
+//   resolveConductionNodes(...)    pure: cond_node_* locators of the model + heart.conduction.json -> stages
+//   conductionArrivals(u, nodes)   pure: U of a cond_* mesh -> when the impulse reaches each vertex, ms
+//   solveChambers(...)             pure: depolarization of atria and ventricles, joined only by the His bundle
 //   sampleConduction(nodes, tMs)   pure: travelling depolarization pulse position + active stage
 //   buildEcgTiming / ecgSampleAt   pure: conduction-anchored synthetic ECG waveform (periodic)
 //   SurfaceMesh / solveEikonal     pure: welded surface graph + Fast Marching eikonal wavefront solver
@@ -847,10 +850,55 @@ export function normalizeConductionNodes(raw) {
   return out;
 }
 
+/** The locators of asset-spec §4.2 are empties named with this prefix and the key of their stage. */
+export const CONDUCTION_LOCATOR_PREFIX = 'cond_node_';
+/** cond_* meshes the build grew on the walls of the ventricles, as opposed to the artist's network. */
+export const CONDUCTION_NET_SUFFIX = '_net';
+
+/**
+ * The conduction stages of a model: the places come from its locators ({ key: [x, y, z] }), times and
+ * labels from the clinical template, and heart.conduction.json (`raw`) overrides whatever it gives.
+ */
+export function resolveConductionNodes(locators, raw) {
+  const nodes = new Map();
+  for (const st of CONDUCTION_STAGES) {
+    const anchor = locators?.[st.key];
+    if (anchor) nodes.set(st.key, { key: st.key, labelEn: st.en, labelRu: st.ru, anchor: [...anchor], arrivalMs: st.arrivalMs });
+  }
+  for (const n of normalizeConductionNodes(raw)) nodes.set(n.key, n);
+  return [...nodes.values()].sort((a, b) => a.arrivalMs - b.arrivalMs);
+}
+
+/**
+ * When the impulse reaches each vertex of a cond_* mesh, in ms. `u` is the U of its UV map, which holds
+ * the place between the seven stages: 0 at the SA node, 1/6 at `atria` ... 1 at `apex` (asset-spec §8).
+ */
+export function conductionArrivals(u, nodes = []) {
+  const times = CONDUCTION_STAGES.map((st) => nodes.find((n) => n.key === st.key)?.arrivalMs ?? st.arrivalMs);
+  const last = times.length - 1;
+  return Float32Array.from(u, (value) => {
+    const stage = clamp(value, 0, 1) * last;
+    const k = Math.min(last - 1, Math.floor(stage));
+    return times[k] + (times[k + 1] - times[k]) * (stage - k);
+  });
+}
+
 export function phaseCaptionForKey(key, lang = 'en') {
   const st = STAGE_BY_KEY.get(String(key ?? '').toLowerCase());
   if (!st) return '';
   return lang === 'ru' ? st.phaseRu : st.phaseEn;
+}
+
+/**
+ * The stage the impulse is in at tMs: the last one it has reached, so the 100-170 ms between the arrivals
+ * at the AV node and at the bundle of His are the AV delay. The ventricular muscle (`apex`) holds until the
+ * QRS ends at qrsOffMs; null after that.
+ */
+export function conductionStageAt(nodes, tMs, qrsOffMs = Infinity) {
+  if (!nodes?.length || tMs >= qrsOffMs) return null;
+  let key = nodes[0].key;
+  for (const n of nodes) if (tMs >= n.arrivalMs) key = n.key;
+  return key;
 }
 
 /**
@@ -1395,6 +1443,26 @@ export function solveEikonal(mesh, seeds, { defaultSpeed = 1, blocked = null } =
   return time;
 }
 
+/**
+ * Depolarization of the whole muscle. Atria and ventricles are insulated from each other by the fibrous
+ * skeleton, so each side has its own seeds and the wave does not cross from one to the other; only the
+ * conduction system (whose arrival times are in the ventricular seeds) joins them.
+ * ventricular: Uint8Array, 1 for ventricular muscle. Vertices neither side reaches though nothing blocks
+ * them (leaflets cut off by the border) follow their neighbours.
+ */
+export function solveChambers(mesh, { atria, ventricles, ventricular, blocked = null, defaultSpeed = 1 }) {
+  const n = mesh.vertexCount;
+  const side = (own) => Uint8Array.from({ length: n }, (_, i) => (ventricular[i] !== own || blocked?.[i] ? 1 : 0));
+  const time = solveEikonal(mesh, atria, { defaultSpeed, blocked: side(0) });
+  const below = solveEikonal(mesh, ventricles, { defaultSpeed, blocked: side(1) });
+  for (let i = 0; i < n; i++) if (ventricular[i]) time[i] = below[i];
+  const reached = [];
+  for (let i = 0; i < n; i++) if (Number.isFinite(time[i])) reached.push({ vertexIndex: i, timeOffsetMs: time[i] });
+  const rest = solveEikonal(mesh, reached, { defaultSpeed, blocked });
+  for (let i = 0; i < n; i++) if (!Number.isFinite(time[i])) time[i] = rest[i];
+  return time;
+}
+
 /** Rule-based epicardial fibre directions (ported from Heart3DDialog.ComputeFiberDirections). */
 export function computeFiberDirections(mesh, helixAngleDeg = -60) {
   const n = mesh.vertexCount;
@@ -1517,6 +1585,8 @@ export function resolveViewState(caps = {}, state = {}) {
   const wavefront = !!caps.hasConduction && !!state.wavefront;
   const streamlines = !!caps.hasConduction && !!state.streamlines;
   const pathwayGlyph = !!caps.hasConduction && !!state.pathwayGlyph;
+  // The cond_* meshes lie inside the muscle: shown where the view is about them or looks into the heart
+  const showConduction = !!caps.hasConductionMeshes && (mode === 'conduction' || cutaway || xray || pathwayGlyph);
   const scheme = WAVEFRONT_SCHEMES[state.wavefrontScheme] ? state.wavefrontScheme : 'classic';
   const orientation = state.streamlineOrientation === 'fiber' ? 'fiber' : 'propagation';
   const useAuthored = hasAuthoredCutaway && CUT_PRESETS[cutPreset].useAuthoredCutaway;
@@ -1561,6 +1631,7 @@ export function resolveViewState(caps = {}, state = {}) {
     wavefront,
     streamlines,
     pathwayGlyph,
+    showConduction,
     wavefrontScheme: scheme,
     streamlineOrientation: orientation,
   };
@@ -1584,6 +1655,8 @@ const SILHOUETTE_ALPHA = 0.20;
 const XRAY_ALPHA = 0.5;
 const LEADS_FRAME_PADDING = 1.15;
 const INFARCT_BLOCK_THRESHOLD = 0.4;
+const CONDUCTION_GHOST = 0.42;  // how strongly the conduction system shows through the muscle in front of it
+const CONDUCTION_TAIL_MS = 40; // how long a stretch of it glows on after the impulse has passed
 const ZONE_TINT = 0.7;         // how strongly the zone colours cover the muscle
 const MASK_SOFTEN_PX = 3;      // within the atlas's 4 px bleed past its UV islands
 const OCCLUDED_TINT = [0.16, 0.08, 0.12]; // the occluded artery at full infarct (reference R6), linear RGB
@@ -1621,7 +1694,7 @@ export class HeartModelDriver {
 
     // Sidecars
     this.anatomyAnchors = parseAnatomyAnchors(sidecars.anatomy ?? null);
-    this.conductionNodes = normalizeConductionNodes(sidecars.conduction ?? null);
+    this.conductionNodes = resolveConductionNodes(this._conductionLocators(), sidecars.conduction ?? null);
     this.hotspots = Array.isArray(sidecars.hotspots) ? sidecars.hotspots : [];
     this.coronaries = parseCoronaries(sidecars.coronaries ?? null);
     this.infarctTex = sidecars.infarctTex ?? null;
@@ -1675,6 +1748,7 @@ export class HeartModelDriver {
     this._classifyAndSetup();
     this._setupSkinShader();
     this._setupOccludedMaterial();
+    this._setupConductionMeshes();
     this._buildConductionVisuals();
 
     this.last = null;
@@ -1690,11 +1764,23 @@ export class HeartModelDriver {
       dominanceTypes: [...this.territoryRules.dominance.types.keys()],
       defaultDominance: this.territoryRules.dominance.default,
       hasConduction: this.conductionNodes.length >= 2,
+      hasConductionMeshes: this.meshesByRole.conduction.length > 0,
       hasAnatomyPins: this.anatomyAnchors.size > 0,
       hasHotspots: this.hotspots.length > 0,
       hasCoronaries: this.meshesByRole.coronary.length > 0,
       hasBeatClip: !!this.beatClip,
     };
+  }
+
+  /** { key: world position } of the cond_node_* locators in the model. */
+  _conductionLocators() {
+    const out = {};
+    this.root.updateMatrixWorld?.(true);
+    this.root.traverse?.((o) => {
+      if (o.isMesh || !o.name?.startsWith(CONDUCTION_LOCATOR_PREFIX)) return;
+      out[o.name.slice(CONDUCTION_LOCATOR_PREFIX.length)] = [12, 13, 14].map((i) => o.matrixWorld.elements[i]);
+    });
+    return out;
   }
 
   hasTerritoryData() {
@@ -1704,6 +1790,14 @@ export class HeartModelDriver {
   /** The surface of the whole heart: the outer skin and the coronary branches lying on it. */
   wholeSkinMeshes() {
     return [...this.meshesByRole.outer, ...this.meshesByRole.coronary];
+  }
+
+  /**
+   * The surface of the cutaway skin as the artist modelled it. The conduction system was part of it, so it
+   * still counts when the view into the opening is measured; the networks grown on its walls do not.
+   */
+  cutawaySurfaceMeshes() {
+    return [...this.meshesByRole.cutaway, ...this.meshesByRole.conduction.filter((m) => !m.name.endsWith(CONDUCTION_NET_SUFFIX))];
   }
 
   /** The branch codes the model has, in the order of CORONARY_CODES. */
@@ -1773,7 +1867,7 @@ export class HeartModelDriver {
     this.cutawayViewDir = this.meshesByRole.cutaway.length && this.meshesByRole.outer.length
       ? computeCutawayViewDirection(
         surfaceParts(this.wholeSkinMeshes()),
-        surfaceParts(this.meshesByRole.cutaway),
+        surfaceParts(this.cutawaySurfaceMeshes()),
         0.01 * this.heartMaxDim,
       )
       : null;
@@ -1812,8 +1906,9 @@ export class HeartModelDriver {
       }
     }
 
-    // Snapshot original material properties for heart meshes (outer, cutaway, coronary, conduction)
-    for (const role of ['outer', 'cutaway', 'coronary', 'conduction']) {
+    // Snapshot original material properties for heart meshes (the conduction system has materials of its
+    // own that neither X-ray nor a section touches: _setupConductionMeshes)
+    for (const role of ['outer', 'cutaway', 'coronary']) {
       for (const mesh of this.meshesByRole[role]) {
         const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
         for (const m of mats) {
@@ -1967,6 +2062,115 @@ export class HeartModelDriver {
       this.preOcclusionMaterials.set(mesh, mesh.material);
       mesh.material = this.occludedMaterial;
     }
+  }
+
+  /**
+   * The cond_* meshes: bright at rest; while the cycle plays, dim with a glow that runs through them with
+   * the impulse. Each has a faint copy drawn over everything, so what lies inside the muscle shows through.
+   */
+  _setupConductionMeshes() {
+    const { THREE } = this;
+    this.conductionUniforms = { uTime: { value: 0 }, uCycle: { value: 800 }, uPlaying: { value: 0 } };
+    const glow = (material, ghost) => {
+      material.onBeforeCompile = (shader) => {
+        Object.assign(shader.uniforms, this.conductionUniforms);
+        shader.vertexShader = `attribute float arrival;\nvarying float vArrival;\n${shader.vertexShader.replace(
+          '#include <begin_vertex>', '#include <begin_vertex>\nvArrival = arrival;')}`;
+        shader.fragmentShader = `uniform float uTime, uCycle, uPlaying;\nvarying float vArrival;\n${shader.fragmentShader.replace(
+          '#include <color_fragment>',
+          `#include <color_fragment>
+          float _since = uTime - vArrival;
+          _since += uCycle * step(_since, -0.001);
+          float _front = vArrival < 0.0 ? 0.0 : exp(-_since / ${CONDUCTION_TAIL_MS.toFixed(1)});
+          ${ghost
+    ? `diffuseColor.a *= mix(1.0, 0.6 + 1.8 * _front, uPlaying);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.97, 0.8), _front * uPlaying);`
+    : 'diffuseColor.rgb *= mix(1.0, 0.45, uPlaying);'}`,
+        )}`;
+        if (!ghost) {
+          shader.fragmentShader = shader.fragmentShader.replace(
+            '#include <emissivemap_fragment>',
+            `#include <emissivemap_fragment>
+            totalEmissiveRadiance = mix(totalEmissiveRadiance, vec3(1.0, 0.94, 0.7) * _front, uPlaying);`,
+          );
+        }
+      };
+      material.customProgramCacheKey = () => `cardiosim_conduction_${ghost ? 'ghost' : 'solid'}`;
+      return material;
+    };
+    const made = new Map();
+    for (const mesh of this.meshesByRole.conduction) {
+      const source = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
+      if (!made.has(source)) {
+        made.set(source, {
+          solid: glow(source.clone(), false),
+          ghost: glow(new THREE.MeshBasicMaterial({
+            color: source.color, transparent: true, opacity: CONDUCTION_GHOST, depthTest: false, depthWrite: false,
+          }), true),
+        });
+      }
+      const { solid, ghost } = made.get(source);
+      const uv = mesh.geometry.attributes.uv;
+      const count = mesh.geometry.attributes.position.count;
+      const times = uv
+        ? conductionArrivals(Array.from({ length: count }, (_, i) => uv.getX(i)), this.conductionNodes)
+        : new Float32Array(count).fill(-1);
+      mesh.geometry.setAttribute('arrival', new THREE.BufferAttribute(times, 1));
+      mesh.material = solid;
+      mesh.visible = false;
+      const through = new THREE.Mesh(mesh.geometry, ghost);
+      through.name = `${mesh.name}_through`;
+      through.renderOrder = 3;
+      through.raycast = () => {};
+      if (mesh.morphTargetInfluences) through.morphTargetInfluences = mesh.morphTargetInfluences; // moves with it
+      mesh.add(through);
+    }
+  }
+
+  /**
+   * Where the impulse enters the ventricular muscle: the points of the Purkinje fibres with their arrival
+   * times, as [{ position, ms }]. Empty for a model without them.
+   */
+  _purkinjeEntries() {
+    const out = [];
+    const v = new this.THREE.Vector3();
+    for (const mesh of this.meshesByRole?.conduction ?? []) {
+      const arrival = mesh.geometry.attributes.arrival;
+      if (!arrival || !/purkinje/i.test(mesh.name)) continue;
+      const pos = mesh.geometry.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        out.push({ position: [v.x, v.y, v.z], ms: arrival.getX(i) });
+      }
+    }
+    return out;
+  }
+
+  /**
+   * 1 for ventricular muscle, per point of a flat xyz array; null without a territory atlas. The zones
+   * cover exactly the ventricles of the outer skin (asset-spec §6), and a point anywhere in the wall
+   * belongs with the outer surface nearest to it.
+   */
+  _ventricularMask(positions) {
+    if (!this.hasTerritoryData()) return null;
+    const { data, width, height, channels = 4 } = this.territoryPixels;
+    const points = [], zone = [];
+    const v = new this.THREE.Vector3();
+    for (const mesh of this.meshesByRole.outer) {
+      const pos = mesh.geometry.attributes.position, uv = mesh.geometry.attributes.uv;
+      if (!uv || /vein/i.test(mesh.name)) continue;
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+        const x = Math.min(width - 1, Math.floor((uv.getX(i) - Math.floor(uv.getX(i))) * width));
+        const y = Math.min(height - 1, Math.floor((uv.getY(i) - Math.floor(uv.getY(i))) * height));
+        const k = (y * width + x) * channels;
+        points.push(v.x, v.y, v.z);
+        zone.push(data[k] | data[k + 1] | data[k + 2] ? 1 : 0);
+      }
+    }
+    if (!points.length) return null;
+    const nearest = nearestPointFinder(points);
+    return Uint8Array.from({ length: positions.length / 3 }, (_, i) => zone[nearest(positions[i * 3], positions[i * 3 + 1], positions[i * 3 + 2])]);
   }
 
   _buildConductionVisuals() {
@@ -2124,19 +2328,34 @@ export class HeartModelDriver {
       if (anyBlocked) blocked = blk;
     }
 
-    const seeds = [];
-    for (const node of this.conductionNodes) {
-      const v = surf.nearestVertex(node.anchor);
-      if (v < 0) continue;
-      const gap = Math.hypot(
-        node.anchor[0] - surf.positions[v * 3],
-        node.anchor[1] - surf.positions[v * 3 + 1],
-        node.anchor[2] - surf.positions[v * 3 + 2],
-      );
-      seeds.push({ vertexIndex: v, timeOffsetMs: node.arrivalMs + gap / defaultSpeed });
-    }
+    const nearest = nearestPointFinder(surf.positions);
+    const seedsAt = (entries) => {
+      const first = new Map(); // vertex -> earliest arrival there
+      for (const { position: [x, y, z], ms } of entries) {
+        const v = nearest(x, y, z);
+        if (v < 0) continue;
+        const gap = Math.hypot(x - surf.positions[v * 3], y - surf.positions[v * 3 + 1], z - surf.positions[v * 3 + 2]);
+        const at = ms + gap / defaultSpeed;
+        if (!(first.get(v) <= at)) first.set(v, at);
+      }
+      return [...first].map(([vertexIndex, timeOffsetMs]) => ({ vertexIndex, timeOffsetMs }));
+    };
+    const fromNodes = (keep) => seedsAt(this.conductionNodes.filter(keep).map((n) => ({ position: n.anchor, ms: n.arrivalMs })));
 
-    const weldedTimes = solveEikonal(surf, seeds, { defaultSpeed, blocked });
+    // With the modelled conduction system the atria light from the SA node, and the ventricles only
+    // through the Purkinje fibres. A model without it has its seven nodes as seeds on one surface.
+    const purkinje = this._purkinjeEntries();
+    const ventricular = purkinje.length ? this._ventricularMask(surf.positions) : null;
+    let seeds, weldedTimes;
+    if (ventricular) {
+      const atria = fromNodes((n) => n.key === 'sa');
+      const ventricles = seedsAt(purkinje).filter((sd) => ventricular[sd.vertexIndex]);
+      seeds = [...atria, ...ventricles];
+      weldedTimes = solveChambers(surf, { atria, ventricles, ventricular, blocked, defaultSpeed });
+    } else {
+      seeds = fromNodes(() => true);
+      weldedTimes = solveEikonal(surf, seeds, { defaultSpeed, blocked });
+    }
     const meshTimes = new Map();
     for (const snap of snapshots) {
       const count = snap.world.length / 3;
@@ -2159,11 +2378,11 @@ export class HeartModelDriver {
           pointTimes.push(weldedTimes[w]);
         }
       }
-      const nearest = nearestPointFinder(points);
+      const under = nearestPointFinder(points);
       for (const { mesh, world } of vessels) {
         const times = new Float32Array(world.length / 3);
         for (let i = 0; i < times.length; i++) {
-          const k = nearest(world[i * 3], world[i * 3 + 1], world[i * 3 + 2]);
+          const k = under(world[i * 3], world[i * 3 + 1], world[i * 3 + 2]);
           times[i] = k < 0 ? Infinity : pointTimes[k];
         }
         meshTimes.set(mesh, times);
@@ -2313,6 +2532,7 @@ export class HeartModelDriver {
     for (const m of this.meshesByRole.outer) m.visible = r.showOuterSkin;
     for (const m of this.meshesByRole.cutaway) m.visible = r.showCutawaySkin;
     for (const m of this.meshesByRole.coronary) m.visible = r.showCoronaries;
+    for (const m of this.meshesByRole.conduction) m.visible = r.showConduction;
     for (const m of this.meshesByRole.silhouette) m.visible = r.leadsScheme;
     for (const m of this.meshesByRole.leads) m.visible = r.leadsScheme;
 
@@ -2337,7 +2557,7 @@ export class HeartModelDriver {
     this._applyHighlight(r.coronary);
 
     // 4. Streamlines & static conduction pathway glyph
-    this.pathwayGroup.visible = r.pathwayGlyph;
+    this.pathwayGroup.visible = r.pathwayGlyph && !r.showConduction; // a model with cond_* shows those
     if (this.streamlineLines) {
       this.streamlineLines.visible = r.streamlines && !!sol;
     }
@@ -2390,16 +2610,22 @@ export class HeartModelDriver {
       this.mixer.update(0);
     }
 
+    this.conductionUniforms.uTime.value = tMs;
+    this.conductionUniforms.uCycle.value = cycleMs;
+    this.conductionUniforms.uPlaying.value = playing ? 1 : 0;
+
     let phaseText = '';
     if (playing && this.capabilities.hasConduction) {
       const sample = sampleConduction(this.conductionNodes, tMs);
-      if (sample && this.pulseMesh) {
-        this.pulseMesh.position.set(...sample.position);
-        this.pulseMesh.visible = true;
-        phaseText = phaseCaptionForKey(sample.key, lang);
+      if (this.pulseMesh) {
+        if (sample) this.pulseMesh.position.set(...sample.position);
+        this.pulseMesh.visible = !!sample && !r.showConduction; // the modelled system glows along instead
+      }
+      const timing = buildEcgTiming(r.bpm, this.conductionNodes);
+      const stage = conductionStageAt(this.conductionNodes, tMs, timing.qrsOffMs);
+      if (stage) {
+        phaseText = phaseCaptionForKey(stage, lang);
       } else {
-        if (this.pulseMesh) this.pulseMesh.visible = false;
-        const timing = buildEcgTiming(r.bpm, this.conductionNodes);
         phaseText = tMs < timing.tEndMs
           ? (lang === 'ru' ? 'Реполяризация (T)' : 'Repolarisation (T)')
           : (lang === 'ru' ? 'Диастола' : 'Diastole');

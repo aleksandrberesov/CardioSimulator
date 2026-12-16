@@ -18,13 +18,13 @@ each other: S small, M medium, L large.
 | 1 | Set up the PC | S | — | the three checks in section 3 pass |
 | 2 | Inventory of both apps | S | 1 | the "to check" cells in section 2 are filled in |
 | 3 | Build `heart3d.pak` | S | 1 | the script reports every file decrypted; **closes the repository part of stage 7** |
-| 4 | Test model in Windows and Android | S | 1 | results table in section 5 filled in; **unblocks stages 4 and 6** |
+| 4 | Test model in Windows and Android | S | 1 | results table in section 5 filled in; **unblocks stage 6** |
 | 5 | Windows: bring the viewer up to the current set | L | 2 | section 6 checks pass |
 | 6 | Android: move to the shared runtime | L | 2, decision D1 | section 7 checks pass |
 | 7 | Read `heart3d.pak` in Windows, then Android | M | 3, 5, 6 | the apps run with no open `heart.*` files in the release build |
-| 8 | Conduction system and heartbeat | M | 4, and stages 4 and 6 done in `shared/3d` | section 8 |
+| 8 | Conduction system, then heartbeat | M | 4; the heartbeat also needs stage 6 done in `shared/3d` | section 8 |
 
-Do 3 and 4 first: they are short, and 4 is the only thing holding up stages 4 and 6. Steps 5 and 6 are
+Do 3 and 4 first: they are short, and 4 is the only thing holding up stage 6. Steps 5 and 6 are
 independent of each other.
 
 ---
@@ -46,6 +46,7 @@ which was not available when this was written. Step 2 checks them.
 | Wave does not run along the vessel tubes | yes | to check | to check |
 | X-ray opacity 0.5 | yes | yes, per the answers log | yes, per the answers log |
 | Lead axes `leads_axes` | yes (2026-12-15) | no | no |
+| Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | no; the old nodes in `heart.conduction.json` were wrong there too | no |
 | Reading `heart3d.pak` | not planned | no; `EncryptedArchive` already reads the other packs | no; to check which class reads packs (`data/crypto/`) |
 
 Also settle in step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -69,12 +70,12 @@ node --test "shared/3d/runtime/*.test.mjs"
 dotnet --list-sdks
 ```
 
-- The first check lists 11 files, 32.1 MB. It fails if `heart.glb` is only an LFS pointer.
-- The tests: 53 in all, 51 pass, 2 `todo` (stages 4 and 6), 0 fail.
+- The first check lists 11 files, 32.5 MB. It fails if `heart.glb` is only an LFS pointer.
+- The tests: 61 in all, 60 pass, 1 `todo` (stage 6), 0 fail.
 - `dotnet` lists an 8.0 SDK, and `Win\src\CardioSimulator.Core` exists.
 
 **Copy the test model from the Mac:** the whole folder `shared/3d/build/probe/` (about 35 MB), to the same place
-here. It is not in git. Its `heart.glb` has SHA-256 `2df9efb00ffd16f5…`. With Blender
+here, again if it was copied before 2026-12-16. It is not in git. Its `heart.glb` has SHA-256 `98aceda05693e959…`. With Blender
 5.3 on the PC it can be built instead: `build_heart.py -- --probe`.
 
 ---
@@ -88,7 +89,7 @@ python shared\3d\tools\pack-heart3d.py
 It writes `Data\CurrentPackages\heart3d.pak` and reads it back through ContentPacker. So far the script has only
 run against a stand-in for ContentPacker, so watch two things on this first real run: that it finds or builds
 ContentPacker, and that its listing check accepts the output of `verify`. Build the pack again whenever the set
-changes, at the latest after stages 4 and 6.
+changes, at the latest after stage 6.
 
 Files are at the root of the pack: `heart.manifest.json`, the model, and what `files` in the manifest names.
 
@@ -98,22 +99,22 @@ Files are at the root of the pack: `heart.manifest.json`, the model, and what `f
 
 Load `shared\3d\build\probe\heart.glb` as a model in Settings, in the Windows app and on a real Android device (if
 Android has no such setting, put it in place of `heart.glb` in the assets of a debug build).
-It is the normal model plus crude trial versions of what stages 4 and 6 will add. Only the file format is being
-tested, not how it looks.
+It is the normal model, with the real conduction system of stage 4, plus a crude trial version of the heartbeat that
+stage 6 will add. Only the file format is being tested, not how the heartbeat looks.
 
 | # | Check | Windows | Android | If it fails |
 |---|---|---|---|---|
 | 1 | The model loads, textures in place | | | stop: compare with the normal `heart.glb` first |
-| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 18 meshes | | | stage 6 needs another way to move the heart in that app: the app applies the morph offsets itself, or a skeleton (the alternative in Р5) |
+| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 28 meshes | | | stage 6 needs another way to move the heart in that app: the app applies the morph offsets itself, or a skeleton (the alternative in Р5) |
 | 3 | All layers move together; arteries stay on the wall | | | note which mesh stays behind |
-| 4 | The 7 empties `cond_node_sa … cond_node_apex` arrive by name, with positions | | | stage 4 keeps `heart.conduction.json` as the source of the path in that app |
-| 5 | The yellow tube `cond_probe_path` is bright (the Windows importer reads base colour only, no emission) | | | the app sets its own bright material for `cond_*` |
+| 4 | The 7 empties `cond_node_sa … cond_node_apex` arrive by name, with positions | | | that app takes the path from `heart.conduction.json`, which holds the same places |
+| 5 | The yellow `cond_*` meshes are bright (the Windows importer reads base colour only, no emission) and keep their UV map | | | the app sets its own bright material for `cond_*`; without UV it cannot light them in step with the impulse |
 | 6 | Arteries disappear in the cutaway view | | | fixed in step 5 or 6 |
 | 7 | Leads view: axes visible, in the theme's ink like the rings; scheme framed well | | | fixed in step 5 or 6 |
 | 8 | Android: smooth enough, no out-of-memory on the weakest supported device | — | | note the device; texture compression becomes a task |
 
-Checks 1–5 decide stages 4 and 6. A failure there is a result, not a blocker: write it down and the stage is
-built the other way. Put the filled table here and one line in the answers log, §4.
+Checks 2 and 3 decide stage 6, checks 4 and 5 step 8. A failure there is a result, not a blocker: write it down and
+the stage is built the other way. Put the filled table here and one line in the answers log, §4.
 
 ---
 
@@ -130,7 +131,8 @@ runtime, not from prose: the functions below are small and free of Three.js.
 | 4 | Zones and infarct by artery, with all rules of 2026-12-15 | `parseTerritories`, `parseTerritoryRules`, `occlusionEffect`, `buildZoneMask`, `softenMask` | branch areas (`parent`), right or left supply (`dominance`), `extraLeads` for LM; not shown on the cutaway skin |
 | 5 | TIMI 0–3 | `timiSeverity` | 1 / 0.85 / 0.5 / 0, multiplied by the infarct slider; scar blocks the wave where mask × progress ≥ 0.4 |
 | 6 | Wave solved on the muscle only; arteries and veins copy the time of the muscle under them | `nearestPointFinder`, commits `21f5f11`, `e1419b6` | otherwise vessels light late or never |
-| 7 | Lead axes | nothing to port: `leads_axes` counts as a lead mesh by name | recolour it for the theme with the rings and labels |
+| 7 | `cond_*` is a role of its own | `classifyMesh`, `cutawaySurfaceMeshes` | unknown names count as outer skin, so until step 8 hide `cond_*`, or it will show in the wrong views and turn the cutaway camera |
+| 8 | Lead axes | nothing to port: `leads_axes` counts as a lead mesh by name | recolour it for the theme with the rings and labels |
 
 **Test values** for `CardioSimulator.Core.Tests`, produced by `occlusionEffect` from the current JSON files. Zones
 of a trunk also include the areas of its branches. The default artery is LAD, the default supply is right.
@@ -191,9 +193,16 @@ files to disk.
 - **Check:** a release build contains no open `heart.*`; the heart looks the same as before; a damaged pack gives a
   message, not a crash.
 
-**Conduction system and heartbeat (step 8).** Starts when stages 4 and 6 are done in `shared/3d`, and follows the
-results of section 5: the path of the wave from `cond_node_*`, the `cond_*` meshes visible in X-ray and cutaway, the
-clip `beat` played in time with the heart rate. On Android it comes with the runtime.
+**Conduction system and heartbeat (step 8).** On Android both come with the runtime. On Windows:
+
+- **Conduction system** (ready in `shared/3d`): show `cond_*` in the cutaway, in X-ray and while conduction plays, also
+  through the muscle in front of it, as `resolveViewState` and `_setupConductionMeshes` do. Light it by the arrival
+  time in its UV map (`conductionArrivals`), in place of the moving ball. Take the phase caption from
+  `conductionStageAt`.
+- **Wave over the muscle:** atria from the SA node, ventricles only from the points of `cond_purkinje_*`
+  (`solveChambers`, `_ventricularMask`). Check at 75 bpm: right atrium about 47 ms, apex 223, right ventricle 238, left
+  ventricle 244.
+- **Heartbeat:** after stage 6, the clip `beat` in time with the heart rate, the way section 5 showed to work.
 
 ---
 

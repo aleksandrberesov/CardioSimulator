@@ -166,7 +166,7 @@ test('§14.4 coronary branches coro_<CODE>_* include LAD, LCX, RCA and match hea
   }
 });
 
-test('§14.5 all 7 cond_node_* locators are present and the cond_* meshes are bright', { todo: 'plan stage 4' }, () => {
+test('§14.5 all 7 cond_node_* locators are present and the cond_* meshes are bright', () => {
   const empties = new Set(gltf.nodes.filter((n) => n.mesh === undefined).map((n) => n.name));
   for (const name of LOCATORS) assert.ok(empties.has(name), `no locator ${name}`);
   const meshes = byRole('conduction');
@@ -178,6 +178,8 @@ test('§14.5 all 7 cond_node_* locators are present and the cond_* meshes are br
     assert.ok(0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45, `${name}: base colour too dark`);
     assert.ok(Math.max(...(mat.emissiveFactor ?? [0, 0, 0])) > 0, `${name}: no emission`);
   }
+  const tris = meshes.reduce((sum, n) => sum + gltf.accessors[meshNamed(n).primitives[0].indices].count / 3, 0);
+  assert.ok(tris <= 50_000, `the conduction system has ${tris} triangles, the budget is 50,000 (plan stage 4)`);
 });
 
 test('§14.6 leads and scaffold are meshes of their own', () => {

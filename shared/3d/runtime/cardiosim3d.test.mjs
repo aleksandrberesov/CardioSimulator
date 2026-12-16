@@ -12,6 +12,8 @@ import {
   CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
   CORONARY_CODES,
+  CONDUCTION_LOCATOR_PREFIX,
+  CONDUCTION_NET_SUFFIX,
   CUT_PRESETS,
   DEFAULT_DOMINANCE,
   DEFAULT_TIMI,
@@ -29,6 +31,8 @@ import {
   classifyMesh,
   computeCutPlaneSpec,
   computeCutawayViewDirection,
+  conductionArrivals,
+  conductionStageAt,
   coronaryCodeOfMesh,
   coronaryLineage,
   ecgSampleAt,
@@ -42,10 +46,12 @@ import {
   parseTerritories,
   parseTerritoryRules,
   phaseCaptionForKey,
+  resolveConductionNodes,
   resolveViewState,
   sampleConduction,
   sampleWavefrontScheme,
   softenMask,
+  solveChambers,
   solveEikonal,
   timiGrade,
   timiSeverity,
@@ -79,6 +85,9 @@ const roleWorldParts = (role) => glb.meshes.filter((m) => classifyMesh(m.name) =
 const branchNames = ['AM_1', 'D1_1', 'D2_1', 'LAD_1', 'LAD_2', 'LAD_3', 'LCX_1', 'LM_1', 'OM1_1', 'OM2_1',
   'PDA_1', 'PLB_1', 'RCA_1', 'RCA_2'].map((s) => `coro_${s}`);
 
+const conductionNames = ['sa_node', 'internodal_1', 'internodal_2', 'av_node', 'his', 'bundle_right', 'bundle_left',
+  'purkinje_right', 'purkinje_left', 'purkinje_right_net', 'purkinje_left_net'].map((s) => `cond_${s}`);
+
 // ----------------------------------------------------------------------------- mesh classification
 
 test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
@@ -92,6 +101,7 @@ test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
     leads_labels: 'leads',
     scaffold_silhouette: 'silhouette',
     ...Object.fromEntries(branchNames.map((n) => [n, 'coronary'])),
+    ...Object.fromEntries(conductionNames.map((n) => [n, 'conduction'])),
   });
 });
 
@@ -564,6 +574,103 @@ test('normalizeConductionNodes parses heart.conduction.json into 7 ordered stage
   assert.match(phaseCaptionForKey('av', 'ru'), /Сегмент PR/);
 });
 
+/** Arrival times (ms) and world positions of the vertices of a cond_* mesh of heart.glb. */
+function conductionVertices(name, nodes = normalizeConductionNodes(conductionRaw)) {
+  const prim = glb.meshes.find((m) => m.name === name).primitives[0];
+  const uv = readAccessor(prim.attributes.TEXCOORD_0);
+  const [part] = meshWorldParts(name);
+  const points = [];
+  for (let i = 0; i < part.positions.length; i += 3) points.push(transformPoint(part.matrix, ...part.positions.subarray(i, i + 3)));
+  return { points, times: conductionArrivals(Array.from({ length: points.length }, (_, i) => uv[i * 2]), nodes) };
+}
+const distance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+
+test('resolveConductionNodes: places from the locators, heart.conduction.json overrides them', () => {
+  const locators = Object.fromEntries(['apex', 'sa', 'av'].map((key, i) => [key, [i, 0, 0]]));
+  const plain = resolveConductionNodes(locators, null);
+  assert.deepEqual(plain.map((n) => [n.key, n.arrivalMs]), [['sa', 0], ['av', 100], ['apex', 245]], 'times of the template');
+  assert.equal(plain[0].labelRu, 'СА-узел');
+  const moved = resolveConductionNodes(locators, [{ key: 'av', anchor: [9, 9, 9], arrivalMs: 120 }]);
+  assert.deepEqual(moved.map((n) => [n.key, n.anchor[0], n.arrivalMs]), [['sa', 1, 0], ['av', 9, 120], ['apex', 0, 245]]);
+  assert.deepEqual(resolveConductionNodes({}, conductionRaw), normalizeConductionNodes(conductionRaw), 'a model without locators');
+  assert.deepEqual(resolveConductionNodes(null, null), []);
+});
+
+test('resolveViewState shows the conduction system where the view is about it or looks into the heart', () => {
+  const caps = { hasConduction: true, hasConductionMeshes: true, hasAuthoredCutaway: true, hasScaffold: true };
+  const shown = (state, c = caps) => resolveViewState(c, state).showConduction;
+  assert.equal(shown({ mode: 'conduction' }), true);
+  assert.equal(shown({ mode: 'anatomy', cutaway: true }), true);
+  assert.equal(shown({ mode: 'acs', xray: true }), true);
+  assert.equal(shown({ mode: 'anatomy', pathwayGlyph: true }), true);
+  assert.equal(shown({ mode: 'anatomy' }), false);
+  assert.equal(shown({ mode: 'leads', leadsScheme: true }), false);
+  assert.equal(shown({ mode: 'conduction' }, { hasConduction: true }), false, 'a model without cond_* meshes');
+});
+
+test('conductionArrivals reads the arrival time of a vertex from U, between the stages', () => {
+  const times = [...conductionArrivals([0, 1 / 6, 2 / 6, 2.5 / 6, 1, 1.2, -1])];
+  [0, 60, 100, 135, 245, 245, 0].forEach((ms, i) => near(times[i], ms, 1e-3));
+  near(conductionArrivals([2 / 6], [{ key: 'av', arrivalMs: 130 }])[0], 130, 1e-3); // heart.conduction.json decides
+});
+
+test('the nodes of heart.conduction.json are the locators of heart.glb and lie on the parts they name', () => {
+  const nodes = new Map(normalizeConductionNodes(conductionRaw).map((n) => [n.key, n]));
+  const locators = glb.nodes.filter((n) => n.name?.startsWith(CONDUCTION_LOCATOR_PREFIX));
+  assert.equal(locators.length, 7);
+  for (const l of locators) {
+    const node = nodes.get(l.name.slice(CONDUCTION_LOCATOR_PREFIX.length));
+    assert.ok(distance(l.translation, node.anchor) < 1e-5, `${l.name} differs from heart.conduction.json`);
+  }
+  const parts = {
+    sa: ['cond_sa_node'], atria: ['cond_internodal_1'], av: ['cond_av_node'], his: ['cond_his'],
+    bundles: ['cond_his', 'cond_bundle_right', 'cond_bundle_left'], purkinje: ['cond_bundle_right', 'cond_bundle_left'], apex: ['cond_purkinje_left'],
+  };
+  for (const [key, names] of Object.entries(parts)) {
+    const d = Math.min(...names.flatMap((n) => conductionVertices(n).points.map((p) => distance(p, nodes.get(key).anchor))));
+    assert.ok(d < 0.0025, `${key} is ${(d * 1000).toFixed(1)} mm from ${names}`);
+  }
+  // The SA node belongs to the right atrium, below the superior vena cava (the old file had it left of the aorta).
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const sa = nodes.get('sa').anchor, svc = pins.get('svc').position;
+  assert.ok(sa[0] < -0.02 && sa[1] < svc[1] && distance(sa, svc) < 0.04, 'the SA node is not by the superior vena cava');
+});
+
+test('the impulse runs through the cond_* meshes of heart.glb in order and without a jump', () => {
+  const range = (name) => { const { times } = conductionVertices(name); return [Math.min(...times), Math.max(...times)]; };
+  const expected = {
+    cond_sa_node: [0, 0], cond_internodal_1: [0, 100], cond_internodal_2: [0, 100], cond_av_node: [100, 170], cond_his: [170, 190],
+    cond_bundle_right: [190, 210], cond_bundle_left: [190, 210],
+  };
+  for (const [name, [from, to]] of Object.entries(expected)) {
+    const [a, b] = range(name);
+    assert.ok(Math.abs(a - from) < 1 && Math.abs(b - to) < 1, `${name}: ${a.toFixed(0)}-${b.toFixed(0)} ms, expected ${from}-${to}`);
+  }
+  for (const side of ['right', 'left']) {
+    near(range(`cond_purkinje_${side}`)[0], 210, 0.5);
+    const [from, to] = range(`cond_purkinje_${side}_net`);
+    assert.ok(from >= 190 && to <= 245.01, `the ${side} network: ${from}-${to} ms`); // some of it leaves the bundles
+  }
+  assert.ok(Math.max(...['right', 'left'].flatMap((s) => [range(`cond_purkinje_${s}`)[1], range(`cond_purkinje_${s}_net`)[1]])) > 244);
+});
+
+test('solveChambers: the wave does not cross from the atria to the ventricles, only their own seeds light them', () => {
+  // a strip of 21 x 2 points, 1 mm apart; the right half is ventricle
+  const positions = [], triangles = [];
+  for (let i = 0; i <= 20; i++) positions.push(i, 0, 0, i, 1, 0);
+  for (let i = 0; i < 20; i++) triangles.push(i * 2, i * 2 + 2, i * 2 + 1, i * 2 + 1, i * 2 + 2, i * 2 + 3);
+  const { mesh } = SurfaceMesh.weld(new Float32Array(positions), new Int32Array(triangles), 1e-4);
+  const at = (x) => mesh.nearestVertex([x, 0, 0]);
+  const ventricular = Uint8Array.from({ length: mesh.vertexCount }, (_, i) => (mesh.positions[i * 3] > 10.5 ? 1 : 0));
+  const seeds = { atria: [{ vertexIndex: at(0), timeOffsetMs: 0 }], ventricles: [{ vertexIndex: at(20), timeOffsetMs: 210 }] };
+  const time = solveChambers(mesh, { ...seeds, ventricular });
+  near(time[at(10)], 10, 1e-3);
+  near(time[at(20)], 210, 1e-3);
+  near(time[at(11)], 219, 1e-3); // 1 mm from a lit atrium, and still the last to light
+  const blocked = Uint8Array.from({ length: mesh.vertexCount }, (_, i) => (mesh.positions[i * 3] === 15 ? 1 : 0));
+  assert.equal(solveChambers(mesh, { ...seeds, ventricular, blocked })[at(15)], Infinity, 'scar stays dark');
+});
+
 test('sampleConduction interpolates along pathway and returns null after apex', () => {
   const nodes = normalizeConductionNodes(conductionRaw);
   const s0 = sampleConduction(nodes, 0);
@@ -576,6 +683,16 @@ test('sampleConduction interpolates along pathway and returns null after apex', 
 
   assert.equal(sampleConduction(nodes, 245), null);
   assert.equal(sampleConduction(nodes, 400), null);
+});
+
+test('conductionStageAt names the stage the impulse is in, so the caption agrees with the glow and the ECG', () => {
+  const nodes = normalizeConductionNodes(conductionRaw);
+  const { qrsOffMs } = buildEcgTiming(75, nodes);
+  const at = (ms) => conductionStageAt(nodes, ms, qrsOffMs);
+  assert.deepEqual([0, 59, 60, 100, 169, 170, 190, 210, 244, 245, 299].map(at),
+    ['sa', 'sa', 'atria', 'av', 'av', 'his', 'bundles', 'purkinje', 'purkinje', 'apex', 'apex']);
+  assert.equal(at(qrsOffMs), null);
+  assert.equal(conductionStageAt([], 10), null);
 });
 
 test('buildEcgTiming anchors R peak to apex and ecgSampleAt is strictly periodic', () => {
@@ -737,7 +854,9 @@ test('areaWeightedCentroid and computeCutawayViewDirection point at the missing 
 
 test('computeCutawayViewDirection looks into the opening of the cutaway skin of heart.glb', () => {
   const wholeSkin = [...roleWorldParts('outer'), ...roleWorldParts('coronary')]; // as the driver takes it
-  const dir = computeCutawayViewDirection(wholeSkin, roleWorldParts('cutaway'), 0.001);
+  // as HeartModelDriver.cutawaySurfaceMeshes(): the artist's conduction network was part of that skin
+  const network = conductionNames.filter((n) => !n.endsWith(CONDUCTION_NET_SUFFIX)).flatMap(meshWorldParts);
+  const dir = computeCutawayViewDirection(wholeSkin, [...roleWorldParts('cutaway'), ...network], 0.001);
   assert.ok(dir, 'the cutaway skin should differ from the outer skin by a removed wall');
   near(Math.hypot(...dir), 1, 1e-9);
   // Heart3DDialog.ComputeCutawayViewDirection gives about (0.83, 0.38, 0.40) for this model; the
@@ -834,7 +953,7 @@ test('nearestPointFinder agrees with a brute-force search', () => {
  * The driver's own wavefront solve on the whole skin of heart.glb, with just enough of Three.js
  * stood in for it. Returns the meshes (in wholeSkinMeshes() order) and solve(meshes, infarct).
  */
-function wholeSkinSolver(maskPixels = null) {
+function wholeSkinSolver(maskPixels = null, { conduction = false } = {}) {
   class Vector3 {
     fromBufferAttribute(a, i) { [this.x, this.y, this.z] = a.at(i); return this; }
     applyMatrix4(m) { [this.x, this.y, this.z] = transformPoint(m.elements, this.x, this.y, this.z); return this; }
@@ -877,6 +996,22 @@ function wholeSkinSolver(maskPixels = null) {
     conductionNodes: normalizeConductionNodes(conductionRaw),
     heartMaxDim: Math.max(...high.map((v, k) => v - low[k])),
   });
+  if (conduction) {
+    const outer = meshes.filter((m) => classifyMesh(m.name) === 'outer');
+    driver.meshesByRole = {
+      outer,
+      conduction: conductionNames.map((name) => {
+        const [part] = meshWorldParts(name);
+        return {
+          name,
+          matrixWorld: { elements: part.matrix },
+          geometry: { attributes: { position: attribute(part.positions, 3), arrival: attribute(conductionVertices(name).times, 1) } },
+        };
+      }),
+    };
+    driver.territoryZones = parseTerritories(territoriesRaw);
+    driver.territoryPixels = territoryAtlas();
+  }
   return { meshes, solve: (list, infarct) => driver._solveWavefrontFor(list, infarct, 'propagation') };
 }
 
@@ -940,4 +1075,24 @@ test('an infarct from the occluded artery blocks the wave in that artery\'s terr
   assert.ok(dark.LAD.size > 100 && dark.RCA.size > 100, `blocked vertices: LAD ${dark.LAD.size}, RCA ${dark.RCA.size}`);
   const both = [...dark.LAD].filter((i) => dark.RCA.has(i)).length;
   assert.ok(both < 0.05 * Math.min(dark.LAD.size, dark.RCA.size), `${both} vertices dark for both arteries`);
+});
+
+test('the wave over heart.glb: atria in the P wave, ventricles in the QRS from the apex to the base', () => {
+  const { meshes, solve } = wholeSkinSolver(null, { conduction: true });
+  const muscle = meshes.find((m) => m.name === 'heart_real_myocardium');
+  const times = solve(meshes, 0).meshTimes.get(muscle);
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const at = (key) => {
+    const target = pins.get(key).position;
+    let best = -1, bestD = Infinity;
+    muscle.world.forEach((p, i) => { const d = distance(p, target); if (d < bestD) { bestD = d; best = i; } });
+    return times[best];
+  };
+  for (const key of ['right_atrium', 'left_atrium']) assert.ok(at(key) > 20 && at(key) < 100, `${key} lights at ${at(key)} ms`);
+  const timing = buildEcgTiming(75, normalizeConductionNodes(conductionRaw));
+  for (const key of ['right_ventricle', 'left_ventricle', 'apex']) {
+    assert.ok(at(key) >= timing.qrsOnMs && at(key) <= timing.qrsOffMs, `${key} lights at ${at(key)} ms, the QRS is ${timing.qrsOnMs}-${timing.qrsOffMs}`);
+  }
+  assert.ok(at('apex') < at('left_ventricle') && at('left_ventricle') < at('lcx'), 'apex, free wall, then the base by the circumflex');
+  assert.ok(times.filter((t) => !Number.isFinite(t)).length < 0.01 * times.length, 'hardly anything stays dark');
 });

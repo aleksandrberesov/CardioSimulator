@@ -9,11 +9,12 @@ from dataclasses import dataclass, field
 
 import bpy
 
-from . import config, coronaries, layout, leads, naming, probe
+from . import conduction, config, coronaries, layout, leads, naming, probe
 from .config import BuildError
 
-STAGES = ("layout", "parts", "coronaries", "leads")
-GENERATORS = {"parts": naming.build_parts, "coronaries": coronaries.build, "leads": leads.build}  # stage -> fn(cfg, cols) -> notes; "layout" is ensure_layout()
+STAGES = ("layout", "parts", "coronaries", "conduction", "leads")
+GENERATORS = {"parts": naming.build_parts, "coronaries": coronaries.build,
+              "conduction": conduction.build, "leads": leads.build}  # stage -> fn(cfg, cols) -> notes; "layout" is ensure_layout()
 
 
 @dataclass
