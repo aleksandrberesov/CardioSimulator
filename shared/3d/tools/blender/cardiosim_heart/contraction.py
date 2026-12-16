@@ -23,9 +23,11 @@ beat.py reads):
 
     "ventricles"  {"descent_mm", "reach_mm", "twist_deg": [at the valves, at the apex],
                    "chambers": [{"what", "from", "to", "radius_mm": [at from, at to],
-                                "inward_mm": [at from, at to]}]}
+                                "inward_mm": [at from, at to], "wall_fade"}]}
                   a chamber is a line through the middle of its cavity, from the plane of the valves to the
-                  apex; "radius_mm" is the size of the cavity and "inward_mm" how far its inner surface moves
+                  apex; "radius_mm" is the size of the cavity and "inward_mm" how far its inner surface moves;
+                  beyond that surface the motion fades as distance^-wall_fade: 1 would keep the area of the wall
+                  across the axis, and more makes the wall thicker, as it must get when the ventricle shortens
     "atria"       {"filling", "chambers": [{"what", "from", "to", "radius_mm", "inward_mm"}]}
     "fixed"       [{"what", "from", "to", "radius_mm", "fade_mm"}]: what does not move, such as the open ends
                   of the great veins; the motion fades in over "fade_mm" around it
@@ -37,9 +39,9 @@ import numpy as np
 
 ATRIAL, VENTRICULAR = "atrial_systole", "ventricular_systole"
 KEYS = (ATRIAL, VENTRICULAR)
-SHARPNESS = 3          # how sharply the motion of a ventricle's wall turns over at its inner surface
-WALL_DECAY = 1.5       # it fades as distance^-1.5 beyond that; -1 would keep the area of the wall
+SHARPNESS = 2          # how sharply the motion of a ventricle's wall turns over at its inner surface
 VALVE_BLEND_M = 0.012  # the walls' own motion fades out over this much either side of the valves
+APEX_FADE = 0.55       # and from here (valves 0, apex 1) to the apex, which stays; a shorter fade dents the tip
 DERIVATIVE_STEP_M = 1e-5
 
 
@@ -97,6 +99,7 @@ class Line:
     b: np.ndarray
     radius: tuple[float, float]
     inward: tuple[float, float] = (0.0, 0.0)
+    fade: float = 1.0
 
     def along(self, P: np.ndarray) -> np.ndarray:
         """0 at a .. 1 at b, the place on the line nearest to each point."""
@@ -111,7 +114,8 @@ class Line:
 def _ventricle(e: dict, where: str) -> Line:
     r, d = _pair(e.get("radius_mm"), f"{where}.radius_mm"), _pair(e.get("inward_mm"), f"{where}.inward_mm")
     return Line(_point(e.get("from"), f"{where}.from"), _point(e.get("to"), f"{where}.to"),
-                (r[0] / 1000, r[1] / 1000), (d[0] / 1000, d[1] / 1000))
+                (r[0] / 1000, r[1] / 1000), (d[0] / 1000, d[1] / 1000),
+                _number(e.get("wall_fade"), f"{where}.wall_fade"))
 
 
 def _atrium(e: dict, where: str) -> Line:
@@ -177,11 +181,14 @@ class Contraction:
         height = rel @ self.u
         below = self.below_valves(P)
         apex = self.length - (height - below)  # how far below the valves the apex is, measured at this place
-        down = np.where(below > 0, 1 - smoothstep(0.0, 1.0, below / apex), smoothstep(-self.reach, 0.0, below))
+        # 1 at the valves, level there, and fading early enough for the side walls not to bulge over the apex
+        left = np.clip(1 - below / apex, 0.0, 1.0)
+        down = np.where(below > 0, left ** 3 * (4 - 3 * left), smoothstep(-self.reach, 0.0, below))
         out = (self.descent * down)[:, None] * self.u
 
-        walls = smoothstep(-VALVE_BLEND_M, VALVE_BLEND_M, below)
-        n, p = SHARPNESS, WALL_DECAY
+        valves = smoothstep(-VALVE_BLEND_M, VALVE_BLEND_M, below)
+        walls = valves * (1 - smoothstep(APEX_FADE, 1.0, below / apex))
+        n = SHARPNESS
         for line in self.ventricles:
             # Across the axis only: the place in the middle of the cavity at the height of the point.
             ab = line.b - line.a
@@ -191,11 +198,11 @@ class Contraction:
             radius = line.radius[0] + (line.radius[1] - line.radius[0]) * t
             inward = line.inward[0] + (line.inward[1] - line.inward[0]) * t
             s = np.linalg.norm(off, axis=1) / radius
-            pull = 2 ** (1 / n) / (1 + s ** (n * (1 + p))) ** (1 / n)  # x s: 1 at the inner surface, s = 1
+            pull = 2 ** (1 / n) / (1 + s ** (n * (1 + line.fade))) ** (1 / n)  # x s: 1 at the inner surface, s = 1
             out -= (inward / radius * pull * walls)[:, None] * off
 
         turn = self.twist[0] + (self.twist[1] - self.twist[0]) * smoothstep(0.0, 1.0, below / apex)
-        out += (turn * walls)[:, None] * np.cross(self.u, rel)
+        out += (turn * valves)[:, None] * np.cross(self.u, rel)
         return out
 
     def _atrial(self, P: np.ndarray) -> np.ndarray:

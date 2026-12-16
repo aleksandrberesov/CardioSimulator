@@ -135,9 +135,9 @@
       "reach_mm": 42,
       "twist_deg": [-3, 6],
       "chambers": [
-        { "what": "left ventricle", "from": [0.0025, -0.0008, -0.013], "to": [0.0427, -0.0349, 0.0252], "radius_mm": [18, 7], "inward_mm": [5.5, 1.5] },
-        { "what": "right ventricle, inlet", "from": [-0.0265, -0.0139, 0.0041], "to": [0.0257, -0.0359, 0.0411], "radius_mm": [12, 5], "inward_mm": [4.5, 0.7] },
-        { "what": "right ventricle, front", "from": [-0.0189, 0.0075, 0.0153], "to": [0.0268, -0.0328, 0.0427], "radius_mm": [12, 5], "inward_mm": [3.5, 0.7] }
+        { "what": "left ventricle", "from": [0.0025, -0.0008, -0.013], "to": [0.0427, -0.0349, 0.0252], "radius_mm": [21, 10], "inward_mm": [5.9, 1.9], "wall_fade": 5.1 },
+        { "what": "right ventricle, inlet", "from": [-0.0265, -0.0139, 0.0041], "to": [0.0257, -0.0359, 0.0411], "radius_mm": [12.9, 5.4], "inward_mm": [5, 0.6], "wall_fade": 1.9 },
+        { "what": "right ventricle, front", "from": [-0.0189, 0.0075, 0.0153], "to": [0.0268, -0.0328, 0.0427], "radius_mm": [16, 9], "inward_mm": [5.2, 0.6], "wall_fade": 1.9 }
       ]
     },
     "atria": {

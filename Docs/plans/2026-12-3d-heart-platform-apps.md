@@ -72,7 +72,7 @@ dotnet --list-sdks
 ```
 
 - The first check lists 11 files, 36.1 MB. It fails if `heart.glb` is only an LFS pointer.
-- The tests: 68 in all, 68 pass, 0 fail.
+- The tests: 69 in all, 69 pass, 0 fail.
 - `dotnet` lists an 8.0 SDK, and `Win\src\CardioSimulator.Core` exists.
 
 There is no separate test model any more: since stage 6 (2026-12-16) `shared/3d/heart.glb` itself has the heartbeat

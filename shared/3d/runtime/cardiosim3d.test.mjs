@@ -775,21 +775,31 @@ test('BEAT_CLIP is the timing heart.glb was built with, and the ventricles are s
 
 test('the layers of the heart move as one: the arteries, veins and fibres stay on the muscle', () => {
   const meshes = beatingMeshes();
-  for (const [skin, layers] of [['heart_real_myocardium', /^(coro_|heart_real_veins)/], ['heart_cutaway_myocardium', /^cond_/]]) {
+  // [muscle, what lies on it, how near to count as on it, how far it may come apart]. The vessels lie on the
+  // outer surface. Parts of the conduction system run inside the wall, which stretches as it thickens, so
+  // only the fibres right on its surface are compared; they follow the wall along the middle of the tube
+  // (beat.py), which is up to 0.8 mm from its side.
+  for (const [skin, layers, on, limit] of [
+    ['heart_real_myocardium', /^(coro_|heart_real_veins)/, 0.0015, 0.0012],
+    ['heart_cutaway_myocardium', /^cond_/, 0.0005, 0.0008],
+  ]) {
+    let compared = 0;
     const muscle = meshes.find((m) => m.name === skin);
     const nearest = nearestPointFinder(muscle.rest);
     for (const layer of meshes.filter((m) => layers.test(m.name))) {
-      for (let i = 0; i < layer.rest.length / 3; i += 7) {
+      for (let i = 0; i < layer.rest.length / 3; i += 5) {
         const p = [0, 1, 2].map((c) => layer.rest[i * 3 + c]);
         const at = nearest(...p);
         const gap = Math.hypot(...p.map((v, c) => v - muscle.rest[at * 3 + c]));
-        if (gap > 0.0015) continue; // not on the surface here
+        if (gap > on) continue; // not on the surface here
+        compared++;
         for (const key of ['atrial', 'ventricular']) {
           const apart = Math.hypot(...[0, 1, 2].map((c) => layer[key][i * 3 + c] - muscle[key][at * 3 + c]));
-          assert.ok(apart < 0.0012, `${layer.name} comes ${(apart * 1000).toFixed(1)} mm apart from ${skin} (${key})`);
+          assert.ok(apart < limit, `${layer.name} comes ${(apart * 1000).toFixed(1)} mm apart from ${skin} (${key})`);
         }
       }
     }
+    assert.ok(compared > 500, `only ${compared} points compared with ${skin}`);
   }
 });
 
@@ -822,6 +832,56 @@ test('in systole the apex and the great vessels stay, the valve plane comes down
   };
   const shrink = 1 - volume('ventricular') / volume();
   assert.ok(shrink > 0.05 && shrink < 0.12, `the outer volume shrinks by ${(shrink * 100).toFixed(1)} %`);
+});
+
+test('in systole the free wall of the left ventricle thickens by 30-45 %, as in a healthy heart', () => {
+  const meshes = beatingMeshes();
+  const outer = meshes.find((m) => m.name === 'heart_real_myocardium');
+  const inner = meshes.find((m) => m.name === 'heart_cutaway_myocardium'); // the outer skin has no inside
+  const { chambers } = buildConfig.beat.ventricles;
+  const sub = (a, b) => a.map((v, i) => v - b[i]), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = (a) => a.map((v) => v / Math.hypot(...a));
+  const along = (a, dir, t) => a.map((v, i) => v + dir[i] * t);
+  const toLine = (p, { from, to }) => {
+    const ab = sub(to, from), t = Math.min(1, Math.max(0, dot(sub(p, from), ab) / dot(ab, ab)));
+    return Math.hypot(...sub(p, along(from, ab, t)));
+  };
+  /** Where the ray meets the mesh at rest, nearest first: [{ t, at: that place in systole }]. */
+  const hits = (mesh, o, dir) => {
+    const out = [];
+    const at = (array, i) => [array[i * 3], array[i * 3 + 1], array[i * 3 + 2]];
+    for (let i = 0; i < mesh.indices.length; i += 3) {
+      const v = [mesh.indices[i], mesh.indices[i + 1], mesh.indices[i + 2]];
+      const [a, b, c] = v.map((k) => at(mesh.rest, k));
+      const e1 = sub(b, a), e2 = sub(c, a), h = cross(dir, e2), det = dot(e1, h);
+      if (Math.abs(det) < 1e-15) continue;
+      const s = sub(o, a), q = cross(s, e1), w1 = dot(s, h) / det, w2 = dot(dir, q) / det, t = dot(e2, q) / det;
+      if (w1 < 0 || w2 < 0 || w1 + w2 > 1 || t <= 0) continue;
+      const moves = v.map((k) => at(mesh.ventricular, k));
+      out.push({ t, at: along(o, dir, t).map((x, c2) => x + moves[0][c2] * (1 - w1 - w2) + moves[1][c2] * w1 + moves[2][c2] * w2) });
+    }
+    return out.sort((x, y) => x.t - y.t);
+  };
+  const left = chambers.find((c) => c.what === 'left ventricle'), right = chambers.filter((c) => c !== left);
+  const { base, apex } = buildConfig.territories.axis;
+  const axis = unit(sub(apex, base)), side = unit(cross(axis, [0, 1, 0])), up = cross(axis, side);
+  const thickening = [];
+  for (const t of [0.2, 0.35, 0.5]) {
+    const middle = along(left.from, sub(left.to, left.from), t);
+    for (let deg = 0; deg < 360; deg += 20) {
+      const a = (deg * Math.PI) / 180;
+      const dir = side.map((v, i) => v * Math.cos(a) + up[i] * Math.sin(a));
+      const [out] = hits(outer, middle, dir);
+      // away from the right ventricle, where the cutaway still has the wall
+      if (!out || Math.min(...right.map((c) => toLine(along(middle, dir, out.t), c))) < 0.022) continue;
+      const wall = hits(inner, middle, dir).filter((x) => x.t < out.t - 0.006 && x.t > out.t - 0.018 && x.t < 0.022).at(-1);
+      if (wall) thickening.push(Math.hypot(...sub(out.at, wall.at)) / (out.t - wall.t) - 1);
+    }
+  }
+  const mean = thickening.reduce((s, v) => s + v, 0) / thickening.length;
+  assert.ok(thickening.length > 10, `only ${thickening.length} places on the wall`);
+  assert.ok(mean > 0.3 && mean < 0.45, `the wall thickens by ${(mean * 100).toFixed(0)} % (${thickening.length} places)`);
 });
 
 test('resolveViewState: the heart beats unless it is switched off, and only with a clip', () => {

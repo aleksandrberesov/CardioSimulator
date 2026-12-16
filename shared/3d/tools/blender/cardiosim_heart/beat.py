@@ -7,7 +7,8 @@ each, and the glTF exporter (ACTIONS mode, merged by action name) writes it as O
 `weights` channel per mesh and no node transform channels, i.e. no root motion.
 
 The shapes, `atrial_systole` and `ventricular_systole`, come from contraction.py: one motion over space, the
-same for every mesh, so the layers of the heart move together.
+same for every mesh, so the layers of the heart move together. The conduction system follows it along the
+middle of its tubes: the wall gets thicker around them, they do not.
 
 Timing comes from "beat" in heart.build.json: frames per second, cycle length, and per shape key an
 (onset, peak, end) in milliseconds after the SA node fires. Weights are 0 at the first and the last
@@ -21,6 +22,8 @@ import math
 
 import bpy
 import numpy as np
+from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 from . import contraction
 from .config import BuildError
@@ -29,6 +32,7 @@ from .layout import Collections, tag
 from .naming import HEART_ROLES, classify
 
 ACTION_NAME = "beat"
+MAX_TUBE_M = 0.004  # the thickest tube of the conduction system, the nodes included, is thinner than this
 MIN_VOLUME = 0.15  # what a bit of tissue may shrink to; the middle of a cavity goes down to about 0.25
 
 
@@ -70,6 +74,19 @@ def heart_meshes(cols: Collections) -> list:
                    if ob.type == 'MESH' and classify(ob.data.name) in HEART_ROLES), key=lambda o: o.name)
 
 
+def tube_middles(ob, co: np.ndarray) -> np.ndarray:
+    """For each vertex of a mesh of tubes, the point in the middle of its tube: half way to the far side."""
+    tubes = BVHTree.FromPolygons([tuple(c) for c in co], [tuple(p.vertices) for p in ob.data.polygons])
+    normals = np.empty(len(co) * 3, dtype=np.float64)
+    ob.data.vertices.foreach_get("normal", normals)
+    out = co.copy()
+    for i, n in enumerate(normals.reshape(-1, 3)):
+        _, _, _, across = tubes.ray_cast(Vector(co[i] - n * 1e-5), Vector(-n), MAX_TUBE_M)
+        if across is not None:
+            out[i] -= n * across / 2
+    return out
+
+
 def add_shape_keys(ob, field: contraction.Contraction) -> float:
     """Gives a mesh the shape keys of contraction.py. Returns how far its furthest vertex moves, in metres."""
     co = np.empty(len(ob.data.vertices) * 3, dtype=np.float64)
@@ -78,7 +95,8 @@ def add_shape_keys(ob, field: contraction.Contraction) -> float:
     to_gltf = np.linalg.inv(np.array([gltf_to_blender(e) for e in np.eye(3)]).T)
     m = np.array(ob.matrix_world, dtype=np.float64)
     local_to_gltf = to_gltf @ m[:3, :3]
-    points = co @ local_to_gltf.T + to_gltf @ m[:3, 3]
+    follows = tube_middles(ob, co) if classify(ob.data.name) == "conduction" else co
+    points = follows @ local_to_gltf.T + to_gltf @ m[:3, 3]
     ob.shape_key_add(name="Basis", from_mix=False)
     furthest = 0.0
     for key in contraction.KEYS:
