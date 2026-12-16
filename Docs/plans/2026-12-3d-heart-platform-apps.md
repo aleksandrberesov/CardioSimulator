@@ -1,7 +1,9 @@
 # Plan: 3D heart in the platform apps (work on the Windows PC)
 
 **Created:** 2026-12-15
-**Status:** NOT STARTED
+**Status:** IN PROGRESS (2026-12-16): step 1 done, step 2 too but for the two dialog plans; Windows has step 8 and most
+of step 5. Open: step 3, the
+Android half of step 4, steps 6 and 7, and in step 5 the manifest and the colour of the lead axes.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -32,25 +34,25 @@ independent of each other.
 ## 2. Where things stand
 
 "Shared" is `shared/3d/runtime/cardiosim3d.js` with the preview: it has everything below, tested, and is the
-reference for both apps. The app columns come from the documents in this repository, not from the app code,
-which was not available when this was written. Step 2 checks them.
+reference for both apps. The app columns were checked against the app code on 2026-12-16 (step 2). What Windows has
+beyond 1.0.1.945 is not released yet.
 
 | Feature | Shared | Windows | Android |
 |---|---|---|---|
 | Rendering | Three.js 0.170 | HelixToolkit.SharpDX, `Heart3DDialog.cs` | Three.js in a WebView, `Heart3DViewer.kt` + `assets/heart3d/conduction.js` |
-| Current `heart.glb` (new mesh names, `coro_*` split out) | yes | to check: no old names in the code (searched 2026-12-09), not run with the new file | to check: same; the August plan found a different 97 MB model there |
-| `heart.manifest.json` | yes | to check | to check |
-| Coronary branches: pick, card, highlight | yes | to check | to check |
+| Current `heart.glb` (new mesh names, `coro_*` split out) | yes | yes (2026-12-16) | no: an older 97.9 MB model of 38 unnamed meshes, without a clip; not in git (`*.glb` is ignored) |
+| `heart.manifest.json` | yes | no | no |
+| Coronary branches: pick, card, highlight | yes | yes, 1.0.1.945 | no |
 | Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | no |
-| Zones after the customer's answers of 2026-12-15 | yes | **unclear**: the stage 3 review sheet says ported but not released, the [answers log](2026-12-3d-heart-customer-answers-next-stages.md) says not ported | no |
-| Wave does not run along the vessel tubes | yes | to check | to check |
-| X-ray opacity 0.5 | yes | yes, per the answers log | yes, per the answers log |
-| Lead axes `leads_axes` | yes (2026-12-15) | no | no |
-| Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | no; the old nodes in `heart.conduction.json` were wrong there too | no |
-| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | no | no |
-| Reading `heart3d.pak` | not planned | no; `EncryptedArchive` already reads the other packs | no; to check which class reads packs (`data/crypto/`) |
+| Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | no |
+| Wave does not run along the vessel tubes | yes | yes, 1.0.1.945 | no wave over the muscle at all |
+| X-ray opacity 0.5 | yes | yes | yes |
+| Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | no |
+| Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | no |
+| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | no |
+| Reading `heart3d.pak` | not planned | no; `EncryptedArchive` already reads the other packs | no; `data/EncryptedArchive.kt` already reads the other packs |
 
-Also settle in step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
+Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
 [Left panel](sync/2026-09-android-3d-model-dialog-left-panel-controls-parity.md) says Windows was *finalized*
 without a settings window; [settings overlay](sync/2026-09-android-3d-model-dialog-settings-overlay-parity.md)
 says the opposite. Look at `Heart3DDialog.cs`, keep the plan that matches it and mark the other superseded.
@@ -104,13 +106,13 @@ them; the preview shows how they should look.
 
 | # | Check | Windows | Android | If it fails |
 |---|---|---|---|---|
-| 1 | The model loads, textures in place | | | stop: compare with the preview first |
-| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 28 meshes | | | that app applies the morph offsets itself, from the two targets in the file |
-| 3 | All layers move together; arteries stay on the wall | | | note which mesh stays behind |
-| 4 | The 7 empties `cond_node_sa … cond_node_apex` arrive by name, with positions | | | that app takes the path from `heart.conduction.json`, which holds the same places |
-| 5 | The yellow `cond_*` meshes are bright (the Windows importer reads base colour only, no emission) and keep their UV map | | | the app sets its own bright material for `cond_*`; without UV it cannot light them in step with the impulse |
-| 6 | Arteries disappear in the cutaway view | | | fixed in step 5 or 6 |
-| 7 | Leads view: axes visible, in the theme's ink like the rings; scheme framed well | | | fixed in step 5 or 6 |
+| 1 | The model loads, textures in place | yes | | stop: compare with the preview first |
+| 2 | The heart moves while conduction plays: clip `beat`, 0.8 s, two morph targets on 28 meshes | yes: the importer reads the clip and the targets. The app moves the vertices itself, see section 8 | | that app applies the morph offsets itself, from the two targets in the file |
+| 3 | All layers move together; arteries stay on the wall | yes: whole, cutaway, sections, X-ray | | note which mesh stays behind |
+| 4 | The 7 empties `cond_node_sa … cond_node_apex` arrive by name, with positions | yes; the app uses `heart.conduction.json` | | that app takes the path from `heart.conduction.json`, which holds the same places |
+| 5 | The yellow `cond_*` meshes are bright (the Windows importer reads base colour only, no emission) and keep their UV map | the UV map is kept; the app draws them in a bright material of its own | | the app sets its own bright material for `cond_*`; without UV it cannot light them in step with the impulse |
+| 6 | Arteries disappear in the cutaway view | yes | | fixed in step 5 or 6 |
+| 7 | Leads view: axes visible, in the theme's ink like the rings; scheme framed well | framed well; the axes are dark on the dark theme | | fixed in step 5 or 6 |
 | 8 | Android: smooth enough, no out-of-memory on the weakest supported device | — | | note the device; texture compression becomes a task |
 
 Checks 2 to 5 decide how step 8 is done. A failure there is a result, not a blocker: write it down and step 8 takes
@@ -208,6 +210,20 @@ files to disk.
   the cycle → ms into the clip: at 40 bpm 60 → 60, 245 → 245, 300 → 290, 400 → 371; at 75 bpm unchanged; at 120 bpm
   0 → 675, 245 → 245, 300 → 338, 400 → 507; at 180 bpm 0 → 562, 60 → 60, 245 → 245, 300 → 442.
 
+**Done in Windows (2026-12-16).** The rules are in `HeartBeat.cs` (Core, with tests), the drawing in `HeartImporter.cs` and
+`Heart3DDialog.Beat.cs`.
+
+- HelixToolkit can morph a mesh on the graphics card, but not the section copies, the conduction tubes, the pins or
+  the wave lines. So the importer takes the two targets and the curve of the clip out of the file, and the app moves
+  the vertices of everything on screen by itself.
+- Do not mark those meshes `IsDynamic`: HelixToolkit then writes into the buffer the last frame is still drawn from,
+  and gaps flash between the triangles.
+- The wave is solved on the heart at rest, wherever the beat has taken it.
+- «No contraction» above the model holds the heart still, like the checkbox of the preview. Play now goes on from
+  where it was paused; it used to start the cycle again.
+- Release build on the development PC: about 56 frames a second for the whole heart (60 without contraction), 38 in
+  the conduction view (50), 32 with the wave and its lines (40). Not measured on a weak PC.
+
 ---
 
 ## 9. Mac and Web
@@ -216,7 +232,7 @@ Not for the Windows PC.
 
 - **Mac:** the app is Swift and needs a Mac to build. It has no 3D heart and no reader for packs yet. The likely way
   is Android's: the shared runtime in a `WKWebView`. It needs its own plan after step 6 shows how that works out.
-- **Web:** the repository is empty. The preview page is a starting point, but a browser would need the decryption key,
+- **Web:** the app (React) has no 3D heart. The preview page is a starting point, but a browser would need the decryption key,
   so a pack does not protect the model there. Decide how to protect it before planning the rest.
 
 ---
