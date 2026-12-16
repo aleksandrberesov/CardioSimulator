@@ -190,6 +190,71 @@ test('§14.6 leads and scaffold meshes are named leads_* and scaffold_*', () => 
   for (const name of byRole('silhouette')) assert.ok(name.startsWith('scaffold_'), `${name} should be scaffold_*`);
 });
 
+// The axes of the lead scheme (plan stage 5): every lead an axis through the centre of its ring, an
+// arrowhead at the positive pole and dashes towards the negative one; the hexaxial system of the limb
+// leads in the frontal ring, V1-V6 in the horizontal one, each pointing at its label.
+test('§14.6 leads_axes: the hexaxial system in the frontal ring, V1-V6 in the horizontal one', () => {
+  assert.ok(meshNamed('leads_axes'), 'no leads_axes mesh');
+  // The viewers ink untextured lead meshes for the theme; the Windows importer reads the base colour,
+  // so that alone must show on the light background.
+  const mat = gltf.materials[meshNamed('leads_axes').primitives[0].material] ?? {};
+  assert.equal(mat.pbrMetallicRoughness?.baseColorTexture, undefined, 'leads_axes should be untextured, like the other lead meshes');
+  const [r, g, b] = mat.pbrMetallicRoughness?.baseColorFactor ?? [1, 1, 1];
+  assert.ok(0.2126 * r + 0.7152 * g + 0.0722 * b < 0.3, 'leads_axes: base colour too light for a light background');
+
+  const rings = bounds(worldPoints(['leads_electrodes']));
+  const c = rings.min.map((v, k) => (v + rings.max[k]) / 2);
+  const outer = rings.maxDim / 2;
+  const axes = worldPoints(['leads_axes']);
+  const pts = [];
+  for (let i = 0; i < axes.length; i += 3) pts.push([axes[i] - c[0], axes[i + 1] - c[1], axes[i + 2] - c[2]]);
+  const radius = (p) => Math.hypot(...p);
+  const reach = Math.max(...pts.map(radius));
+  // Nothing leaves the rings, so the leads view frames the scheme as before.
+  assert.ok(reach < outer, 'leads_axes reaches beyond the rings');
+
+  // In-plane angles: frontal as on the ECG (from the subject's left, positive downwards), horizontal from
+  // the subject's left towards the front.
+  const planes = {
+    frontal: { off: (p) => p[2], angle: (p) => Math.atan2(-p[1], p[0]) * 180 / Math.PI },
+    horizontal: { off: (p) => p[1], angle: (p) => Math.atan2(p[2], p[0]) * 180 / Math.PI },
+  };
+  const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+
+  // Arrow tips: single points out at the ring (the ends of the dashes there are small circles).
+  const far = [];
+  for (const p of pts) {
+    if (radius(p) > 0.95 * reach && !far.some((q) => Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 1e-5)) far.push(p);
+  }
+  const tips = far.filter((p) => !far.some((q) => q !== p && Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]) < 0.002));
+  const tipsIn = (plane) => tips.filter((p) => Math.abs(planes[plane].off(p)) < 0.001).map(planes[plane].angle);
+
+  const hexaxial = { I: 0, II: 60, III: 120, aVF: 90, aVL: -30, aVR: -150 };
+  const frontalTips = tipsIn('frontal');
+  assert.equal(frontalTips.length, 6, `expected 6 arrowheads in the frontal ring, found ${frontalTips.length}`);
+  for (const [lead, angle] of Object.entries(hexaxial)) {
+    assert.ok(frontalTips.some((a) => diff(a, angle) < 0.5), `no arrowhead for ${lead} at ${angle}°`);
+  }
+  const horizontalTips = tipsIn('horizontal');
+  assert.equal(horizontalTips.length, 6, `expected 6 arrowheads (V1-V6) in the horizontal ring, found ${horizontalTips.length}`);
+
+  // Every arrowhead points at a label, and the labels have no spokes of their own any more.
+  const labels = worldPoints(['leads_labels']).map((v, i, a) => (i % 3 === 0 ? [a[i] - c[0], a[i + 1] - c[1], a[i + 2] - c[2]] : null)).filter(Boolean);
+  for (const tip of tips) {
+    const d = Math.min(...labels.map((q) => Math.hypot(q[0] - tip[0], q[1] - tip[1], q[2] - tip[2])));
+    assert.ok(d < 0.015, `the arrowhead at [${tip.map((v) => v.toFixed(3))}] is ${(d * 1000).toFixed(0)} mm from the nearest label`);
+  }
+  assert.ok(Math.min(...labels.map(radius)) > 0.1, 'leads_labels still has spokes reaching to the centre');
+
+  // The shafts lie on the axes and their opposite halves only; each negative half is there.
+  for (const [plane, poles] of [['frontal', frontalTips], ['horizontal', horizontalTips]]) {
+    const shaft = pts.filter((p) => Math.abs(planes[plane].off(p)) < 0.001 && radius(p) > 0.06 && radius(p) < 0.12).map(planes[plane].angle);
+    const lines = [...poles, ...poles.map((a) => a + 180)];
+    for (const a of shaft) assert.ok(lines.some((l) => diff(a, l) < 1.2), `${plane}: a piece of axis at ${a.toFixed(1)}° belongs to no lead`);
+    for (const a of poles) assert.ok(shaft.some((s) => diff(s, a + 180) < 1.2), `${plane}: no negative half opposite ${a.toFixed(0)}°`);
+  }
+});
+
 test('§14.7 each skin has one UV set in [0, 1] that every texture of its material uses', () => {
   const skins = [...byRole('outer'), ...byRole('cutaway'), ...byRole('coronary')];
   assert.ok(skins.length >= 2, 'expected an outer and a cutaway skin');

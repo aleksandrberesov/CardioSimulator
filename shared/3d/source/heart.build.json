@@ -44,6 +44,23 @@
       { "code": "D1", "at": [0.0144, -0.01, 0.0016], "toward": [0.01805, -0.01493, -0.0063] }
     ]
   },
+  "leads": {
+    "rings": "leads_electrodes",
+    "labels": "leads_labels",
+    "frontal": { "I": 0, "II": 60, "III": 120, "aVF": 90, "aVL": -30, "aVR": -150 },
+    "horizontal": { "V1": 127, "V2": 86, "V3": 70, "V4": 54, "V5": 26, "V6": 0 },
+    "tube_mm": 1.6,
+    "arrow_mm": { "length": 10, "width": 5 },
+    "dash_mm": { "length": 6, "gap": 4 },
+    "spoke_reach_mm": 10,
+    "drop_labels": [
+      { "what": "label \"Fv\" at -164° in the frontal plane: no lead of the twelve", "at": [-0.141, 0.043, 0.0], "radius_mm": 8 },
+      { "what": "unreadable label at 153° in the horizontal plane, front right: no lead of the twelve", "at": [-0.125, 0.009, 0.063], "radius_mm": 8 }
+    ],
+    "add_labels": [
+      { "text": "I", "at": [0.1505, -0.009, 0.0], "height_mm": 10.5 }
+    ]
+  },
   "territories": {
     "axis": { "base": [0.002, 0.001, -0.011], "apex": [0.0409, -0.0333, 0.0284] },
     "av_groove": [

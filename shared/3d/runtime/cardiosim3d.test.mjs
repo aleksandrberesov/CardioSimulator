@@ -87,6 +87,7 @@ test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
     heart_real_myocardium: 'outer',
     heart_real_veins: 'outer',
     heart_cutaway_myocardium: 'cutaway',
+    leads_axes: 'leads',
     leads_electrodes: 'leads',
     leads_labels: 'leads',
     scaffold_silhouette: 'silhouette',
