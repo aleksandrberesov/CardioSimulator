@@ -18,7 +18,7 @@ from .config import BuildError
 
 def _parse(argv, prog: str, full: bool):
     p = argparse.ArgumentParser(prog=prog, description="Build, check and export shared/3d/heart.glb from heart.blend.")
-    p.add_argument("--check", action="store_true", help="build and check only, write no .glb")
+    p.add_argument("--check", action="store_true", help="build and check only, the files beside heart.glb included; write nothing")
     p.add_argument("--out", type=Path, help="write the .glb here instead of shared/3d/heart.glb")
     if full:
         p.add_argument("--stage", choices=pipeline.STAGES,
@@ -45,7 +45,7 @@ def _run(args) -> None:
         print(note)
 
     if stage is None:
-        report = validate.check(build.cfg, build.cols, scene)
+        report = validate.check(build.cfg, build.cols, scene, whole_set=args.check)
         print(report.summary())
         if report.errors:
             raise BuildError(f"{len(report.errors)} check(s) failed (listed above), nothing written")

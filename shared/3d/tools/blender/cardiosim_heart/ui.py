@@ -65,7 +65,7 @@ class CARDIOSIM_OT_check(_Step):
     bl_description = "Rebuild, then check the export collection against the asset spec (nothing is written)"
 
     def run(self, context, build):
-        report = validate.check(build.cfg, build.cols, context.scene)
+        report = validate.check(build.cfg, build.cols, context.scene, whole_set=True)
         print(report.summary())
         _report_lines(self, report.summary())
         if report.errors:

@@ -2,7 +2,7 @@
 
 The canonical cross-platform 3D heart asset set used by the 3D Heart viewer (anatomy pins, conduction pathway animation, coronary supply zones, and myocardial infarction by occluded artery). Contract and target multi-layer spec: [Docs/asset-spec-3d-heart.md](../../Docs/asset-spec-3d-heart.md). How the set is being brought up to that spec without a 3D artist: [Docs/plans/2026-12-3d-heart-asset-spec-conformity.md](../../Docs/plans/2026-12-3d-heart-asset-spec-conformity.md).
 
-The set is stored with **Git LFS** (`*.glb`, `*.blend`; see the root `.gitattributes`): install [git-lfs](https://git-lfs.com) and run `git lfs install` once, or a clone gets small pointer files instead of `heart.glb` and `heart.blend`. Versions committed before LFS was enabled stay ordinary git objects.
+The set is stored with **Git LFS** (`*.glb`, `*.blend`; see the root `.gitattributes`): install [git-lfs](https://git-lfs.com) and run `git lfs install` once, or a clone gets small pointer files instead of `heart.glb` and `heart.blend`. The signs of that: Blender says "File format is not supported" about `heart.blend`, and the tests say that `heart.glb` is only a pointer. `git lfs pull` then fetches the real files. Versions committed before LFS was enabled stay ordinary git objects.
 
 | Path | Contents |
 |---|---|
@@ -56,6 +56,18 @@ To run the checklist on another folder laid out the same way (a delivery, for ex
 ```bash
 CARDIOSIM_ASSET_DIR=path/to/set node --test shared/3d/runtime/package.test.mjs
 ```
+
+## Accepting the set
+
+What has to hold before a set goes to the customer or into the apps (asset-spec §14; the state of every requirement is in its §17):
+
+1. `build_heart.py -- --check` passes ([Build from the command line](#build-from-the-command-line)).
+2. `node --test "shared/3d/runtime/*.test.mjs"` passes.
+3. It can be made again: in a clean clone, delete `heart.glb`, the three infarct maps and the zone atlas, then run the build, `make-heart-infarct-maps.py` and `make-heart-territories.py`. `git status` must show no change.
+4. Every function works in the preview: the four modes, pins and cards, branches by click and from the list, playback with the heartbeat and the wave, an infarct for each artery, supply type and flow, the zones, the sections, X-ray, both languages and both themes.
+5. The customer has signed the [final review sheet](../../Docs/3D_Heart_Review_Final_RU.pdf). It gathers what is still open from the sheets of the stages (`Docs/3D_Heart_Review_Stage_*_RU.pdf`).
+
+Last done on 2026-12-16: points 1–4 hold, the signature is outstanding.
 
 ## Editing the model in Blender
 
@@ -144,7 +156,7 @@ On Windows: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --
 
 | Option | Effect |
 |---|---|
-| `--check` | build and check only, write no `.glb` |
+| `--check` | build and check only, the files beside `heart.glb` included; write nothing |
 | `--out PATH` | write the `.glb` there instead of `shared/3d/heart.glb` |
 | `--stage S` | build up to stage `S` (`layout`, `parts`, `coronaries`, `conduction`, `leads`, `beat`) and stop: no checks, no `.glb` |
 | `--review` | also render the review views (below) |
@@ -152,14 +164,22 @@ On Windows: `"C:\Program Files\Blender Foundation\Blender 5.3\blender.exe" -b --
 
 The older command, `-P shared/3d/tools/export-heart-glb.py` with `-- --check` or `-- --out <path>`, runs the same build.
 
-The build refuses to export, and exits with status 1, if `heart.build.json` names a `base` object that does not exist or lacks the manifest titles, there is no outer skin, a skin has no UV map, the heart is not about 0.12 m across (a scale or units slip), an exported object and its mesh data are named differently, a linked texture file is missing, `heart_real_myocardium` or `heart_real_veins` has more than one material or they differ, a `coro_*` mesh has no UV map, a code outside asset-spec §5 or another material than the skin, `LAD`, `LCX` or `RCA` is missing, the coronary tubes or cuts do not fit `heart.build.json` (above), `heart.coronaries.json` is malformed or names other codes than the meshes, the `conduction` section is malformed, a piece of the network belongs to no part or to two, or a network does not reach its wall, the `leads` section is malformed, names frontal angles other than the hexaxial ones or a `drop_labels` piece that is not there, `leads_electrodes` does not hold two rings in the frontal and the horizontal plane, the `beat` section is malformed, the contraction squeezes a part of the heart so hard that it may fold, a mesh of the heart has no shape keys, there is another animation than one named `beat`, `export` holds something other than meshes and empties, or the model exceeds 500k triangles. It warns about a missing cutaway skin, a missing `heart_real_myocardium` or `heart_real_veins`, a split rule that takes no piece, an incomplete set of `cond_node_*` locators, `base` meshes not listed in `parts`, objects outside the three collections, and a Blender version other than the one in `heart.build.json`. It also refuses to delete anything in `export` it did not make. It writes GLB with +Y up, modifiers applied (unless a mesh has shape keys), textures embedded, and no Draco compression (the viewers have no Draco decoder).
+The build writes nothing and exits with status 1 when a check fails. It refuses:
+
+- **anything asset-spec §14 would not accept** (`acceptance.py`): a layer in another scale or place than the outer skin, a heart that is turned or reshaped so that the pins of `heart.anatomy.json` leave it, a missing cutaway skin, lead scheme, body silhouette or conduction system, a missing `cond_node_*` locator, conduction meshes that are dark or have no emission, names outside §4.1, a skin with no UV map, two of them, or UVs outside 0–1;
+- **a model the viewers or the map scripts cannot use** (`validate.py`): no outer skin, a heart that is not about 0.12 m across (a scale or units slip), more than 500k triangles, a mesh named differently from its object, a missing texture file, skins and branches that do not share one material, a branch code outside §5, `LAD`, `LCX` or `RCA` missing, `heart.coronaries.json` malformed or naming other codes than the meshes, a heart mesh without the shape keys of the heartbeat, any animation other than one named `beat`;
+- **parameters in `heart.build.json` that do not work out**: a `base` object that does not exist, missing manifest titles, artery tubes, cuts or pieces of the conduction network that no entry names or two do, a network that does not reach its wall, frontal leads at other than the hexaxial angles, rings that are not in the frontal and the horizontal plane, a contraction that squeezes tissue so hard that it may fold.
+
+The files beside the model are checked too: file names and UTF-8 JSON, the size of the infarct maps and of the zone atlas, the colours of the atlas against `heart.territories.json`, the arteries of the zones, and whether `heart.manifest.json` lists this set. With `--check` these are errors. A build only warns about them, because the maps and the atlas are made from the model it is about to write.
+
+It warns about a missing `heart_real_myocardium` or `heart_real_veins`, a split rule that takes no piece, `base` meshes not listed in `parts`, objects outside the three collections, and a Blender version other than the one in `heart.build.json`. It refuses to delete anything in `export` it did not make. It writes GLB with +Y up, modifiers applied (unless a mesh has shape keys), textures embedded, and no Draco compression (the viewers have no Draco decoder).
 
 ### Build inside Blender: the CardioSim panel
 
 Open `heart.blend`, then in the Scripting workspace open `shared/3d/tools/blender/build_heart.py` (Text › Open) and click Run Script. The 3D view's sidebar (press N) gets a **CardioSim** tab:
 
 - **Rebuild** (optionally only up to a stage): fills `export` and shows it instead of `base`;
-- **Check**: rebuild and check; errors and warnings appear in the status bar and the Info editor;
+- **Check**: rebuild and check, the files beside `heart.glb` included; errors and warnings appear in the status bar and the Info editor;
 - **Export heart.glb**: rebuild, check, write `shared/3d/heart.glb` and `heart.manifest.json`;
 - **Review renders**: rebuild and render the review views;
 - **Colour branches**: switch the 3D view to solid shading with each coronary code in its own colour;

@@ -2147,13 +2147,17 @@ export class HeartModelDriver {
 
   /**
    * Infarct development 0..1, for the host's own animation: shading and the occluded artery follow.
-   * `severity` (0..1, timiSeverity) is the share of it the flow left in the artery lets develop.
+   * `severity` (0..1, timiSeverity) is the share of it the flow left in the artery lets develop; left out,
+   * it is that of the state applied last.
    */
-  setInfarctProgress(progress, severity = 1) {
+  setInfarctProgress(progress, severity = this.last?.severity ?? 1) {
     const p = clamp(progress, 0, 1);
     const shown = p * clamp(severity, 0, 1);
     this.uInfarctProgress.value = shown;
-    if (this.last) this.last.infarct = p;
+    if (this.last) {
+      this.last.infarct = p;
+      this.last.infarctShown = shown; // the scar in the wave follows too (ensureWavefront)
+    }
     this.occludedMaterial?.color.setRGB(...OCCLUDED_TINT.map((c) => 1 + (c - 1) * shown));
   }
 

@@ -3,7 +3,7 @@
 The artist's scheme has two rings (`leads_electrodes`): one in the frontal plane, one in the horizontal
 plane, both around the heart. Its labels (`leads_labels`) sit outside the rings, with a thin spoke from
 the centre to each label. The model this one replaced also had a mesh `ECG_Leads_Axes`; it was lost
-(asset-spec §17.6). This stage builds `leads_axes` instead:
+when the model was replaced. This stage builds `leads_axes` instead:
 
   - every lead is an axis through the centre of its ring: a solid half with an arrowhead at the positive
     pole, and a dashed half towards the negative pole, both ending at the ring;

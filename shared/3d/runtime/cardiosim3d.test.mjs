@@ -349,6 +349,15 @@ test('occlusionEffect: with the left type of supply the circumflex feeds the inf
   assert.deepEqual(applyDominance(zones, vessels, null, 'left'), { zones, vessels });
 });
 
+test('the leads of a branch in heart.coronaries.json are those of the zones it feeds', () => {
+  // A viewer without the zones shows affectedLeads, one with them the leads of the zones: they must agree.
+  const vessels = parseCoronaries(coronariesRaw);
+  const zones = parseTerritories(territoriesRaw), rules = parseTerritoryRules(territoriesRaw);
+  for (const [code, v] of vessels) {
+    assert.deepEqual(v.affectedLeads, occlusionEffect(zones, vessels, code, rules, DEFAULT_DOMINANCE).affectedLeads, code);
+  }
+});
+
 test('TIMI grades: flow in the occluded artery lets less of the infarct develop', () => {
   assert.deepEqual(TIMI_GRADES.map((t) => t.grade), [0, 1, 2, 3]);
   assert.ok(TIMI_GRADES.every((t) => t.nameEn && t.nameRu));
@@ -362,6 +371,19 @@ test('TIMI grades: flow in the occluded artery lets less of the infarct develop'
   for (const bad of [4, -1, 1.5, 'x', '', null, undefined, NaN]) assert.equal(timiGrade(bad), DEFAULT_TIMI, `${bad}`);
   assert.equal(timiSeverity('3'), 0);
   assert.equal(timiSeverity('nope'), 1);
+});
+
+test('an infarct that develops step by step is held back by the flow left in the artery', () => {
+  const driver = Object.assign(Object.create(HeartModelDriver.prototype), { uInfarctProgress: { value: 0 }, last: null });
+  driver.setInfarctProgress(0.6);
+  near(driver.uInfarctProgress.value, 0.6); // nothing applied yet: an artery without flow
+  driver.last = resolveViewState({ hasInfarct: true, hasTerritories: true }, { infarct: 0, timi: 2 });
+  for (const p of [0.2, 0.7, 1]) {
+    driver.setInfarctProgress(p);
+    near(driver.uInfarctProgress.value, p * timiSeverity(2));
+    near(driver.last.infarct, p);
+    near(driver.last.infarctShown, p * timiSeverity(2));
+  }
 });
 
 test('buildZoneMask picks the pixels of the asked colours, softenMask only blurs their border', () => {
