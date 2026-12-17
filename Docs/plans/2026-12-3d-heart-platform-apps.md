@@ -5,6 +5,8 @@
 and 8 and most of step 5. Android draws the shared model with the shared runtime (step 6), checked so far only in a
 desktop browser. It reads the pack too (step 7). Open: Android on a device (steps 4, 6 and 7), the new controls of
 step 6, and in step 5 the title and default view of the manifest and the colour of the lead axes.
+**2026-12-17:** the shared model and runtime changed after the customer's answers; what that means for the apps is
+section 13. Until it is done, do not ship the new set in an app: it would show all leads at once.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -51,6 +53,7 @@ beyond 1.0.1.945 is not released yet.
 | Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | yes (2026-12-16); the dialog is always light |
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | yes, without the wave (2026-12-16) |
 | Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16) |
+| Changes of 2026-12-17 (section 13) | yes | no | the runtime has them; the app's own controls no |
 | Reading `heart3d.pak` | not planned | yes (2026-12-16) | yes (2026-12-16), not checked on a device |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -74,8 +77,8 @@ node --test "shared/3d/runtime/*.test.mjs"
 dotnet --list-sdks
 ```
 
-- The first check lists 11 files, 36.1 MB. It fails if `heart.glb` is only an LFS pointer.
-- The tests: 71 in all, 71 pass, 0 fail.
+- The first check lists 11 files, 37.9 MB. It fails if `heart.glb` is only an LFS pointer.
+- The tests: 86 in all, 86 pass, 0 fail.
 - `dotnet` lists an 8.0 SDK, and `Win\src\CardioSimulator.Core` exists.
 
 There is no separate test model any more: since stage 6 (2026-12-16) `shared/3d/heart.glb` itself has the heartbeat
@@ -273,8 +276,7 @@ Not for the Windows PC.
 
 ## 11. Not in this plan
 
-- Electrodes V3R–V6R and V7–V9 on the model: wait for question 6 of the
-  [stage 3 sheet, second edition](../3D_Heart_Review_Stage_3_v2_RU.pdf). Until then the apps only name these leads.
+- ECG signals for V3R–V6R, V7–V9 and the Nehb leads. Their axes and labels are on the model since 2026-12-17.
 - ECG changes that follow the occluded artery (ST elevation in the affected leads, main plan §8): the zones already
   give the list of leads, but there are no signals for the new ones. It needs its own plan with a clinician.
 
@@ -283,3 +285,68 @@ Not for the Windows PC.
 - No branches: commit on `master` in `Android`, on `main` here and in `Win`.
 - A fix to the rules goes into `shared/3d/runtime` with a test first, then into the apps.
 - After each step, set its status here and correct section 2. Update `asset-spec` §17.5 when an app gains a feature.
+
+---
+
+## 13. Changes of 2026-12-17: what the apps need
+
+The shared part of the [final-answers plan](2026-12-3d-heart-final-answers-plan.md) (steps D1–D5) is done: model, side files,
+runtime, preview, tests. The app repositories were not on the Mac where it was done, so nothing in them has changed yet.
+
+**First, on the Windows PC:** build `heart3d.pak` again (section 4), copy it to `Assets` by hand (`README_BUILD.md`) and renew the
+open set in `Assets/Models`, `heart.glb` included. The Android build takes the pack by itself.
+
+### Windows
+
+The rules go into `CardioSimulator.Core` with tests. Port from the runtime; the function is named in each row.
+
+| # | What | Port from | Watch out for |
+|---|---|---|---|
+| 1 | Captions: `his` and `bundles` are “PR segment”, not “QRS” | `CONDUCTION_STAGES` | `HeartConduction.cs`; `purkinje` stays “QRS” |
+| 2 | Contraction off by default in conduction mode | `resolveViewState` (`beat`), the preview's `viewState()` | two values in place of `_beatOn`, one for conduction mode and one for the rest; the button stays |
+| 3 | Balanced supply | nothing: the list is built from the file | add the expected values below to the Core tests |
+| 4 | Catalogue entries `pda`, `left_bundle_branch`, `right_bundle_branch` | `ANATOMY_GROUPS` | `HeartAnatomy.cs`, the same texts |
+| 5 | Pins of the conduction system also in conduction mode | `isAnatomyPinShown` | today pins show in “Anatomy” only |
+| 6 | Infarcted muscle stands still | `parseInterior`, `infarctReach`, `beatAmplitude`, `_updateHeld` | below |
+| 7 | Infarct darkens on the cutaway | `_updateHeld` (`dead`), `_holdInfarct` | not on leaflets; none of it on a healthy heart |
+| 8 | Valves | the clip itself: shapes 3 and 4 of `heart_cutaway_myocardium` | check that the importer takes four targets and their weights, and that other meshes still have two |
+| 9 | Lead sets | `leadSetOfMesh`, `resolveViewState` (`extraLeads`, `nehbLeads`) | hide `*_extra` and `*_nehb` until asked for, and leave them out of the framing; a button “Additional leads” and a separate mode for Nehb, seen from `NEHB_VIEW_DIRECTION` |
+
+**Row 6.** The app moves the vertices itself, so the factor belongs in `BeatingMesh.Pose` and `Move`, on the ventricular shape only;
+`IsPosed` must also know the infarct, or the mesh will not follow the slider. Work out `infarctReach` once per artery and
+supply type; only the factor changes with the slider and with TIMI. For the cutaway take the places of the leaflets with
+`av_valves` at 1, as `_updateHeld` does. Pins and wave lines go through the same factor.
+
+Expected values for the tests, from the runtime's own:
+
+- full motion 1, in the zone: infarct 0 % → 1; 50 % TIMI 0 → 0.5; 100 % TIMI 0 → 0; TIMI 1 → 0.15; TIMI 2 → 0.5; TIMI 3 → 1;
+- balanced supply: `LM` ANTEROSEPTAL, ANTERIOR, LATERAL, POSTERIOR + D1, D2, OM1, OM2, PLB areas, all 12 leads and V7–V9; `LAD` as
+  before; `LCX` LATERAL, POSTERIOR + OM1, OM2, PLB areas, I, II, III, aVL, aVF, V5–V9; `RCA` INFERIOR, RIGHT_VENTRICLE + AM, PDA
+  areas, II, III, aVF, V3R–V6R;
+- valves at 75 bpm (share open, inlet / outlet): 100 ms 1 / 0, 270 ms 0 / 0, 430 ms 0 / 1, 600 ms 0 / 0, 740 ms 1 / 0.
+
+**Measure again** the frame rate in conduction mode: it was 50 without contraction and 38 with it, and the conduction system has
+grown from 24,346 to 31,532 triangles.
+
+### Android
+
+The runtime brings rows 1 and 3–9. The app itself needs:
+
+- a switch for the contraction, off by default: there are no modes there, and the heart beats whenever the cycle runs. Pass `beat`
+  as `true` or `false` in the view state;
+- nothing to hide the new leads: the runtime does it. A button for them comes with the other new controls of step 6;
+- the balanced type and an infarct of another artery than the LAD wait for those controls too.
+
+### Manuals
+
+Both describe released builds without these changes, so change them together with the first build that has them. Wording:
+
+| Where | Now | Then |
+|---|---|---|
+| RU, «Увидеть, как бьётся сердце», п. 1 | «Режим (1) может быть любым» | «В режиме «Проводящая система» сердце при этом неподвижно: там сокращение включают отдельно, кнопкой **«С сокращениями»** над моделью» |
+| RU, the same, п. 4 | «Чтобы следить только за импульсом, нажмите **«Без сокращений»**…» | «В остальных режимах остановить сердце можно кнопкой **«Без сокращений»**; лента продолжит идти» |
+| RU, table of problems, «Сердце в окне «3D» не бьётся» | — | add: «В режиме «Проводящая система» это нормально: сокращение там выключено, пока вы его не включите» |
+| EN, “See the heart beat”, 1 | “Any view (1) will do” | “In the “Conduction system” view the heart stays still: there you turn the contraction on yourself, with **“Contraction”** above the model” |
+| EN, the same, 4 | “To follow only the impulse, click **“No contraction”** (9)…” | “In the other views **“No contraction”** (9) stops the heart while the strip keeps running” |
+| EN, table of problems, “The heart in the “3D” window does not beat” | — | add: “In the “Conduction system” view this is normal: contraction is off there until you turn it on” |
+| Both, the cutaway | — | the valves open and shut; an infarcted wall is dark and does not move |
