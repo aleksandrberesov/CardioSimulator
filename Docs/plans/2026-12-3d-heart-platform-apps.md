@@ -3,10 +3,11 @@
 **Created:** 2026-12-15
 **Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has steps 7
 and 8 and most of step 5. Android draws the shared model with the shared runtime (step 6), checked so far only in a
-desktop browser. It reads the pack too (step 7). Open: Android on a device (steps 4, 6 and 7), the new controls of
-step 6, and in step 5 the title and default view of the manifest.
+desktop browser. It reads the pack too (step 7). Open: Android on a device (steps 4, 6 and 7), and in step 5 the title
+and default view of the manifest.
 **2026-12-17:** the shared model and runtime changed after the customer's answers (section 13). Windows has all of it
-(`Win` `54abf40`), in no build yet. Open in Android: the switch for the contraction and the new controls.
+(`Win` `54abf40`) and so does Android (`Android` `ea64bc9`), with the new controls of step 6; neither is in a build for the
+customer yet, and Android has not been checked on a device.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -38,22 +39,23 @@ independent of each other.
 
 "Shared" is `shared/3d/runtime/cardiosim3d.js` with the preview: it has everything below, tested, and is the
 reference for both apps. The app columns were checked against the app code on 2026-12-16 (step 2). What Windows
-has from 2026-12-17 is not released yet; the last build is 1.0.1.950.
+has from 2026-12-17 is not released yet; the last build is 1.0.1.950. Nothing in the Android column has been checked on a
+device: only in a desktop browser, on the files of the app, and by its unit tests.
 
 | Feature | Shared | Windows | Android |
 |---|---|---|---|
 | Rendering | Three.js 0.170 | HelixToolkit.SharpDX, `Heart3DDialog.cs` | Three.js 0.170 in a WebView, `Heart3DViewer.kt` + `assets/heart3d/index.html` on the shared runtime (2026-12-16) |
 | Current `heart.glb` (new mesh names, `coro_*` split out) | yes | yes (2026-12-16) | yes (2026-12-16), copied from `shared/3d` by Gradle |
 | `heart.manifest.json` | yes | model and file names, out of the pack (2026-12-16); title and default view not used | model and file names (2026-12-16); title and default view not used |
-| Coronary branches: pick, card, highlight | yes | yes, 1.0.1.945 | no |
-| Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | infarct of the LAD zone only: no controls for artery, supply type, TIMI and zones |
-| Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | the LAD zone, as above |
+| Coronary branches: pick, card, highlight | yes | yes, 1.0.1.945 | yes (2026-12-17), by a tap or from the list |
+| Zones and infarct by artery, first version | yes | yes, 1.0.1.945 | yes (2026-12-17): artery, supply type, TIMI and zone overlay |
+| Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | yes (2026-12-17) |
 | Wave does not run along the vessel tubes | yes | yes, 1.0.1.945 | the wave is off: no control for it |
 | X-ray opacity 0.5 | yes | yes | yes |
 | Lead axes `leads_axes` | yes (2026-12-15) | yes, in the ink of the theme (2026-12-17) | yes (2026-12-16); the dialog is always light |
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | yes, without the wave (2026-12-16) |
-| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16) |
-| Changes of 2026-12-17 (section 13) | yes | yes (2026-12-17) | the runtime has them; the app's own controls no |
+| Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16), off until switched on (2026-12-17) |
+| Changes of 2026-12-17 (section 13) | yes | yes (2026-12-17) | yes (2026-12-17), but for the pins: the app has none |
 | Reading `heart3d.pak` | not planned | yes (2026-12-16) | yes (2026-12-16), not checked on a device |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -187,7 +189,8 @@ by its status, then becomes unnecessary.
 **Check:** the same side-by-side comparison as in section 6, on a device and offline (airplane mode); the app size
 before and after is noted.
 
-**Done (2026-12-16), but for the new calls of point 3 and the check on a device.** `Android` commit `3d9af4f`.
+**Done (2026-12-16), but for the check on a device.** `Android` commit `3d9af4f`; the new calls of point 3 came on 2026-12-17
+(`ea64bc9`, section 13).
 
 - `copySharedHeart3d` in `app/build.gradle.kts` copies the set and the runtime. `Android` has to be checked out inside
   this repository, with the LFS files pulled; the build says so if not.
@@ -349,12 +352,30 @@ Frame rate on the development PC, old and new version measured in turn, twice, w
 
 ### Android
 
-The runtime brings rows 1 and 3–9. The app itself needs:
+The runtime brings rows 1, 3 and 6–9; rows 4 and 5 are about the pins, which the app does not have. The app itself needed a switch
+for the contraction and the controls still missing from step 6.
 
-- a switch for the contraction, off by default: there are no modes there, and the heart beats whenever the cycle runs. Pass `beat`
-  as `true` or `false` in the view state;
-- nothing to hide the new leads: the runtime does it. A button for them comes with the other new controls of step 6;
-- the balanced type and an infarct of another artery than the LAD wait for those controls too.
+**Done (2026-12-17)**, `Android` `ea64bc9`:
+
+- «С сокращениями» / “Contraction”, off until switched on: the app has no modes, so one switch holds for every view.
+- The occluded artery, the type of supply, the TIMI flow, the list of the zones and leads that follow from them, the zone overlay with
+  its legend; a coronary branch picked by a tap or from the list, with its card; buttons for the additional and the Nehb leads, never
+  both at once. Labels as in Windows.
+- The app knows no arteries, types or zones of its own. The page reads them from the files of the set and reports them to the dialog
+  (`Heart3DState.kt`), so corrected files need no new code here either.
+- The dialog takes the width of the window now, its two columns of controls scroll, and the cutaway moved to the left one: the old
+  width had no room for the names of the arteries.
+- Picking a branch or the zone overlay closes the cutaway, as in Windows; hiding the lead scheme puts the additional sets away too.
+
+**Checked:** 124 unit tests, five of them new, on the calls between the app and the page and on what the page reports; a debug build of
+both editions. In a desktop browser, on the files taken out of the built APK: the switch while playing and paused; infarcts of the LAD, LCX and RCA with each type of supply at
+TIMI 0 and 2 (zones, leads and darkened branches are those of section 6 and of the balanced type above); TIMI 3; the overlay; both lead
+sets; the cutaway in an infarct of the LAD; a branch picked by a click, with a drag and a click beside the heart; “Edit pathway”.
+
+**Not checked on a device:** the new dialog has only been compiled, so its layout, scrolling and lists are unseen; nor the tap of a
+finger on the thin branches (it counts up to 10 px beside one), the speed and the memory. Look first at the pause when another artery or
+type of supply is picked while the infarct shows: the runtime works out anew which muscle stands still, and that took about 1 s on the
+development PC while other builds were running.
 
 ### Manuals
 
