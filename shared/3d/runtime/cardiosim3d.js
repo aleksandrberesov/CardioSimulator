@@ -2,9 +2,11 @@
 // into the 3D scene of shared/3d/heart.glb and its optional sidecars.
 //
 //   classifyMesh(name)             pure: mesh name -> outer | cutaway | silhouette | leads | coronary | conduction
+//   leadSetOfMesh(name)            pure: leads_* mesh name -> standard | extra (V3R-V6R, V7-V9) | nehb (D, A, I)
 //   parseManifest(json)            pure: heart.manifest.json -> model, titles, default view, file names
 //   parseTerritories(json)         pure: heart.territories.json -> supply zones (key colour, artery, leads, names)
-//   parseTerritoryRules(json)      pure: the same file's supply types (right / left) and extra leads
+//   parseTerritoryRules(json)      pure: the same file's supply types (right / balanced / left) and extra leads
+//   parseInterior(json)            pure: the same file's points inside the heart, which the atlas cannot show
 //   occlusionEffect(...)           pure: occluded artery (and supply type) -> its supply zones and affected ECG leads
 //   TIMI_GRADES / timiSeverity     pure: flow in the occluded artery -> how much of the infarct develops
 //   buildZoneMask / softenMask     pure: territory atlas pixels -> infarct mask of those zones
@@ -15,6 +17,8 @@
 //   solveChambers(...)             pure: depolarization of atria and ventricles, joined only by the His bundle
 //   sampleConduction(nodes, tMs)   pure: travelling depolarization pulse position + active stage
 //   buildEcgTiming / ecgSampleAt   pure: conduction-anchored synthetic ECG waveform (periodic)
+//   beatClipPosition               pure: moment of the cycle -> place in the heartbeat clip, at any heart rate
+//   infarctReach / beatAmplitude   pure: where and how far the infarcted muscle stops contracting
 //   SurfaceMesh / solveEikonal     pure: welded surface graph + Fast Marching eikonal wavefront solver
 //   computeCutawayViewDirection    pure: whole + cutaway skin geometry -> camera direction into the opening
 //   resolveViewState(caps, state)  pure: viewer inputs -> skin, scaffold, cutaway, xray, wavefront intent
@@ -45,6 +49,14 @@ export function classifyMesh(name) {
   if (n.startsWith('cond_')) return 'conduction';
   if (CUTAWAY_SKIN_TOKENS.some((t) => n.includes(t))) return 'cutaway';
   return 'outer';
+}
+
+/**
+ * Which set of leads a leads_* mesh belongs to: 'standard' (the twelve, always part of the scheme), 'extra'
+ * (leads_*_extra: V3R-V6R and V7-V9) or 'nehb' (leads_*_nehb: D, A, I). The last two show on request only.
+ */
+export function leadSetOfMesh(name) {
+  return /_(extra|nehb)$/i.exec(name ?? '')?.[1].toLowerCase() ?? 'standard';
 }
 
 // --------------------------------------------------------------------------- coronary arteries
@@ -193,6 +205,27 @@ export function parseTerritoryRules(raw) {
 }
 
 /**
+ * Pure: the `interior` of heart.territories.json -> [{ code, position: [x, y, z] }]: places deep inside the
+ * heart, which the atlas of its outer surface cannot hold, and the zone or branch area each belongs to: the
+ * middle of the septum, and the inner walls of the atria and great vessels, with a code of no zone. Empty
+ * for a file without it.
+ */
+export function parseInterior(raw) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { return []; }
+  }
+  const out = [];
+  const zones = data?.interior && typeof data.interior === 'object' ? data.interior : {};
+  for (const [code, places] of Object.entries(zones)) {
+    for (const p of Array.isArray(places) ? places : []) {
+      if (Array.isArray(p) && p.length === 3 && p.every(Number.isFinite)) out.push({ code, position: [...p] });
+    }
+  }
+  return out;
+}
+
+/**
  * Pure: the zones and branches as they are for the supply type `type` -> { zones, vessels }. The type the
  * file is given for (its default) and an unknown one change nothing.
  */
@@ -319,6 +352,9 @@ export const VIEW_DIRECTIONS = {
   superior: [0, 1, 0],
   inferior: [0, -1, 0],
 };
+
+/** The Nehb leads are a triangle that lies on edge from the front: their view looks from the left and above. */
+export const NEHB_VIEW_DIRECTION = [0.62, 0.5, 0.6];
 
 export function upForViewDirection(dir) {
   return Math.abs(dir[1]) > 0.97 ? [0, 0, dir[1] > 0 ? -1 : 1] : [0, 1, 0];
@@ -704,6 +740,9 @@ export const ANATOMY_GROUPS = [
       s('rca', 'Right coronary artery', 'Правая коронарная артерия', 'A. coronaria dextra', 'RCA', 'ПКА', 'right', false,
         'Supplies RV, inferior LV wall and usually SA/AV nodes. Occlusion: inferior STEMI (II, III, aVF; III > II), often bradycardia/AV block.',
         'Питает ПЖ, нижнюю стенку ЛЖ и обычно СА/АВ-узлы. Окклюзия: нижний STEMI (II, III, aVF; III > II), часты брадикардия и АВ-блокады.'),
+      s('pda', 'Posterior descending artery', 'Задняя межжелудочковая ветвь', 'R. interventricularis posterior', 'PDA', 'ЗМЖВ', 'inferior', false,
+        'Runs in the posterior interventricular groove; supplies the inferior wall and the posterior third of the septum. Comes off the RCA, in left dominance off the LCx. Occlusion: ST elevation II, III, aVF.',
+        'Идёт по задней межжелудочковой борозде; питает нижнюю стенку и заднюю треть перегородки. Отходит от ПКА, при левом типе — от ОВ. Окклюзия: подъём ST во II, III, aVF.'),
       s('coronary_dominance', 'Coronary dominance', 'Тип кровоснабжения', null, null, null, 'inferior', false,
         'Named after the artery giving the PDA: ~70% right-dominant (RCA), ~20% co-dominant, ~10% left-dominant (LCx).',
         'Называется по артерии, дающей ЗМЖВ: ~70 % правый (ПКА), ~20 % сбалансированный, ~10 % левый (ОВ).'),
@@ -749,6 +788,12 @@ export const ANATOMY_GROUPS = [
       s('bundle_branches', 'Bundle branches', 'Ножки пучка Гиса', 'Crus dextrum et sinistrum', null, null, 'anterior', true,
         'Right and left (anterior/posterior fascicles) along the septum; blocks widen QRS ≥ 120 ms (RBBB / LBBB).',
         'Правая и левая (передняя/задняя ветви) вдоль перегородки; блокады расширяют QRS ≥ 120 мс (БПНПГ / БЛНПГ).'),
+      s('left_bundle_branch', 'Left bundle branch', 'Левая ножка пучка Гиса', 'Crus sinistrum', 'LBB', 'ЛНПГ', 'anterior', true,
+        'Runs under the left side of the septum and divides into an anterior and a posterior fascicle. LBBB: QRS ≥ 120 ms, broad notched R in I, aVL, V5–V6.',
+        'Идёт под левой поверхностью перегородки и делится на переднюю и заднюю ветви. БЛНПГ: QRS ≥ 120 мс, широкий зазубренный R в I, aVL, V5–V6.'),
+      s('right_bundle_branch', 'Right bundle branch', 'Правая ножка пучка Гиса', 'Crus dextrum', 'RBB', 'ПНПГ', 'anterior', true,
+        'A single thin strand along the right side of the septum to the anterior papillary muscle of the RV. RBBB: QRS ≥ 120 ms, rsR′ in V1, wide S in I and V6.',
+        'Один тонкий тяж по правой стороне перегородки к передней сосочковой мышце ПЖ. БПНПГ: QRS ≥ 120 мс, rsR′ в V1, широкий S в I и V6.'),
       s('purkinje_fibers', 'Purkinje fibres', 'Волокна Пуркинье', 'Rami subendocardiales', null, null, 'anterior', true,
         'Fastest conducting subendocardial network (2–4 m/s); synchronizes ventricular contraction (QRS).',
         'Самая быстрая субэндокардиальная сеть (2–4 м/с); синхронизирует сокращение желудочков (QRS).'),
@@ -797,6 +842,15 @@ export function isAnatomySkinShown(skin, cutaway) {
   return !cutaway;
 }
 
+/**
+ * Whether a pin is up in the view that `resolved` (resolveViewState) describes: on the skin it is placed on,
+ * and for a part of the conduction system also wherever that system shows through the muscle.
+ */
+export function isAnatomyPinShown(anchor, resolved) {
+  const conduction = ANATOMY_GROUP_OF_KEY.get(anchor.key.toLowerCase())?.key === 'conduction';
+  return (conduction && !!resolved?.showConduction) || isAnatomySkinShown(anchor.skin, resolved?.cutaway);
+}
+
 // --------------------------------------------------------------------------- conduction & ECG
 
 export const CONDUCTION_STAGES = [
@@ -807,9 +861,9 @@ export const CONDUCTION_STAGES = [
   { key: 'av',       en: 'AV node',                ru: 'АВ-узел',                   arrivalMs: 100,
     phaseEn: 'PR segment — AV nodal delay',           phaseRu: 'Сегмент PR — задержка в АВ-узле' },
   { key: 'his',      en: 'Bundle of His',          ru: 'Пучок Гиса',                arrivalMs: 170,
-    phaseEn: 'QRS — His–Purkinje conduction',         phaseRu: 'QRS — проведение по системе Гиса–Пуркинье' },
+    phaseEn: 'PR segment — conduction in the bundle of His', phaseRu: 'Сегмент PR — проведение по пучку Гиса' },
   { key: 'bundles',  en: 'Bundle branches',        ru: 'Ножки пучка Гиса',          arrivalMs: 190,
-    phaseEn: 'QRS — bundle branches',                 phaseRu: 'QRS — ножки пучка Гиса' },
+    phaseEn: 'PR segment — bundle branches',          phaseRu: 'Сегмент PR — ножки пучка Гиса' },
   { key: 'purkinje', en: 'Purkinje fibers',        ru: 'Волокна Пуркинье',          arrivalMs: 210,
     phaseEn: 'QRS — Purkinje network',                phaseRu: 'QRS — сеть Пуркинье' },
   { key: 'apex',     en: 'Ventricular myocardium', ru: 'Миокард желудочков',        arrivalMs: 245,
@@ -1014,6 +1068,57 @@ export function beatClipPosition(tMs, cycleMs) {
   }
   return (clip % clipMs) / clipMs;
 }
+
+/**
+ * The shapes of the clip in the order they have in heart.glb. Only the cutaway skin has the two of the valves:
+ * the mitral and tricuspid valves shut, the aortic and pulmonary valves open. At rest, at the end of diastole,
+ * it is the other way round.
+ */
+export const BEAT_SHAPES = ['atrial_systole', 'ventricular_systole', 'av_valves', 'semilunar_valves'];
+const [VENTRICULAR_SHAPE, AV_VALVES_SHAPE, SEMILUNAR_SHAPE] = [1, 2, 3];
+
+/**
+ * Over this many metres beside an infarct the muscle goes from standing still to its full motion. A sharper
+ * border would tear the surface: next to each other, healthy muscle moves by up to 10 mm.
+ */
+export const STILL_BORDER_M = 0.018;
+
+/**
+ * Pure: where an infarct holds the muscle still -> (points, flat xyz) => a share per point: 1 in the infarct,
+ * falling smoothly to 0 `border` metres outside. `muscle` (flat xyz) are the places whose zone is known, the
+ * outer surface and those inside the heart, and `infarcted` flags those in the infarct. A point belongs with the place
+ * nearest to it. The share depends on where a point is and on nothing else, so the layers of the heart stay
+ * together.
+ */
+export function infarctReach(muscle, infarcted, border = STILL_BORDER_M) {
+  const inside = [];
+  for (let i = 0; i < infarcted.length; i++) if (infarcted[i]) inside.push(muscle[i * 3], muscle[i * 3 + 1], muscle[i * 3 + 2]);
+  const nearest = nearestPointFinder(muscle), nearestInside = nearestPointFinder(inside);
+  return (points) => {
+    const held = new Float32Array(points.length / 3);
+    for (let i = 0; inside.length && i < held.length; i++) {
+      const x = points[i * 3], y = points[i * 3 + 1], z = points[i * 3 + 2];
+      const at = nearest(x, y, z) * 3;
+      if (infarcted[at / 3]) { held[i] = 1; continue; }
+      const squared = (a, k) => (x - a[k]) ** 2 + (y - a[k + 1]) ** 2 + (z - a[k + 2]) ** 2;
+      const gap = squared(muscle, at);
+      const k = nearestInside(x, y, z, Math.sqrt(gap + border * border)) * 3;
+      if (k < 0) continue;
+      // How far along the wall the infarct is, however far above or below the wall the point lies
+      const t = clamp(Math.sqrt(Math.max(squared(inside, k) - gap, 0)) / border, 0, 1);
+      held[i] = 1 - t * t * (3 - 2 * t);
+    }
+    return held;
+  };
+}
+
+/**
+ * Pure: the share of its systole that the ventricular muscle still performs (customer, stage 6, question 5:
+ * as the infarct develops, down to nothing). `held` is infarctReach() there and `infarctShown` the infarct's
+ * development x TIMI severity, which also darkens the muscle, so the colour and the motion change together.
+ * The atria and the filling of the ventricles do not change.
+ */
+export const beatAmplitude = (held, infarctShown) => 1 - clamp(held, 0, 1) * clamp(infarctShown, 0, 1);
 
 // --------------------------------------------------------------------------- wavefront schemes & intensity
 
@@ -1320,19 +1425,20 @@ export class SurfaceMesh {
 
 /**
  * Nearest-point search over a flat xyz array, for thousands of queries: the points are sorted along x
- * once and swept outwards from the query. Returns (x, y, z) -> point index, -1 when there are none.
+ * once and swept outwards from the query. Returns (x, y, z, within) -> point index, -1 when there are none,
+ * or none nearer than `within`.
  */
 export function nearestPointFinder(points) {
   const n = Math.floor(points.length / 3);
   const order = Int32Array.from({ length: n }, (_, i) => i).sort((a, b) => points[a * 3] - points[b * 3]);
-  return (x, y, z) => {
+  return (x, y, z, within = Infinity) => {
     let lo = 0, hi = n;
     while (lo < hi) {
       const mid = (lo + hi) >> 1;
       if (points[order[mid] * 3] < x) lo = mid + 1;
       else hi = mid;
     }
-    let best = -1, bestSq = Infinity;
+    let best = -1, bestSq = within * within;
     for (const step of [1, -1]) {
       for (let i = step > 0 ? lo : lo - 1; i >= 0 && i < n; i += step) {
         const k = order[i] * 3;
@@ -1607,6 +1713,9 @@ export function resolveViewState(caps = {}, state = {}) {
   const hasAuthoredCutaway = !!caps.hasAuthoredCutaway;
   const hasScaffold = !!caps.hasScaffold;
   const leadsScheme = hasScaffold && !!state.leadsScheme;
+  // Beside the twelve leads: the additional chest leads with them, or the Nehb leads in their place
+  const nehbLeads = leadsScheme && !!caps.hasNehbLeads && !!state.nehbLeads;
+  const extraLeads = leadsScheme && !!caps.hasExtraLeads && !!state.extraLeads && !nehbLeads;
   const xray = !!state.xray;
   const infarct = caps.hasInfarct ? clamp(state.infarct ?? 0, 0, 1) : 0;
   const bpm = clamp(Math.round(state.bpm ?? 75), 40, 180);
@@ -1615,7 +1724,8 @@ export function resolveViewState(caps = {}, state = {}) {
   const wavefront = !!caps.hasConduction && !!state.wavefront;
   const streamlines = !!caps.hasConduction && !!state.streamlines;
   const pathwayGlyph = !!caps.hasConduction && !!state.pathwayGlyph;
-  const beat = !!caps.hasBeatClip && state.beat !== false; // the heart contracts while the cycle plays
+  // The heart contracts while the cycle plays; in conduction mode only when asked to (customer, stage 6)
+  const beat = !!caps.hasBeatClip && (typeof state.beat === 'boolean' ? state.beat : mode !== 'conduction');
   // The cond_* meshes lie inside the muscle: shown where the view is about them or looks into the heart
   const showConduction = !!caps.hasConductionMeshes && (mode === 'conduction' || cutaway || xray || pathwayGlyph);
   const scheme = WAVEFRONT_SCHEMES[state.wavefrontScheme] ? state.wavefrontScheme : 'classic';
@@ -1653,6 +1763,8 @@ export function resolveViewState(caps = {}, state = {}) {
     useRuntimeClip,
     cutPosition,
     leadsScheme,
+    extraLeads,
+    nehbLeads,
     xray,
     infarct,
     severity,
@@ -1692,6 +1804,7 @@ const CONDUCTION_TAIL_MS = 40; // how long a stretch of it glows on after the im
 const ZONE_TINT = 0.7;         // how strongly the zone colours cover the muscle
 const MASK_SOFTEN_PX = 3;      // within the atlas's 4 px bleed past its UV islands
 const OCCLUDED_TINT = [0.16, 0.08, 0.12]; // the occluded artery at full infarct (reference R6), linear RGB
+const NECROTIC_TINT = [0.148, 0.093, 0.133]; // of dead muscle on the cutaway, linear RGB: as in heart.infarct.jpg
 // A picked branch is bright yellow (reference R2), the branches it comes from orange
 const CORONARY_HIGHLIGHT = { color: 0xffd60a, emissive: 0x6b5200 };
 const CORONARY_PARENT_HIGHLIGHT = { color: 0xff8a1f, emissive: 0x4a2400 };
@@ -1725,6 +1838,8 @@ export class HeartModelDriver {
     }
     this._beatPoints = null;       // finds the vertex of the heart nearest to a point (_bindToBeat)
     this._beatBindings = new Map(); // place at rest -> the vertex it moves with (movedPoint)
+    this._heldMuscle = null;        // the places whose supply zone is known (_updateHeld)
+    this._heldKey = null;           // the occlusion the `held` attributes are worked out for
 
     // Sidecars
     this.anatomyAnchors = parseAnatomyAnchors(sidecars.anatomy ?? null);
@@ -1738,6 +1853,7 @@ export class HeartModelDriver {
     // the stand-in when there is no atlas
     this.territoryZones = parseTerritories(sidecars.territories ?? null);
     this.territoryRules = parseTerritoryRules(sidecars.territories ?? null);
+    this.interior = parseInterior(sidecars.territories ?? null);
     this.territoryPixels = sidecars.territoryPixels ?? null; // { data: RGBA, width, height }
     this.territoryTex = sidecars.territoryTex ?? null;
     this.standInMask = { texture: this.maskTex, pixels: this.maskPixels };
@@ -1783,6 +1899,7 @@ export class HeartModelDriver {
     this._setupSkinShader();
     this._setupOccludedMaterial();
     this._setupConductionMeshes();
+    this._setupInfarctMotion();
     this._buildConductionVisuals();
 
     this.last = null;
@@ -1793,6 +1910,8 @@ export class HeartModelDriver {
     return {
       hasAuthoredCutaway: this.meshesByRole.cutaway.length > 0 && this.meshesByRole.outer.length > 0,
       hasScaffold: this.meshesByRole.silhouette.length > 0 || this.meshesByRole.leads.length > 0,
+      hasExtraLeads: this.meshesByRole.leads.some((m) => leadSetOfMesh(m.name) === 'extra'),
+      hasNehbLeads: this.meshesByRole.leads.some((m) => leadSetOfMesh(m.name) === 'nehb'),
       hasInfarct: !!(this.infarctTex && this.infarctMaterials.length > 0 && (this.standInMask.texture || this.hasTerritoryData())),
       hasTerritories: this.hasTerritoryData() && !!this.territoryTex,
       dominanceTypes: [...this.territoryRules.dominance.types.keys()],
@@ -1875,29 +1994,166 @@ export class HeartModelDriver {
     const out = [...position];
     if (!bound) return out;
     const { mesh, index } = bound;
-    const v = new this.THREE.Vector3(), step = new this.THREE.Vector3();
-    mesh.geometry.morphAttributes.position.forEach((target, k) => {
-      const weight = mesh.morphTargetInfluences[k];
-      if (weight) v.addScaledVector(step.fromBufferAttribute(target, index), weight);
-    });
+    const v = this._beatShift(mesh, index, new this.THREE.Vector3());
     const e = mesh.matrixWorld.elements;
     for (let r = 0; r < 3; r++) out[r] += e[r] * v.x + e[4 + r] * v.y + e[8 + r] * v.z;
     return out;
   }
 
+  /** Adds to `v` how far the beat has moved a vertex, in the mesh's own frame, as the shader does it. */
+  _beatShift(mesh, index, v) {
+    this._step ??= new this.THREE.Vector3();
+    const held = mesh.geometry.attributes.held;
+    mesh.geometry.morphAttributes.position.forEach((target, k) => {
+      let weight = mesh.morphTargetInfluences[k];
+      if (k === VENTRICULAR_SHAPE && held) weight *= beatAmplitude(held.getX(index), this.uInfarctProgress.value);
+      if (weight) v.addScaledVector(this._step.fromBufferAttribute(target, index), weight);
+    });
+    return v;
+  }
+
+  /**
+   * Infarcted muscle does not contract: every material that moves with the beat scales the ventricular shape
+   * by the `held` of the vertex (beatAmplitude). On a healthy heart the factor is 1.
+   */
+  _setupInfarctMotion() {
+    if (!this.beatClip) return;
+    const beating = ['outer', 'cutaway', 'coronary', 'conduction'].flatMap((role) => this.meshesByRole[role])
+      .filter((m) => m.geometry.morphAttributes.position?.length && m.morphTargetInfluences);
+    const materials = new Set([this.wavefrontMaterial, ...this.coronaryHighlights, this.occludedMaterial].filter(Boolean));
+    for (const mesh of beating) {
+      for (const m of [mesh, ...mesh.children.filter((c) => c.isMesh)]) {
+        for (const mat of Array.isArray(m.material) ? m.material : [m.material]) if (mat) materials.add(mat);
+      }
+      // Picking by ray reads the vertices here: the same motion as on the screen
+      mesh.getVertexPosition = (index, target) => this._beatShift(mesh, index, target.fromBufferAttribute(mesh.geometry.attributes.position, index));
+    }
+    const inside = new Set(this.meshesByRole.cutaway.flatMap((m) => m.material));
+    for (const mat of materials) this._holdInfarct(mat, inside.has(mat));
+    this._beatingMeshes = beating;
+  }
+
+  /**
+   * `darkens`: also give the infarct its colour. The outer skin has its infarct map for that; the cutaway
+   * skin has a UV layout of its own and no map, so there the muscle darkens by the `dead` of its vertices.
+   */
+  _holdInfarct(material, darkens = false) {
+    const compile = material.onBeforeCompile, cacheKey = material.customProgramCacheKey;
+    const own = cacheKey.call(material);
+    const chunk = (name) => this.THREE.ShaderChunk[name].replace(/\*\s*morphTargetInfluences\[\s*i\s*\]/g, '$& * _beats( i )');
+    material.onBeforeCompile = (shader, renderer) => {
+      compile?.call(material, shader, renderer);
+      shader.uniforms.uHeld = this.uInfarctProgress;
+      shader.vertexShader = `attribute float held;
+        uniform float uHeld;
+        float _beats( const in int shape ) { return shape == ${VENTRICULAR_SHAPE} ? 1.0 - held * uHeld : 1.0; }
+        ${shader.vertexShader
+    .replace('#include <morphnormal_vertex>', chunk('morphnormal_vertex'))
+    .replace('#include <morphtarget_vertex>', chunk('morphtarget_vertex'))}`;
+      if (!darkens) return;
+      shader.vertexShader = `attribute float dead;\nvarying float vDead;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDead = dead;')}`;
+      shader.fragmentShader = `varying float vDead;\nuniform float uHeld;\n${shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        {
+          float _grey = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+          vec3 _dead = mix(vec3(_grey), diffuseColor.rgb, 0.3) * vec3(${NECROTIC_TINT.join(', ')});
+          diffuseColor.rgb = mix(diffuseColor.rgb, _dead, vDead * uHeld);
+        }`,
+      )}`;
+    };
+    material.customProgramCacheKey = () => `${own}_held${darkens ? '_dark' : ''}`;
+    material.needsUpdate = true;
+  }
+
+  /** Works out where the infarct of the artery picked holds the muscle, once per occlusion. */
+  _updateHeld() {
+    const key = this.occlusion?.key ?? 'mask';
+    if (key === this._heldKey || !this._beatingMeshes?.length) return;
+    this._heldKey = key;
+    const { THREE } = this;
+    const v = new THREE.Vector3();
+    const world = (mesh) => {
+      const pos = mesh.geometry.attributes.position;
+      const out = new Float32Array(pos.count * 3);
+      for (let i = 0; i < pos.count; i++) v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld).toArray(out, i * 3);
+      return out;
+    };
+    if (!this._heldMuscle) {
+      const points = [], uv = [];
+      for (const mesh of this.meshesByRole.outer) {
+        const map = mesh.geometry.attributes.uv;
+        if (!map || /vein/i.test(mesh.name)) continue;
+        for (const c of world(mesh)) points.push(c);
+        // On the edge of a UV island a vertex can fall on a pixel of the next one: look a little into its triangle
+        const first = uv.length, index = mesh.geometry.index?.array ?? Array.from({ length: map.count }, (_, i) => i);
+        for (let i = 0; i < map.count; i++) uv.push([map.getX(i), map.getY(i)]);
+        for (let i = 0; i + 2 < index.length; i += 3) {
+          const tri = [index[i], index[i + 1], index[i + 2]];
+          const middle = [0, 1].map((c) => tri.reduce((sum, v) => sum + (c ? map.getY(v) : map.getX(v)), 0) / 3);
+          for (const v of tri) uv[first + v] = [0, 1].map((c) => 0.8 * (c ? map.getY(v) : map.getX(v)) + 0.2 * middle[c]);
+        }
+      }
+      for (const { position } of this.interior) points.push(...position);
+      this._heldMuscle = { points: Float32Array.from(points), uv };
+    }
+    const { points, uv } = this._heldMuscle;
+    const zones = new Set(this.occlusion?.zones.map((z) => z.code) ?? []);
+    const infarcted = Uint8Array.from([...uv.map(([x, y]) => this.sampleMask(x, y) >= 0.5), ...this.interior.map(({ code }) => zones.has(code))]);
+    const reach = infarctReach(points, infarcted);
+    for (const mesh of this._beatingMeshes) {
+      const shapes = mesh.geometry.morphAttributes?.position ?? [];
+      const shift = (shape, i) => (shapes[shape] ? v.fromBufferAttribute(shapes[shape], i).toArray([], 0) : [0, 0, 0]);
+      const places = world(mesh);
+      if (shapes[AV_VALVES_SHAPE]) {
+        // The inlet valves are shut while the ventricles work: where their edges meet, they are held alike
+        for (let i = 0; i < places.length; i += 3) shift(AV_VALVES_SHAPE, i / 3).forEach((d, c) => { places[i + c] += d; });
+      }
+      const held = reach(places);
+      mesh.geometry.setAttribute('held', new THREE.BufferAttribute(held, 1));
+      if (!this.meshesByRole.cutaway?.includes(mesh)) continue;
+      // Dead muscle is dark up to about 2 mm from the border of the infarct; the leaflets are no muscle
+      const dead = held.map((share, i) => {
+        const t = clamp((share - 0.93) / 0.065, 0, 1);
+        const leaflet = Math.hypot(...shift(AV_VALVES_SHAPE, i)) + Math.hypot(...shift(SEMILUNAR_SHAPE, i));
+        return t * t * (3 - 2 * t) * (1 - clamp(leaflet / 0.0005, 0, 1));
+      });
+      mesh.geometry.setAttribute('dead', new THREE.BufferAttribute(dead, 1));
+    }
+    this._holdStreamlines();
+  }
+
+  /** The lines of the wave take the `held` of the vertices they move with. */
+  _holdStreamlines() {
+    const bound = this.streamlineLines?.userData.bound;
+    if (!bound) return;
+    const held = new Float32Array(bound.length * 2);
+    bound.forEach(({ mesh, index }, i) => held.fill(mesh.geometry.attributes.held?.getX(index) ?? 0, i * 2, i * 2 + 2));
+    this.streamlineLines.geometry.setAttribute('held', new this.THREE.BufferAttribute(held, 1));
+  }
+
   /** Gives line segments that lie on the heart (a flat xyz array, two points each) its heartbeat. */
   _moveSegmentsWithBeat(lines, positions) {
     const { THREE } = this;
-    const lead = this._bindToBeat(positions[0], positions[1], positions[2])?.mesh;
-    if (!lead) return;
+    const bound = [];
+    for (let i = 0; i < positions.length; i += 6) {
+      const at = this._bindToBeat(...[0, 1, 2].map((c) => (positions[i + c] + positions[i + 3 + c]) / 2));
+      if (!at) return;
+      bound.push(at);
+    }
+    if (!bound.length) return;
+    // A layer may have fewer shapes than another (only the cutaway has valves): the fullest one leads
+    const shapes = (mesh) => mesh.geometry.morphAttributes.position.length;
+    const lead = bound.reduce((best, { mesh }) => (shapes(mesh) > shapes(best) ? mesh : best), bound[0].mesh);
     const targets = lead.geometry.morphAttributes.position.map(() => new Float32Array(positions.length));
     const v = new THREE.Vector3();
     for (let i = 0; i < positions.length; i += 6) {
-      const middle = [0, 1, 2].map((c) => (positions[i + c] + positions[i + 3 + c]) / 2);
-      const { mesh, index } = this._bindToBeat(...middle);
+      const { mesh, index } = bound[i / 6];
       const e = mesh.matrixWorld.elements;
       targets.forEach((target, k) => {
-        v.fromBufferAttribute(mesh.geometry.morphAttributes.position[k], index);
+        const shape = mesh.geometry.morphAttributes.position[k];
+        if (!shape) return;
+        v.fromBufferAttribute(shape, index);
         for (let c = 0; c < 3; c++) target[i + c] = target[i + 3 + c] = e[c] * v.x + e[4 + c] * v.y + e[8 + c] * v.z;
       });
     }
@@ -1905,6 +2161,8 @@ export class HeartModelDriver {
     lines.geometry.morphTargetsRelative = true;
     lines.updateMorphTargets();
     lines.morphTargetInfluences = lead.morphTargetInfluences; // the clip drives the mesh's own array
+    lines.userData.bound = bound;
+    this._holdInfarct(lines.material);
   }
 
   /** The branch codes the model has, in the order of CORONARY_CODES. */
@@ -1926,7 +2184,7 @@ export class HeartModelDriver {
       this.meshesByRole[role].push(o);
       this.allMeshes.push({ mesh: o, role });
       const box = this._restBox(o);
-      this.fullBox.union(box);
+      if (leadSetOfMesh(o.name) === 'standard') this.fullBox.union(box); // the others are hidden until asked for
 
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       for (const m of mats) {
@@ -2040,7 +2298,8 @@ export class HeartModelDriver {
       return;
     }
     const box = new THREE.Box3();
-    for (const m of [...this.meshesByRole.leads, ...this.wholeSkinMeshes()]) box.union(this._restBox(m));
+    const standard = this.meshesByRole.leads.filter((m) => leadSetOfMesh(m.name) === 'standard');
+    for (const m of [...standard, ...this.wholeSkinMeshes()]) box.union(this._restBox(m));
     const sz = box.getSize(new THREE.Vector3());
     let maxDim = LEADS_FRAME_PADDING * Math.max(sz.x, sz.y, sz.z);
     let centroid = box.getCenter(new THREE.Vector3());
@@ -2146,7 +2405,8 @@ export class HeartModelDriver {
   }
 
   /**
-   * Infarct development 0..1, for the host's own animation: shading and the occluded artery follow.
+   * Infarct development 0..1, for the host's own animation: shading, the occluded artery and the motion of
+   * the infarcted muscle follow.
    * `severity` (0..1, timiSeverity) is the share of it the flow left in the artery lets develop; left out,
    * it is that of the state applied last.
    */
@@ -2154,6 +2414,7 @@ export class HeartModelDriver {
     const p = clamp(progress, 0, 1);
     const shown = p * clamp(severity, 0, 1);
     this.uInfarctProgress.value = shown;
+    if (shown > 0 && this._beatingMeshes) this._updateHeld();
     if (this.last) {
       this.last.infarct = p;
       this.last.infarctShown = shown; // the scar in the wave follows too (ensureWavefront)
@@ -2532,6 +2793,7 @@ export class HeartModelDriver {
     });
     this.streamlineLines = new THREE.LineSegments(geo, mat);
     this._moveSegmentsWithBeat(this.streamlineLines, positions);
+    this._holdStreamlines();
     this.streamlineLines.renderOrder = 3;
     this.overlayGroup.add(this.streamlineLines);
   }
@@ -2647,7 +2909,11 @@ export class HeartModelDriver {
     for (const m of this.meshesByRole.coronary) m.visible = r.showCoronaries;
     for (const m of this.meshesByRole.conduction) m.visible = r.showConduction;
     for (const m of this.meshesByRole.silhouette) m.visible = r.leadsScheme;
-    for (const m of this.meshesByRole.leads) m.visible = r.leadsScheme;
+    for (const m of this.meshesByRole.leads) {
+      const set = leadSetOfMesh(m.name);
+      const shown = { extra: r.extraLeads, nehb: r.nehbLeads, standard: !r.nehbLeads || /electrode|system/i.test(m.name) }[set];
+      m.visible = r.leadsScheme && shown; // the Nehb leads keep only the rings of the twelve
+    }
 
     // 2. Infarct: whose territory, how far, and the zone colours. The highlight and the occlusion come off
     // the branches first, so the wavefront below saves and restores their real materials.

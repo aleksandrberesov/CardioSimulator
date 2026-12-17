@@ -4,8 +4,9 @@ The artist modelled the system as one network of tubes inside the muscle of the 
 node, two internodal tracts, the AV node, the bundle of His, both bundle branches and one strand up the
 wall of each ventricle. This stage takes it out of that skin, as coronaries.py does with the arteries,
 splits it into cond_* meshes without moving a vertex, and gives it a bright material of its own. What the
-artist's network lacks, the fine Purkinje network on the inner walls, is grown over them (purkinje.py)
-from given points of the network into meshes named *_net.
+artist's network lacks comes from here: single strands as tubes through given points ("paths": the anterior
+internodal tract, Bachmann's bundle, the posterior fascicle of the left bundle), and the fine Purkinje
+network, grown over the inner walls (purkinje.py) from given points of the network into meshes named *_net.
 
 Arrival times: every cond_* vertex says when the impulse reaches it, in the U of its UV map (the meshes
 have no texture), so any importer keeps it. U x 6 is the place between the seven nodes of
@@ -20,7 +21,12 @@ heart.conduction.json, 0 at `sa` to 6 at `apex`: 3.5 is half way between the arr
                 radius_mm of "at"
     "parts"     [{"mesh", "at": [[x, y, z], ...], "nodes": [from, to]}]: the piece each point lies on
                 becomes part of that mesh; the impulse runs through it from the arrival at one node to
-                the arrival at the other
+                the arrival at the other. "share": [0, 0.4] (optional) narrows that to a part of
+                the way between the two nodes
+    "paths"     [{"mesh", "nodes", "share", "points": [[x, y, z], ...], "radius_mm", "press_mm"}]: a
+                strand the artist did not model, a smooth tube through "points"; what lies within
+                "press_mm" of the wall of a chamber is laid onto it (0: none). It starts inside the
+                strand it comes from
     "walls"     the cut faces and which part of the chambers a network may cover (class Walls)
     "nets"      [{"mesh", "on", "starts": [[x, y, z], ...]}]: a network on the wall nearest to the
                 point "on", growing from the points of the cond_* meshes nearest to "starts"
@@ -75,8 +81,18 @@ class Net:
 class Part:
     mesh: str
     points: list
-    start: int                   # stage, an index into NODES
-    end: int
+    start: float                 # stage, an index into NODES, or a place between two of them
+    end: float
+
+
+@dataclass
+class Path:
+    mesh: str
+    points: np.ndarray
+    start: float
+    end: float
+    radius: float
+    press: float
 
 
 @dataclass
@@ -92,6 +108,7 @@ class Spec:
     network: np.ndarray
     cuts: list                   # (at, normal, radius)
     parts: list
+    paths: list
     walls: Walls
     nets: list
     net: Net
@@ -122,6 +139,19 @@ def _mesh_name(value, where: str) -> str:
     return value
 
 
+def _stages_of(e: dict, where: str) -> tuple[float, float]:
+    """(start, end) of a part or path, from its "nodes" and "share"."""
+    nodes = e.get("nodes")
+    if not (isinstance(nodes, list) and len(nodes) == 2 and all(n in NODES for n in nodes)
+            and NODES.index(nodes[0]) <= NODES.index(nodes[1])):
+        _fail(f"{where}.nodes must be two of {', '.join(NODES)}, in this order")
+    share = e.get("share", [0, 1])
+    if not (isinstance(share, list) and len(share) == 2 and all(isinstance(v, (int, float)) for v in share) and 0 <= share[0] < share[1] <= 1):
+        _fail(f"{where}.share must be two numbers from 0 to 1, in this order")
+    first, last = NODES.index(nodes[0]), NODES.index(nodes[1])
+    return first + share[0] * (last - first), first + share[1] * (last - first)
+
+
 def settings(cfg: dict) -> Spec | None:
     """The "conduction" of heart.build.json, checked; None when there is none."""
     c = cfg.get("conduction")
@@ -137,16 +167,22 @@ def settings(cfg: dict) -> Spec | None:
         cuts.append((at, (toward - at) / np.linalg.norm(toward - at), _number(e.get("radius_mm"), f"cuts[{i}].radius_mm") / 1000))
     parts = []
     for i, e in enumerate(c.get("parts") or []):
-        nodes = e.get("nodes")
-        if not (isinstance(nodes, list) and len(nodes) == 2 and all(n in NODES for n in nodes)
-                and NODES.index(nodes[0]) <= NODES.index(nodes[1])):
-            _fail(f"parts[{i}].nodes must be two of {', '.join(NODES)}, in this order")
         if not (isinstance(e.get("at"), list) and e["at"]):
             _fail(f"parts[{i}] needs a list of points \"at\"")
         parts.append(Part(_mesh_name(e.get("mesh"), f"parts[{i}].mesh"), [_point(p, f"parts[{i}].at") for p in e["at"]],
-                          NODES.index(nodes[0]), NODES.index(nodes[1])))
+                          *_stages_of(e, f"parts[{i}]")))
     if not parts:
         _fail("\"parts\" is empty")
+    paths = []
+    for i, e in enumerate(c.get("paths") or []):
+        points = [_point(p, f"paths[{i}].points") for p in e.get("points") or []]
+        if len(points) < 2:
+            _fail(f"paths[{i}] needs at least two \"points\"")
+        press = e.get("press_mm", 0)
+        if not isinstance(press, (int, float)) or press < 0:
+            _fail(f"paths[{i}].press_mm must be a number from 0")
+        paths.append(Path(_mesh_name(e.get("mesh"), f"paths[{i}].mesh"), np.array(points), *_stages_of(e, f"paths[{i}]"),
+                          _number(e.get("radius_mm"), f"paths[{i}].radius_mm") / 1000, press / 1000))
     w = c.get("walls") or {}
     planes = []
     for i, e in enumerate(w.get("cuts") or []):
@@ -160,10 +196,10 @@ def settings(cfg: dict) -> Spec | None:
     g = c.get("net") or {}
     net = Net(_number(g.get("spacing_mm"), "net.spacing_mm") / 1000, float(g.get("balance", 0.5)), _number(g.get("step_mm"), "net.step_mm") / 1000,
               _number(g.get("tip_radius_mm"), "net.tip_radius_mm") / 1000, _number(g.get("max_radius_mm"), "net.max_radius_mm") / 1000)
-    names = [p.mesh for p in parts] + [n.mesh for n in nets]
+    names = [p.mesh for p in parts] + [p.mesh for p in paths] + [n.mesh for n in nets]
     if len(set(names)) != len(names):
-        _fail("two parts or nets share a mesh name")
-    return Spec(c["skin"], _point(c.get("network"), "network"), cuts, parts, walls, nets, net)
+        _fail("two parts, paths or nets share a mesh name")
+    return Spec(c["skin"], _point(c.get("network"), "network"), cuts, parts, paths, walls, nets, net)
 
 
 def locators() -> list:
@@ -309,6 +345,72 @@ def _stages(spec: Spec, skin: Skin, masks: dict) -> tuple:
             run[used[i]] = d
         stages[i], runs[i] = stage, run
     return stages, runs
+
+
+# ----------------------------------------------------------------------------- strands through given points
+
+PATH_STEP_M = 0.0006
+
+
+def _path_line(path: Path, skin: Skin, muscle: np.ndarray) -> np.ndarray:
+    """Points every PATH_STEP_M along the strand: a smooth curve through its points, laid onto the wall where
+    that is within reach. Its ends stay where they are given, inside the strands they join."""
+    p = np.vstack([2 * path.points[0] - path.points[1], path.points, 2 * path.points[-1] - path.points[-2]])
+    line = []
+    for a, b, c, d in zip(p, p[1:], p[2:], p[3:]):  # Catmull-Rom
+        t = np.linspace(0, 1, max(int(np.linalg.norm(c - b) / PATH_STEP_M), 2), endpoint=False)[:, None]
+        line.append(0.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t ** 2 + (3 * b - a - 3 * c + d) * t ** 3))
+    line = np.vstack(line + [path.points[-1:]])
+    if path.press > 0:
+        tris = skin.points[skin.tris[muscle]]
+        box = (tris.max(axis=1) > line.min(axis=0) - 0.01).all(axis=1) & (tris.min(axis=1) < line.max(axis=0) + 0.01).all(axis=1)
+        tris = tris[box]
+        normals = np.cross(tris[:, 1] - tris[:, 0], tris[:, 2] - tris[:, 0])
+        normals /= np.linalg.norm(normals, axis=1)[:, None] + 1e-30
+        for _ in range(3):
+            on, which = purkinje.closest_points(line[1:-1], tris)
+            gap = np.linalg.norm(on - line[1:-1], axis=1)
+            close = gap < path.press
+            # half sunk into the wall, like the fibres of the networks
+            line[1:-1][close] = (on + 0.3 * path.radius * normals[which])[close]
+            for _ in range(8):
+                line[1:-1] += 0.5 * ((line[:-2] + line[2:]) / 2 - line[1:-1])
+    along = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    at = np.linspace(0, along[-1], max(int(along[-1] / PATH_STEP_M), 4) + 1)
+    return np.stack([np.interp(at, along, line[:, k]) for k in range(3)], axis=1)
+
+
+def _path_tube(path: Path, line: np.ndarray) -> tuple:
+    """(vertices, triangles, stage per vertex) of the tube round `line`, closed at both ends."""
+    sides = 8
+    along = np.gradient(line, axis=0)
+    along /= np.linalg.norm(along, axis=1)[:, None]
+    up = np.cross(along[0], np.eye(3)[int(np.abs(along[0]).argmin())])
+    verts = []
+    for k, (p, d) in enumerate(zip(line, along)):
+        up = up - (up @ d) * d  # carried along the line, so the tube does not twist
+        up /= np.linalg.norm(up)
+        side = np.cross(d, up)
+        a = 2 * np.pi * np.arange(sides) / sides
+        verts.append(p + path.radius * (np.cos(a)[:, None] * up + np.sin(a)[:, None] * side))
+    n = len(line)
+    faces = []
+    for k in range(n - 1):
+        for j in range(sides):
+            p, q = k * sides + j, k * sides + (j + 1) % sides
+            faces += [(p, q, p + sides), (q, q + sides, p + sides)]
+    verts = np.vstack(verts + [(line[0] - along[0] * path.radius)[None], (line[-1] + along[-1] * path.radius)[None]])
+    first, last = n * sides, n * sides + 1
+    for j in range(sides):
+        nxt = (j + 1) % sides
+        faces += [(nxt, j, first), ((n - 1) * sides + j, (n - 1) * sides + nxt, last)]
+    stage = _path_stages(path, line)
+    return verts, np.array(faces), np.concatenate([np.repeat(stage, sides), [path.start, path.end]])
+
+
+def _path_stages(path: Path, line: np.ndarray) -> np.ndarray:
+    run = np.concatenate([[0.0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    return path.start + (path.end - path.start) * run / run[-1]
 
 
 # ----------------------------------------------------------------------------- the Purkinje networks
@@ -467,7 +569,10 @@ def build(cfg: dict, cols: Collections) -> list[str]:
     for i in last:
         stages[i] = spec.parts[i].start + (spec.parts[i].end - spec.parts[i].start) * runs[i] / reach
     feeding = [i for i, p in enumerate(spec.parts) if p.end >= NODES.index("purkinje")]
-    nets = _grow(spec, skin, ~network, outer, [(skin.points[~np.isnan(stages[i])], stages[i][~np.isnan(stages[i])]) for i in feeding])
+    lines = [_path_line(p, skin, ~network) for p in spec.paths]
+    strands = [(skin.points[~np.isnan(stages[i])], stages[i][~np.isnan(stages[i])]) for i in feeding]
+    strands += [(line, _path_stages(p, line)) for p, line in zip(spec.paths, lines) if p.end >= NODES.index("purkinje")]
+    nets = _grow(spec, skin, ~network, outer, strands)
 
     colour = (*linear_rgb(GLOW), 1.0)
     for i, part in enumerate(spec.parts):
@@ -486,20 +591,28 @@ def build(cfg: dict, cols: Collections) -> list[str]:
         mesh.materials.append(material)
         naming.export_copy(ob, mesh, part.mesh, cols).color = colour
 
-    for i, net in enumerate(spec.nets):
-        branches, stage_at, ends = nets[i]
-        verts, faces, stage = _tubes(spec.net, branches, stage_at, reach)
-        free_name(bpy.data.objects, net.mesh, "object")
-        free_name(bpy.data.meshes, net.mesh, "mesh")
-        mesh = tag(bpy.data.meshes.new(net.mesh))
+    def add(name, verts, faces, stage):
+        free_name(bpy.data.objects, name, "object")
+        free_name(bpy.data.meshes, name, "mesh")
+        mesh = tag(bpy.data.meshes.new(name))
         mesh.from_pydata(verts.tolist(), [], faces.tolist())
         mesh.polygons.foreach_set("use_smooth", np.ones(len(mesh.polygons), dtype=bool))
         mesh.update()
         _write_stages(mesh, stage)
         mesh.materials.append(material)
-        new = tag(bpy.data.objects.new(net.mesh, mesh))
+        new = tag(bpy.data.objects.new(name, mesh))
         new.color = colour
         cols.export.objects.link(new)
+
+    for path, line in zip(spec.paths, lines):
+        verts, faces, stage = _path_tube(path, line)
+        add(path.mesh, verts, faces, stage)
+        notes.append(f"{path.mesh}: {np.linalg.norm(np.diff(line, axis=0), axis=1).sum() * 1000:.0f} mm, {len(faces):,} triangles")
+
+    for i, net in enumerate(spec.nets):
+        branches, stage_at, ends = nets[i]
+        verts, faces, stage = _tubes(spec.net, branches, stage_at, reach)
+        add(net.mesh, verts, faces, stage)
         length = sum(b.run[-1] - b.run[0] for b in branches)
         notes.append(f"{net.mesh}: {len(branches)} branches over {ends} points, "
                      f"{length * 1000:.0f} mm, {len(faces):,} triangles")

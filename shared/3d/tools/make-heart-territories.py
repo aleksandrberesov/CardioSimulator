@@ -30,6 +30,13 @@ THE RULES are a schematic of the AHA 17-segment model laid on this model:
     colour of the zone it mostly lies in (its `parent` in heart.territories.json), so a viewer that
     paints the atlas as it is shows the zones undivided.
 
+  * the atlas holds the outer surface only. What lies deep inside the heart is in `interior` of
+    heart.territories.json, as points: the middle of the septal wall, by the 17 segments the LAD's in front
+    and at the apical level (ANTEROSEPTAL) and the posterior descending artery's behind (PDA_AREA), and the
+    inner walls of the atria and the great vessels, which belong to no zone (NONE). A viewer takes the zone
+    of a place in the heart from the nearest point of the outer surface or of these (an infarct stops the
+    motion of its zone: asset-spec §7).
+
 Which artery feeds a zone is `vessel` in heart.territories.json, for the usual (right) supply type; the
 left type is in its `dominance`. The rules place the zones and the branch zones only.
 
@@ -42,22 +49,28 @@ change:
     py -m pip install numpy pillow
     py shared/3d/tools/make-heart-territories.py
 
-It writes heart.territories.png beside heart.glb and brings heart.manifest.json up to date.
+It writes heart.territories.png beside heart.glb, the `interior` of heart.territories.json, and brings
+heart.manifest.json up to date.
 """
 
 import argparse
 import heapq
 import json
+import re
 import sys
 from pathlib import Path
 
 import numpy as np
 from PIL import Image
 
+sys.path.append(str(Path(__file__).resolve().parent / "blender"))
+from cardiosim_heart import manifest  # no Blender needed for these two modules
+from cardiosim_heart.contraction import Contraction
 from heartmaps import HEART_MESHES, coronary_meshes, mesh_world, read_glb, skin_world, triangle_pixels
 
 MODELS = Path(__file__).resolve().parent.parent
 GLB = MODELS / "heart.glb"
+CUTAWAY = "heart_cutaway_myocardium"
 SIZE = 2048                  # must match the model's base-colour atlas
 
 # The zones the rules place; index 0 is outside every zone. The branch zones come after them.
@@ -156,6 +169,109 @@ class Territories:
         for part in cfg.get("exclude", ()):            # parts above the ventricles that hang over them
             ventricle &= distance_to_segment(P, part["from"], part["to"]) > part["radius_mm"] / 1000
         return np.where(ventricle, zone, 0).astype(np.uint8)
+
+
+OUTFLOW_MM = 22.0            # beyond the wall of the left ventricle, measured from its axis
+
+
+def ray_hits(V, T, origin, direction):
+    """[(distance, goes in)] where a ray crosses the mesh, nearest first; `goes in`: from outside the wall."""
+    a, e1, e2 = V[T[:, 0]], V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]
+    p = np.cross(direction, e2)
+    det = (e1 * p).sum(axis=1)
+    det = np.where(np.abs(det) < 1e-16, np.inf, det)
+    s = origin - a
+    q = np.cross(s, e1)
+    u, v, t = (s * p).sum(axis=1) / det, (q @ direction) / det, (e2 * q).sum(axis=1) / det
+    hit = np.flatnonzero((u >= 0) & (v >= 0) & (u + v <= 1) & (t > 0))
+    return [(t[k], det[k] > 0) for k in hit[np.argsort(t[hit])]]
+
+
+SEPTUM_MM = (4.0, 14.0)      # a wall this thick, seen from the axis, is the septum and not a papillary muscle
+SEPTUM_REACH_MM = (21.0, 10.0)  # and it begins no further from the axis than this, at the mitral ring and at the apex
+
+
+def septum(territories, valves, gltf, blob):
+    """{zone code: points} in the middle of the septal wall, from the anterior groove round the right side to
+    the posterior one. The wall is found with rays from the long axis through the cutaway skin; the artist cut
+    the front part of the septum away there, so that takes the depth of the part beside it."""
+    cfg, axis = territories.cfg, territories.axis
+    V, T, _ = mesh_world(gltf, blob, CUTAWAY)
+    spacing = cfg["septum"]["spacing_mm"] / 1000
+    out = {"ANTEROSEPTAL": [], "PDA_AREA": []}
+    above = np.inf           # the left ventricle narrows towards the apex, so the septum comes nearer to the axis
+    for h in np.arange(0, cfg["apex_from"], spacing / axis.length):
+        anterior = np.interp(h, *territories.anterior)
+        sector = 2 * np.pi - (anterior - np.interp(h, *territories.posterior)) % (2 * np.pi)
+        origin = axis.base + h * axis.length * axis.u
+        fractions = np.linspace(0, 1, 25)
+        towards = [np.cos(a) * axis.e1 + np.sin(a) * axis.e2 for a in anterior + fractions * sector]
+        depth = np.full(len(fractions), np.nan)
+        reach = np.interp(h, (0, 1), SEPTUM_REACH_MM)
+        for k, d in enumerate(towards):
+            hits = ray_hits(V, T, origin, d)
+            for (near, enters), (far, again) in zip(hits, hits[1:]):
+                thick = (far - near) * 1000
+                if enters and not again and SEPTUM_MM[0] <= thick <= SEPTUM_MM[1] and near * 1000 <= reach:
+                    depth[k] = (near + far) / 2
+                    break
+        known = np.flatnonzero(~np.isnan(depth))
+        if not len(known):
+            continue
+        depth = np.interp(fractions, fractions[known], depth[known])
+        depth = np.array([np.median(depth[max(0, k - 3):k + 4]) for k in range(len(depth))])
+        depth = above = np.minimum(depth, above)
+        count = max(int(round(depth.mean() * sector / spacing)), 2)
+        for f in (np.arange(count) + 0.5) / count:
+            a = anterior + f * sector
+            point = origin + np.interp(f, fractions, depth) * (np.cos(a) * axis.e1 + np.sin(a) * axis.e2)
+            if valves.below_valves(point[None])[0] < spacing / 2:
+                continue     # the fibrous part at the valves
+            front = f < cfg["septum"]["split"] or h >= cfg["apical_from"]
+            out["ANTEROSEPTAL" if front else "PDA_AREA"].append([round(float(c), 4) + 0.0 for c in point])
+    if not all(out.values()):
+        sys.exit("the septum was not found in the cutaway skin: check \"septum\" in heart.build.json \"territories\"")
+    return out
+
+
+def atrial_side(territories, valves, gltf, blob, wall):
+    """Points of the cutaway skin above the valves, on the atria and great vessels, as many as it
+    takes for none of it to be nearest to a place of the ventricles: those are the outer skin and `wall`."""
+    skin, _, _ = mesh_world(gltf, blob, HEART_MESHES[0])
+    zone = territories.classify(skin) > 0
+    V, _, _ = mesh_world(gltf, blob, CUTAWAY)
+    # the outflow tract of the right ventricle rises above the groove in front, where the plane passes below it
+    h, angle, radius = territories.axis.coords(V)
+    outflow = (h < np.interp(angle, *territories.ring, period=2 * np.pi)) & (radius * 1000 > OUTFLOW_MM)
+    V = np.unique(np.round(V[(valves.below_valves(V) < 0) | outflow], 4), axis=0)
+
+    def gap(points):
+        return np.concatenate([np.linalg.norm(V[k:k + 256, None] - points[None], axis=2).min(axis=1) for k in range(0, len(V), 256)])
+
+    other = gap(np.vstack([skin[zone], wall]))
+    own = gap(skin[~zone])
+    chosen = []
+    while (wrong := own - other).max() >= 0:   # the one furthest on the wrong side, again and again
+        chosen.append(V[int(wrong.argmax())])
+        own = np.minimum(own, np.linalg.norm(V - chosen[-1], axis=1))
+    return [[float(c) + 0.0 for c in p] for p in chosen]
+
+
+def write_interior(path, points):
+    """Puts `points` into heart.territories.json as its last entry, leaving the rest of the file as it is."""
+    text = path.read_text(encoding="utf-8")
+    rows = []
+    for code, places in points.items():
+        lines = [", ".join(json.dumps(p) for p in places[i:i + 4]) for i in range(0, len(places), 4)]
+        rows.append(f'    "{code}": [\n      ' + ",\n      ".join(lines) + "\n    ]")
+    body = re.sub(r',\s*"interior": \{.*$', "", text, flags=re.S)   # it is the last entry: up to the end of the file
+    if body == text:
+        body = re.sub(r"\s*\}\s*$", "", text)
+    new = body + ',\n  "interior": {\n' + ",\n".join(rows) + "\n  }\n}\n"
+    if json.loads(new) != {**json.loads(text), "interior": points}:
+        sys.exit(f"{path.name}: \"interior\" must be its last entry")
+    if new != text:
+        path.write_text(new, encoding="utf-8", newline="\n")
 
 
 def atlas_positions(V, T, uv):
@@ -389,10 +505,14 @@ def main():
     if args.nearest:
         write_nearest(args.nearest, gltf, blob, *checked)
 
-    sys.path.append(str(Path(__file__).resolve().parent / "blender"))
-    from cardiosim_heart import manifest  # no Blender needed for this module
+    valves = Contraction(cfg)
+    inside = septum(territories, valves, gltf, blob)
+    inside["NONE"] = atrial_side(territories, valves, gltf, blob, np.array(sum(inside.values(), [])))
+    write_interior(MODELS / "heart.territories.json", inside)
+    print("  interior: " + ", ".join(f"{len(points)} points {code}" for code, points in inside.items()))
+
     manifest.write(cfg, MODELS)
-    print(f"wrote {atlas.name} and heart.manifest.json to {MODELS}")
+    print(f"wrote {atlas.name}, the interior of heart.territories.json and heart.manifest.json to {MODELS}")
 
 
 if __name__ == "__main__":

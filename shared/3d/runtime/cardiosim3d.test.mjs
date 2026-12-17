@@ -9,6 +9,7 @@ import {
   ANATOMY_BY_KEY,
   ANATOMY_GROUPS,
   BEAT_CLIP,
+  BEAT_SHAPES,
   CONDUCTION_CUT_ORDER,
   CONDUCTION_CUT_PRESETS,
   CONDUCTION_STAGES,
@@ -20,12 +21,14 @@ import {
   DEFAULT_TIMI,
   ECG_LEADS,
   HeartModelDriver,
+  STILL_BORDER_M,
   MANIFEST_FILE_KEYS,
   SurfaceMesh,
   TIMI_GRADES,
   WAVEFRONT_SCHEMES,
   applyDominance,
   areaWeightedCentroid,
+  beatAmplitude,
   beatClipPosition,
   buildEcgTiming,
   buildStreamlines,
@@ -38,12 +41,16 @@ import {
   coronaryCodeOfMesh,
   coronaryLineage,
   ecgSampleAt,
+  infarctReach,
+  isAnatomyPinShown,
   isAnatomySkinShown,
+  leadSetOfMesh,
   nearestPointFinder,
   normalizeConductionNodes,
   occlusionEffect,
   parseAnatomyAnchors,
   parseCoronaries,
+  parseInterior,
   parseManifest,
   parseTerritories,
   parseTerritoryRules,
@@ -87,8 +94,8 @@ const roleWorldParts = (role) => glb.meshes.filter((m) => classifyMesh(m.name) =
 const branchNames = ['AM_1', 'D1_1', 'D2_1', 'LAD_1', 'LAD_2', 'LAD_3', 'LCX_1', 'LM_1', 'OM1_1', 'OM2_1',
   'PDA_1', 'PLB_1', 'RCA_1', 'RCA_2'].map((s) => `coro_${s}`);
 
-const conductionNames = ['sa_node', 'internodal_1', 'internodal_2', 'av_node', 'his', 'bundle_right', 'bundle_left',
-  'purkinje_right', 'purkinje_left', 'purkinje_right_net', 'purkinje_left_net'].map((s) => `cond_${s}`);
+const conductionNames = ['sa_node', 'internodal_1', 'internodal_2', 'internodal_3', 'bachmann', 'av_node', 'his', 'bundle_right',
+  'bundle_left', 'bundle_left_anterior', 'bundle_left_posterior', 'purkinje_right', 'purkinje_left', 'purkinje_right_net', 'purkinje_left_net'].map((s) => `cond_${s}`);
 
 // ----------------------------------------------------------------------------- mesh classification
 
@@ -99,8 +106,12 @@ test('classifyMesh matches every mesh in shared/3d/heart.glb', () => {
     heart_real_veins: 'outer',
     heart_cutaway_myocardium: 'cutaway',
     leads_axes: 'leads',
+    leads_axes_extra: 'leads',
+    leads_axes_nehb: 'leads',
     leads_electrodes: 'leads',
     leads_labels: 'leads',
+    leads_labels_extra: 'leads',
+    leads_labels_nehb: 'leads',
     scaffold_silhouette: 'silhouette',
     ...Object.fromEntries(branchNames.map((n) => [n, 'coronary'])),
     ...Object.fromEntries(conductionNames.map((n) => [n, 'conduction'])),
@@ -254,11 +265,15 @@ test('parseTerritories skips what cannot be painted', () => {
 test('parseTerritoryRules reads the supply types and the extra leads, and tolerates a file without them', () => {
   const rules = parseTerritoryRules(territoriesRaw);
   assert.equal(rules.dominance.default, DEFAULT_DOMINANCE);
-  assert.deepEqual([...rules.dominance.types.keys()], ['right', 'left']);
+  assert.deepEqual([...rules.dominance.types.keys()], ['right', 'balanced', 'left']);
   const left = rules.dominance.types.get('left');
   assert.deepEqual([...left.zones], [['POSTERIOR', 'LCX'], ['INFERIOR', 'LCX']]);
   assert.deepEqual([...left.parents], [['PDA', 'LCX'], ['PLB', 'LCX']]);
   assert.ok(left.nameRu && left.nameEn);
+  const balanced = rules.dominance.types.get('balanced');
+  assert.deepEqual([...balanced.zones], [['POSTERIOR', 'LCX']]);
+  assert.deepEqual([...balanced.parents], [['PLB', 'LCX']]);
+  assert.ok(balanced.nameRu && balanced.nameEn);
   assert.deepEqual([...rules.extraLeads], [['LM', ['aVR']]]);
 
   for (const bad of ['{', null, 7, {}, { dominance: 5, extraLeads: [] }]) {
@@ -331,8 +346,8 @@ test('occlusionEffect: with the left type of supply the circumflex feeds the inf
   assert.deepEqual(codes(of('LCX', 'left').zones),
     ['INFERIOR', 'LATERAL', 'OM1_AREA', 'OM2_AREA', 'PDA_AREA', 'PLB_AREA', 'POSTERIOR']);
   assert.deepEqual(of('LCX', 'left').affectedLeads, ['I', 'II', 'III', 'aVL', 'aVF', 'V5', 'V6', 'V7', 'V8', 'V9']);
-  // the two types together feed every zone exactly once
-  for (const type of ['right', 'left']) {
+  // whichever the type, every zone is fed exactly once
+  for (const type of ['right', 'balanced', 'left']) {
     const fed = ['LAD', 'LCX', 'RCA'].flatMap((a) => codes(of(a, type).zones));
     assert.deepEqual(fed.sort(), codes(zones), `${type}: each zone has one trunk`);
   }
@@ -347,6 +362,31 @@ test('occlusionEffect: with the left type of supply the circumflex feeds the inf
   assert.equal(zones.find((z) => z.code === 'INFERIOR').vessel, 'RCA', 'the parsed zones are not touched');
   assert.equal(vessels.get('PDA').parent, 'RCA');
   assert.deepEqual(applyDominance(zones, vessels, null, 'left'), { zones, vessels });
+});
+
+test('occlusionEffect: with the balanced type the PDA stays with the right artery, the posterolateral branch goes to the circumflex', () => {
+  const zones = parseTerritories(territoriesRaw);
+  const vessels = parseCoronaries(coronariesRaw);
+  const rules = parseTerritoryRules(territoriesRaw);
+  const of = (code, dominance = 'balanced') => occlusionEffect(zones, vessels, code, rules, dominance);
+  const LAD = ['ANTEROSEPTAL', 'ANTERIOR', 'D1_AREA', 'D2_AREA'];
+  const LCX = ['LATERAL', 'POSTERIOR', 'OM1_AREA', 'OM2_AREA', 'PLB_AREA'];
+  const expected = {
+    LM: [[...LAD, ...LCX], ['I', 'II', 'III', 'aVR', 'aVL', 'aVF', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6', 'V7', 'V8', 'V9']],
+    LAD: [LAD, ['V1', 'V2', 'V3', 'V4']],
+    LCX: [LCX, ['I', 'II', 'III', 'aVL', 'aVF', 'V5', 'V6', 'V7', 'V8', 'V9']],
+    RCA: [['INFERIOR', 'RIGHT_VENTRICLE', 'AM_AREA', 'PDA_AREA'], ['II', 'III', 'aVF', 'V3R', 'V4R', 'V5R', 'V6R']],
+  };
+  for (const [artery, [fed, leads]] of Object.entries(expected)) {
+    assert.deepEqual(codes(of(artery).zones), [...fed].sort(), artery);
+    assert.deepEqual(of(artery).affectedLeads, leads, artery);
+  }
+  assert.deepEqual(coronaryLineage(of('PDA').vessels, 'PDA'), ['PDA', 'RCA']);
+  assert.deepEqual(coronaryLineage(of('PLB').vessels, 'PLB'), ['PLB', 'LCX', 'LM']);
+  // no supply type shares a mask with another
+  for (const artery of ['LM', 'LCX', 'RCA']) {
+    assert.equal(new Set(['right', 'balanced', 'left'].map((t) => of(artery, t).key)).size, 3, artery);
+  }
 });
 
 test('the leads of a branch in heart.coronaries.json are those of the zones it feeds', () => {
@@ -554,9 +594,9 @@ test('resolveViewState: the supply type and the TIMI flow, and how much of the i
 
 // ----------------------------------------------------------------------------- anatomy sidecar
 
-test('parseAnatomyAnchors reads all 14 pins in heart.anatomy.json and matches catalog', () => {
+test('parseAnatomyAnchors reads all 21 pins in heart.anatomy.json and matches catalog', () => {
   const anchors = parseAnatomyAnchors(anatomyRaw);
-  assert.equal(anchors.size, 14);
+  assert.equal(anchors.size, 21);
   for (const [key, anchor] of anchors.entries()) {
     assert.ok(ANATOMY_BY_KEY.has(key), `anchor ${key} missing from ANATOMY_BY_KEY`);
     assert.ok(['whole', 'cutaway', 'both'].includes(anchor.skin));
@@ -569,6 +609,44 @@ test('parseAnatomyAnchors reads all 14 pins in heart.anatomy.json and matches ca
   assert.equal(isAnatomySkinShown('whole', true), false);
   assert.equal(isAnatomySkinShown('cutaway', false), false);
   assert.equal(isAnatomySkinShown('cutaway', true), true);
+});
+
+test('the ten pins the customer asked for are there, each on its own structure (final sheet, question 15)', () => {
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const nodes = new Map(normalizeConductionNodes(conductionRaw).map((n) => [n.key, n.anchor]));
+  const gap = (mesh, p) => {
+    const [part] = meshWorldParts(mesh);
+    const at = nearestPointFinder(part.positions)(...p) * 3;
+    return Math.hypot(...p.map((v, k) => v - part.positions[at + k]));
+  };
+  const on = { // the mesh a pin points at, and the node of heart.conduction.json it stands on
+    sa_node: ['cond_sa_node', 'sa'], av_node: ['cond_av_node', 'av'], his_bundle: ['cond_his', 'his'],
+    purkinje_fibers: ['cond_bundle_left_anterior', 'purkinje'], left_bundle_branch: ['cond_bundle_left'], right_bundle_branch: ['cond_bundle_right'],
+    lad: ['coro_LAD_2'], lcx: ['coro_LCX_1'], rca: ['coro_RCA_1'], pda: ['coro_PDA_1'],
+  };
+  for (const [key, [mesh, node]] of Object.entries(on)) {
+    const { position } = pins.get(key);
+    assert.ok(ANATOMY_BY_KEY.get(key).name.ru && ANATOMY_BY_KEY.get(key).note.ru, key);
+    assert.ok(gap(mesh, position) < 0.0015, `${key} is ${(gap(mesh, position) * 1000).toFixed(1)} mm from ${mesh}`);
+    if (node) assert.ok(distance(position, nodes.get(node)) < 1e-6, `${key} has left the node ${node}`);
+  }
+  // the bundle branches run 2 mm apart: each pin is clearly on its own one, and the two do not cover each other
+  const left = pins.get('left_bundle_branch').position, right = pins.get('right_bundle_branch').position;
+  assert.ok(gap('cond_bundle_right', left) > 0.0015 && gap('cond_bundle_left', right) > 0.0015 && gap('cond_bundle_left_anterior', right) > 0.0015);
+  assert.ok(distance(left, right) > 0.01);
+});
+
+test('a pin of the conduction system is up wherever that system shows', () => {
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const caps = { hasAuthoredCutaway: true, hasConduction: true, hasConductionMeshes: true };
+  const up = (key, state) => isAnatomyPinShown(pins.get(key), resolveViewState(caps, state));
+  assert.equal(up('av_node', { mode: 'conduction', cutaway: false }), true);
+  assert.equal(up('av_node', { mode: 'anatomy', xray: true }), true);
+  assert.equal(up('av_node', { mode: 'anatomy', cutaway: true }), true);
+  assert.equal(up('av_node', { mode: 'anatomy' }), false);
+  assert.equal(up('sa_node', { mode: 'anatomy' }), true); // just under the surface
+  assert.equal(up('lad', { mode: 'conduction', cutaway: true }), false);
+  assert.equal(up('lad', { mode: 'anatomy' }), true);
 });
 
 test('parseAnatomyAnchors tolerates malformed JSON and skips invalid entries', () => {
@@ -596,6 +674,16 @@ test('normalizeConductionNodes parses heart.conduction.json into 7 ordered stage
   }
   assert.match(phaseCaptionForKey('av', 'en'), /PR segment/);
   assert.match(phaseCaptionForKey('av', 'ru'), /Сегмент PR/);
+  // the His bundle and its branches conduct before the QRS begins (customer, stage 4, question 7)
+  const { qrsOnMs } = buildEcgTiming(75, nodes);
+  for (const { key, arrivalMs } of nodes) {
+    const [en, ru] = ['en', 'ru'].map((lang) => phaseCaptionForKey(key, lang));
+    const inQrs = arrivalMs >= qrsOnMs;
+    assert.equal(/QRS/.test(en), inQrs, `${key}: ${en}`);
+    assert.equal(/QRS/.test(ru), inQrs, `${key}: ${ru}`);
+  }
+  assert.equal(phaseCaptionForKey('his', 'ru'), 'Сегмент PR — проведение по пучку Гиса');
+  assert.equal(phaseCaptionForKey('bundles', 'en'), 'PR segment — bundle branches');
 });
 
 /** Arrival times (ms) and world positions of the vertices of a cond_* mesh of heart.glb. */
@@ -648,7 +736,7 @@ test('the nodes of heart.conduction.json are the locators of heart.glb and lie o
   }
   const parts = {
     sa: ['cond_sa_node'], atria: ['cond_internodal_1'], av: ['cond_av_node'], his: ['cond_his'],
-    bundles: ['cond_his', 'cond_bundle_right', 'cond_bundle_left'], purkinje: ['cond_bundle_right', 'cond_bundle_left'], apex: ['cond_purkinje_left'],
+    bundles: ['cond_his', 'cond_bundle_right', 'cond_bundle_left'], purkinje: ['cond_bundle_right', 'cond_bundle_left_anterior'], apex: ['cond_purkinje_left'],
   };
   for (const [key, names] of Object.entries(parts)) {
     const d = Math.min(...names.flatMap((n) => conductionVertices(n).points.map((p) => distance(p, nodes.get(key).anchor))));
@@ -663,19 +751,60 @@ test('the nodes of heart.conduction.json are the locators of heart.glb and lie o
 test('the impulse runs through the cond_* meshes of heart.glb in order and without a jump', () => {
   const range = (name) => { const { times } = conductionVertices(name); return [Math.min(...times), Math.max(...times)]; };
   const expected = {
-    cond_sa_node: [0, 0], cond_internodal_1: [0, 100], cond_internodal_2: [0, 100], cond_av_node: [100, 170], cond_his: [170, 190],
-    cond_bundle_right: [190, 210], cond_bundle_left: [190, 210],
+    cond_sa_node: [0, 0], cond_internodal_1: [0, 100], cond_internodal_2: [0, 100], cond_internodal_3: [0, 100],
+    cond_av_node: [100, 170], cond_his: [170, 190],
+    // the left bundle shares the time of the right one between its trunk and its two fascicles
+    cond_bundle_right: [190, 210], cond_bundle_left: [190, 198], cond_bundle_left_anterior: [198, 210], cond_bundle_left_posterior: [198, 210],
   };
   for (const [name, [from, to]] of Object.entries(expected)) {
     const [a, b] = range(name);
     assert.ok(Math.abs(a - from) < 1 && Math.abs(b - to) < 1, `${name}: ${a.toFixed(0)}-${b.toFixed(0)} ms, expected ${from}-${to}`);
   }
+  const [from, to] = range('cond_bachmann');
+  assert.ok(from < 1 && to > 30 && to <= 100, `Bachmann's bundle: ${from}-${to} ms, expected within the P wave`);
   for (const side of ['right', 'left']) {
     near(range(`cond_purkinje_${side}`)[0], 210, 0.5);
     const [from, to] = range(`cond_purkinje_${side}_net`);
     assert.ok(from >= 190 && to <= 245.01, `the ${side} network: ${from}-${to} ms`); // some of it leaves the bundles
   }
   assert.ok(Math.max(...['right', 'left'].flatMap((s) => [range(`cond_purkinje_${s}`)[1], range(`cond_purkinje_${s}_net`)[1]])) > 244);
+});
+
+test('the strands of the conduction system hang together: each starts where the impulse comes from', () => {
+  const at = (name, ms) => { // the points of a strand where the impulse is at that time
+    const { points, times } = conductionVertices(name);
+    return points.filter((_, i) => Math.abs(times[i] - ms) < 1.5);
+  };
+  const gap = (a, b) => Math.min(...a.flatMap((p) => b.map((q) => distance(p, q)))) * 1000;
+  const all = (name) => conductionVertices(name).points;
+  for (const tract of ['internodal_1', 'internodal_2', 'internodal_3']) {
+    assert.ok(gap(at(`cond_${tract}`, 0), all('cond_sa_node')) < 1.5, `${tract} does not start at the SA node`);
+    assert.ok(gap(at(`cond_${tract}`, 100), all('cond_av_node')) < 1.5, `${tract} does not end at the AV node`);
+  }
+  assert.ok(gap(at('cond_bachmann', 0), all('cond_sa_node')) < 1.5, 'Bachmann\'s bundle does not start at the SA node');
+  for (const side of ['anterior', 'posterior']) {
+    assert.ok(gap(at(`cond_bundle_left_${side}`, 198), at('cond_bundle_left', 198)) < 1.5, `the ${side} fascicle does not leave the trunk`);
+  }
+  // Bachmann's bundle leads to the left atrium: it crosses from the right side of the aorta to the left one, behind it
+  const end = at('cond_bachmann', Math.max(...conductionVertices('cond_bachmann').times));
+  const aorta = parseAnatomyAnchors(anatomyRaw).get('aorta').position;
+  assert.ok(end.every((p) => p[0] > 0 && p[2] < aorta[2] && p[1] > 0), `it ends at ${end[0]}`);
+  // the two fascicles part: the posterior one ends well behind the anterior one
+  const [front, back] = ['anterior', 'posterior'].map((side) => at(`cond_bundle_left_${side}`, 210)[0]);
+  assert.ok(distance(front, back) > 0.02 && back[2] < front[2] - 0.015, `the fascicles end ${(distance(front, back) * 1000).toFixed(0)} mm apart`);
+});
+
+test('the Purkinje networks are dense: no more than 5 mm of their wall between two fibres on average (customer, stage 4, question 4)', () => {
+  for (const [side, length] of [['right', 780], ['left', 700]]) {
+    const prim = glb.meshes.find((m) => m.name === `cond_purkinje_${side}_net`).primitives[0];
+    const p = readAccessor(prim.attributes.POSITION), idx = readAccessor(prim.indices);
+    let edges = 0; // the fibres have six sides of two triangles; a third of the long edges run along them
+    for (let i = 0; i < idx.length; i += 3) {
+      const [a, b, c] = [idx[i], idx[i + 1], idx[i + 2]].map((k) => [p[k * 3], p[k * 3 + 1], p[k * 3 + 2]]);
+      edges += Math.max(distance(a, b), distance(b, c), distance(c, a));
+    }
+    assert.ok(edges / 12 * 1000 > length, `the ${side} network is ${(edges / 12 * 1000).toFixed(0)} mm long`);
+  }
 });
 
 test('solveChambers: the wave does not cross from the atria to the ventricles, only their own seeds light them', () => {
@@ -740,11 +869,17 @@ test('buildEcgTiming anchors R peak to apex and ecgSampleAt is strictly periodic
 
 const buildConfig = JSON.parse(readFileSync(here('../source/heart.build.json'), 'utf8'));
 
-/** [{ name, rest, atrial, ventricular, indices }] of every mesh that beats: flat xyz at rest and the two moves. */
+/**
+ * [{ name, rest, atrial, ventricular, indices, isLeaflet(vertex) }] of every mesh that beats: flat xyz at rest
+ * and the two moves. The leaflets of the valves move by shapes of their own besides.
+ */
 const beatingMeshes = () => glb.meshes.filter((m) => m.primitives[0].targets).map((m) => {
   const [prim] = m.primitives;
-  const [atrial, ventricular] = prim.targets.map((t) => readAccessor(t.POSITION));
-  return { name: m.name, rest: readAccessor(prim.attributes.POSITION), atrial, ventricular, indices: readAccessor(prim.indices) };
+  const [atrial, ventricular, ...valves] = prim.targets.map((t) => readAccessor(t.POSITION));
+  return {
+    name: m.name, rest: readAccessor(prim.attributes.POSITION), atrial, ventricular, indices: readAccessor(prim.indices),
+    isLeaflet: (i) => valves.some((s) => Math.hypot(s[i * 3], s[i * 3 + 1], s[i * 3 + 2]) > 1e-5),
+  };
 });
 
 test('beatClipPosition plays the clip as it is at 75 bpm, without a jump at any heart rate', () => {
@@ -781,7 +916,9 @@ test('BEAT_CLIP is the timing heart.glb was built with, and the ventricles are s
   });
   const [clip] = glb.animations;
   for (const { input, output } of clip.samplers) {
-    const times = readAccessor(input), weights = readAccessor(output);
+    const times = readAccessor(input), all = readAccessor(output);
+    const shapes = all.length / times.length; // the cutaway skin has two more, of its valves
+    const weights = all.filter((_, i) => i % shapes < 2);
     near(times.at(-1), cycleMs / 1000, 1e-4);
     let peak = 0;
     times.forEach((s, i) => {
@@ -813,7 +950,7 @@ test('the layers of the heart move as one: the arteries, veins and fibres stay o
         const p = [0, 1, 2].map((c) => layer.rest[i * 3 + c]);
         const at = nearest(...p);
         const gap = Math.hypot(...p.map((v, c) => v - muscle.rest[at * 3 + c]));
-        if (gap > on) continue; // not on the surface here
+        if (gap > on || muscle.isLeaflet(at)) continue; // not on the surface here, or beside a leaflet
         compared++;
         for (const key of ['atrial', 'ventricular']) {
           const apart = Math.hypot(...[0, 1, 2].map((c) => layer[key][i * 3 + c] - muscle[key][at * 3 + c]));
@@ -906,10 +1043,305 @@ test('in systole the free wall of the left ventricle thickens by 30-45 %, as in 
   assert.ok(mean > 0.3 && mean < 0.45, `the wall thickens by ${(mean * 100).toFixed(0)} % (${thickening.length} places)`);
 });
 
-test('resolveViewState: the heart beats unless it is switched off, and only with a clip', () => {
-  assert.equal(resolveViewState({ hasBeatClip: true }, {}).beat, true);
-  assert.equal(resolveViewState({ hasBeatClip: true }, { beat: false }).beat, false);
+// ----------------------------------------------------------------------------- valves
+
+/** The cutaway skin with its valves: rest, the four shapes, triangles, and { name: weight at tMs } of the clip. */
+function valveSkin() {
+  const index = glb.meshes.findIndex((m) => m.name === 'heart_cutaway_myocardium');
+  const mesh = glb.meshes[index], [prim] = mesh.primitives;
+  const channel = glb.animations[0].channels.find((c) => glb.nodes[c.target.node].mesh === index);
+  const { input, output } = glb.animations[0].samplers[channel.sampler];
+  const times = readAccessor(input), weights = readAccessor(output);
+  const shapes = prim.targets.map((t) => readAccessor(t.POSITION));
+  return {
+    names: mesh.extras.targetNames, rest: readAccessor(prim.attributes.POSITION), shapes, indices: readAccessor(prim.indices),
+    weightsAt(ms) {
+      const k = Math.min(times.length - 2, Math.max(0, times.findIndex((s) => s * 1000 > ms) - 1));
+      const f = (ms / 1000 - times[k]) / (times[k + 1] - times[k]);
+      return shapes.map((_, i) => weights[k * 4 + i] * (1 - f) + weights[(k + 1) * 4 + i] * f);
+    },
+  };
+}
+
+/** Area in mm² of the hole around `at`, seen along `flow`, in the surface within `depth` metres of it. */
+function openingArea(points, indices, { at, flow, depth_mm: [low, high] }) {
+  const unit = (a) => a.map((v) => v / Math.hypot(...a)), dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const n = unit(flow), e1 = unit(cross(Math.abs(n[0]) < 0.6 ? [1, 0, 0] : [0, 1, 0], n)), e2 = cross(n, e1);
+  const size = 160, pixel = 0.0002, solid = new Uint8Array(size * size);
+  const flat = [], z = [];
+  for (let i = 0; i < points.length; i += 3) {
+    const r = [points[i] - at[0], points[i + 1] - at[1], points[i + 2] - at[2]];
+    flat.push([dot(r, e1) / pixel + size / 2, dot(r, e2) / pixel + size / 2]);
+    z.push(dot(r, n) * 1000);
+  }
+  for (let i = 0; i < indices.length; i += 3) {
+    const t = [indices[i], indices[i + 1], indices[i + 2]];
+    const depth = (z[t[0]] + z[t[1]] + z[t[2]]) / 3;
+    if (depth < low || depth > high) continue;
+    const [a, b, c] = t.map((k) => flat[k]);
+    const area = (b[1] - c[1]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[1] - c[1]);
+    if (Math.abs(area) < 1e-12) continue;
+    for (let y = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]))); y <= Math.min(size - 1, Math.max(a[1], b[1], c[1])); y++) {
+      for (let x = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]))); x <= Math.min(size - 1, Math.max(a[0], b[0], c[0])); x++) {
+        const u = ((b[1] - c[1]) * (x - c[0]) + (c[0] - b[0]) * (y - c[1])) / area;
+        const v = ((c[1] - a[1]) * (x - c[0]) + (a[0] - c[0]) * (y - c[1])) / area;
+        if (u >= 0 && v >= 0 && u + v <= 1) solid[y * size + x] = 1;
+      }
+    }
+  }
+  let start = -1, best = (0.002 / pixel) ** 2;
+  for (let i = 0; i < solid.length; i++) {
+    const d = (i % size - size / 2) ** 2 + (Math.floor(i / size) - size / 2) ** 2;
+    if (!solid[i] && d < best) { best = d; start = i; }
+  }
+  if (start < 0) return 0;
+  const stack = [start];
+  let count = 0;
+  solid[start] = 1;
+  while (stack.length) {
+    const i = stack.pop(), x = i % size;
+    count++;
+    for (const j of [x > 0 ? i - 1 : -1, x < size - 1 ? i + 1 : -1, i - size, i + size]) {
+      if (j >= 0 && j < solid.length && !solid[j]) { solid[j] = 1; stack.push(j); }
+    }
+  }
+  return count * (pixel * 1000) ** 2;
+}
+
+test('the valves of the cutaway: the inlet ones shut for systole, the outlet ones open for ejection, never all at once', () => {
+  const { names, weightsAt } = valveSkin();
+  assert.deepEqual(names, BEAT_SHAPES);
+  const at = (ms) => { const [, , av, semilunar] = weightsAt(ms); return { inlet: 1 - av, outlet: semilunar }; }; // 1 open, 0 shut
+  for (const ms of [0, 100, 180, 740, 790]) assert.deepEqual([at(ms).inlet, at(ms).outlet], [1, 0], `diastole, ${ms} ms`);
+  for (const ms of [270, 290]) assert.ok(at(ms).inlet < 0.02 && at(ms).outlet < 0.02, `all four are shut while the pressure rises, ${ms} ms`);
+  for (const ms of [370, 430, 490]) assert.deepEqual([at(ms).inlet, at(ms).outlet], [0, 1], `ejection, ${ms} ms`);
+  for (const ms of [570, 600, 630]) assert.ok(at(ms).inlet < 0.02 && at(ms).outlet < 0.02, `all four are shut while the pressure falls, ${ms} ms`);
+  for (let ms = 0; ms < 800; ms += 5) assert.ok(Math.min(at(ms).inlet, at(ms).outlet) < 0.1, `blood could pass straight through at ${ms} ms`);
+});
+
+test('the valves keep time with the ECG at every heart rate', () => {
+  const { weightsAt } = valveSkin();
+  const nodes = normalizeConductionNodes(conductionRaw);
+  for (const bpm of [40, 60, 75, 100, 140, 180]) {
+    const cycle = 60000 / bpm;
+    const timing = buildEcgTiming(bpm, nodes);
+    const at = (ms) => weightsAt(beatClipPosition(ms, cycle) * BEAT_CLIP.cycleMs);
+    // when a valve goes past half way, from the atrial contraction on: the beat before may reach into this cycle
+    const passes = (shape, up) => {
+      const out = [];
+      for (let ms = BEAT_CLIP.atrialMs; ms < cycle + BEAT_CLIP.atrialMs; ms++) {
+        const [before, now] = [at(ms % cycle)[shape] > 0.5, at((ms + 1) % cycle)[shape] > 0.5];
+        if (before !== now && now === up) out.push(ms + 1);
+      }
+      assert.equal(out.length, 1, `${bpm} bpm: ${BEAT_SHAPES[shape]} ${up ? 'starts' : 'ends'} ${out.length} times in a beat`);
+      return out[0];
+    };
+    const [inletShut, inletOpen] = [passes(2, true), passes(2, false)], [outletOpen, outletShut] = [passes(3, true), passes(3, false)];
+    // the inlet valves shut with the QRS; the outlet ones open soon after and shut about the end of the T wave
+    assert.ok(inletShut > timing.qrsOnMs && inletShut < timing.qrsOffMs, `${bpm} bpm: the inlet valves shut at ${inletShut} ms`);
+    assert.ok(inletShut < outletOpen && outletOpen < outletShut && outletShut < inletOpen, `${bpm} bpm: the valves take turns`);
+    if (bpm > 100) continue; // beatClipPosition() cuts the systole short there, so that it ends before the atria contract again
+    const off = outletShut - timing.tEndMs;
+    assert.ok(Math.abs(off) < 70, `${bpm} bpm: the outlet valves shut ${off.toFixed(0)} ms from the end of the T wave`);
+  }
+});
+
+test('the leaflets meet when a valve is shut and stand apart when it is open', () => {
+  const { rest, shapes, indices } = valveSkin();
+  const pose = (w) => rest.map((v, i) => v + shapes.reduce((sum, s, k) => sum + w[k] * s[i], 0));
+  const diastole = pose([0, 0, 0, 0]), ejection = pose([0, 0, 1, 1]);
+  for (const valve of buildConfig.beat.valves.entries) {
+    if (valve.cut) continue; // the front of the pulmonary valve is cut away: there is no closed outline
+    const [open, shut] = valve.key === 'av_valves' ? [diastole, ejection] : [ejection, diastole];
+    const a = openingArea(open, indices, valve), b = openingArea(shut, indices, valve);
+    assert.ok(a > 55, `the ${valve.what} opens only ${a.toFixed(0)} mm²`);
+    assert.ok(b < 3, `the ${valve.what} leaves ${b.toFixed(1)} mm² open when shut`);
+  }
+  // what is no leaflet stays: the valves move nothing further than a leaflet's length from their openings
+  for (const s of [shapes[2], shapes[3]]) {
+    for (let i = 0; i < rest.length; i += 3) {
+      const moved = Math.hypot(s[i], s[i + 1], s[i + 2]);
+      assert.ok(moved < 0.006, `a vertex moves ${(moved * 1000).toFixed(1)} mm`);
+      if (moved < 1e-5) continue;
+      const away = Math.min(...buildConfig.beat.valves.entries.map(({ at }) => Math.hypot(rest[i] - at[0], rest[i + 1] - at[1], rest[i + 2] - at[2])));
+      assert.ok(away < 0.02, `a vertex ${(away * 1000).toFixed(0)} mm from any valve moves with them`);
+    }
+  }
+});
+
+// ----------------------------------------------------------------------------- infarcted muscle stands still
+
+test('beatAmplitude: the muscle of an infarct contracts less as it develops, down to nothing (customer, stage 6, question 5)', () => {
+  const caps = { hasInfarct: true, hasTerritories: true };
+  for (const [infarct, timi, expected] of [[0, 0, 1], [0, 2, 1], [0.5, 0, 0.5], [1, 0, 0], [1, 1, 0.15], [1, 2, 0.5], [1, 3, 1]]) {
+    const { infarctShown } = resolveViewState(caps, { infarct, timi });
+    near(beatAmplitude(1, infarctShown), expected, 1e-9); // in the zone
+    near(beatAmplitude(0, infarctShown), 1, 1e-9);        // away from it
+  }
+  assert.equal(beatAmplitude(0.5, 1), 0.5);
+});
+
+test('infarctReach: 1 in the infarct, a soft border in millimetres outside it, the same for every layer', () => {
+  // muscle every millimetre along x from 0 to 100, infarcted up to 40
+  const muscle = [], infarcted = [];
+  for (let x = 0; x <= 100; x++) { muscle.push(x / 1000, 0, 0); infarcted.push(x <= 40 ? 1 : 0); }
+  const held = (x, y = 0) => infarctReach(muscle, infarcted)([x / 1000, y / 1000, 0])[0];
+  for (const x of [0, 20, 40]) assert.equal(held(x), 1, `${x} mm`);
+  let last = 1;
+  for (let x = 41; x <= 60; x++) {
+    const now = held(x);
+    assert.ok(now <= last && last - now < 0.1, `a step of ${(last - now).toFixed(2)} at ${x} mm`);
+    last = now;
+  }
+  assert.equal(held(41 + STILL_BORDER_M * 1000), 0);
+  near(held(50, 1), held(50), 0.03); // an artery 1 mm above the wall moves as the wall does
+  assert.deepEqual([...infarctReach(muscle, infarcted.map(() => 0))([0, 0, 0, 0.05, 0, 0])], [0, 0]);
+});
+
+test('parseInterior reads the places inside the heart: the septum by the 17 segments, the atrial side of no zone', () => {
+  const interior = parseInterior(territoriesRaw);
+  const zones = new Map(parseTerritories(territoriesRaw).map((z) => [z.code, z]));
+  const of = (code) => interior.filter((p) => p.code === code).map((p) => p.position);
+  assert.deepEqual([...new Set(interior.map((p) => p.code))], ['ANTEROSEPTAL', 'PDA_AREA', 'NONE']);
+  assert.equal(zones.get('ANTEROSEPTAL').vessel, 'LAD');
+  assert.equal(zones.get('PDA_AREA').vessel, 'PDA');
+  assert.ok(!zones.has('NONE'));
+  const share = of('ANTEROSEPTAL').length / (of('ANTEROSEPTAL').length + of('PDA_AREA').length);
+  assert.ok(share > 0.6 && share < 0.8, `the LAD feeds ${(share * 100).toFixed(0)} % of the septum, about two thirds`);
+  for (const bad of ['{', null, 7, {}, { interior: 5 }, { interior: { A: [[1, 2], 'x', [1, 2, null]] } }]) assert.deepEqual(parseInterior(bad), []);
+});
+
+/** `held` of every beating mesh of heart.glb for an occlusion, as the driver works it out: Map<mesh name, Float32Array>. */
+function heldFor(code, dominance = null) {
+  class Vector3 {
+    fromBufferAttribute(a, i) { [this.x, this.y, this.z] = a.array.subarray(i * 3, i * 3 + 3); return this; }
+    applyMatrix4(m) { [this.x, this.y, this.z] = transformPoint(m.elements, this.x, this.y, this.z); return this; }
+    toArray(out, at) { out[at] = this.x; out[at + 1] = this.y; out[at + 2] = this.z; return out; }
+  }
+  class BufferAttribute {
+    constructor(array, size) { Object.assign(this, { array, size, count: array.length / size }); }
+    getX(i) { return this.array[i * this.size]; }
+    getY(i) { return this.array[i * this.size + 1]; }
+  }
+  const meshes = glb.meshes.filter((m) => m.primitives[0].targets).map((m) => {
+    const attributes = {
+      position: new BufferAttribute(readAccessor(m.primitives[0].attributes.POSITION), 3),
+      uv: new BufferAttribute(readAccessor(m.primitives[0].attributes.TEXCOORD_0), 2),
+    };
+    return {
+      name: m.name,
+      matrixWorld: { elements: meshWorldParts(m.name)[0].matrix },
+      geometry: { attributes, index: { array: readAccessor(m.primitives[0].indices) }, setAttribute(name, a) { attributes[name] = a; } },
+    };
+  });
+  const occlusion = occlusionEffect(parseTerritories(territoriesRaw), parseCoronaries(coronariesRaw), code, parseTerritoryRules(territoriesRaw), dominance);
+  const atlas = territoryAtlas();
+  const driver = Object.assign(Object.create(HeartModelDriver.prototype), {
+    THREE: { Vector3, BufferAttribute },
+    meshesByRole: { outer: meshes.filter((m) => classifyMesh(m.name) === 'outer') },
+    _beatingMeshes: meshes,
+    _heldMuscle: null,
+    interior: parseInterior(territoriesRaw),
+    occlusion,
+    maskPixels: { width: atlas.width, height: atlas.height, data: buildZoneMask(atlas, occlusion.zones.map((z) => z.colour)) },
+  });
+  driver._updateHeld();
+  return new Map(meshes.map((m) => [m.name, m.geometry.attributes.held.array]));
+}
+
+test('in a full infarct the zone of the artery stands still and the layers stay together', () => {
+  const meshes = new Map(beatingMeshes().map((m) => [m.name, m]));
+  const skin = meshes.get('heart_real_myocardium');
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  const nearest = nearestPointFinder(skin.rest);
+  const pinMove = (held, key) => {
+    const k = nearest(...pins.get(key).position);
+    return Math.hypot(...[0, 1, 2].map((c) => skin.ventricular[k * 3 + c])) * beatAmplitude(held.get('heart_real_myocardium')[k], 1) * 1000;
+  };
+  const none = new Map([['heart_real_myocardium', new Float32Array(skin.rest.length / 3)]]);
+  for (const [code, still, moving] of [['LAD', ['lad'], ['rca', 'lcx']], ['LCX', ['lcx'], ['rca', 'lad']], ['RCA', ['pda', 'right_ventricle'], ['lad', 'lcx']], ['D1', [], ['rca', 'lcx', 'lad']]]) {
+    const held = heldFor(code);
+    for (const key of still) assert.ok(pinMove(held, key) < 0.75 * pinMove(none, key), `${code}: ${key} still moves ${pinMove(held, key).toFixed(1)} of ${pinMove(none, key).toFixed(1)} mm`);
+    for (const key of moving) assert.ok(pinMove(held, key) > 0.6 * pinMove(none, key), `${code}: ${key} is held too`);
+
+    // what lies on the muscle at rest lies on it in systole, the infarct included
+    for (const [layer, on, muscle] of [[/^(coro_|heart_real_veins)/, 0.0015, skin], [/^cond_/, 0.0005, meshes.get('heart_cutaway_myocardium')]]) {
+      const under = nearestPointFinder(muscle.rest), amplitude = held.get(muscle.name);
+      for (const mesh of [...meshes.values()].filter((m) => layer.test(m.name))) {
+        const own = held.get(mesh.name);
+        for (let i = 0; i < own.length; i += 5) {
+          const p = [0, 1, 2].map((c) => mesh.rest[i * 3 + c]), at = under(...p);
+          if (Math.hypot(...p.map((v, c) => v - muscle.rest[at * 3 + c])) > on) continue;
+          const apart = Math.hypot(...[0, 1, 2].map((c) => mesh.ventricular[i * 3 + c] * beatAmplitude(own[i], 1)
+            - muscle.ventricular[at * 3 + c] * beatAmplitude(amplitude[at], 1)));
+          assert.ok(apart < 0.0015, `${code}: ${mesh.name} comes ${(apart * 1000).toFixed(1)} mm off the wall`);
+        }
+      }
+    }
+
+    // the outer skin folds nowhere at the border of the infarct
+    const at = (i) => [0, 1, 2].map((c) => skin.rest[i * 3 + c] + skin.ventricular[i * 3 + c] * beatAmplitude(held.get(skin.name)[i], 1));
+    const rest = (i) => [0, 1, 2].map((c) => skin.rest[i * 3 + c]);
+    const normal = (f, i) => {
+      const [a, b, c] = [f(skin.indices[i]), f(skin.indices[i + 1]), f(skin.indices[i + 2])];
+      const u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+      return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]];
+    };
+    let folded = 0;
+    for (let i = 0; i < skin.indices.length; i += 3) {
+      const n = normal(rest, i), m = normal(at, i);
+      if (Math.hypot(...n) > 1e-9 && n[0] * m[0] + n[1] * m[1] + n[2] * m[2] <= 0) folded++;
+    }
+    assert.equal(folded, 0, `${code}: ${folded} triangles turned over`);
+  }
+});
+
+test('on the cutaway the septum belongs to the LAD in front and to the PDA behind, never to the right ventricle', () => {
+  const cutaway = beatingMeshes().find((m) => m.name === 'heart_cutaway_myocardium');
+  const nearest = nearestPointFinder(cutaway.rest);
+  const septum = parseInterior(territoriesRaw).filter((p) => p.code !== 'NONE');
+  const held = (map, position) => {
+    const k = nearest(...position);
+    const gap = Math.hypot(...position.map((v, c) => v - cutaway.rest[k * 3 + c]));
+    return gap < 0.007 ? map.get(cutaway.name)[k] : null; // null: the artist cut this part of the wall away
+  };
+  const maps = Object.fromEntries(['LAD', 'PDA', 'AM', 'LCX'].map((code) => [code, heldFor(code)]));
+  for (const [code, own] of [['ANTEROSEPTAL', 'LAD'], ['PDA_AREA', 'PDA']]) {
+    const places = septum.filter((p) => p.code === code).map((p) => p.position).filter((p) => held(maps.LAD, p) !== null);
+    assert.ok(places.length > 5, `${places.length} places of ${code} in the cutaway`);
+    const mean = (artery) => places.reduce((sum, p) => sum + held(maps[artery], p), 0) / places.length;
+    assert.ok(mean(own) > 0.95, `${code} is held by ${mean(own).toFixed(2)} in an infarct of ${own}`);
+    assert.ok(mean('AM') < 0.2 && mean('LCX') < 0.2, `${code} is held by the right ventricle or the lateral wall`);
+  }
+  // and no atrium or great vessel stands in an infarct
+  const pins = parseAnatomyAnchors(anatomyRaw);
+  for (const key of ['aorta', 'svc', 'ivc', 'left_atrium', 'right_atrium', 'pulmonary_veins', 'heart_base']) {
+    for (const map of [...Object.values(maps), heldFor('RCA')]) assert.ok(map.get(cutaway.name)[nearest(...pins.get(key).position)] < 1, key);
+  }
+});
+
+test('resolveViewState: the heart beats unless it is switched off, in conduction mode only on request', () => {
+  const caps = { hasBeatClip: true };
+  for (const mode of [undefined, 'anatomy', 'leads', 'acs', 'conduction']) {
+    assert.equal(resolveViewState(caps, { mode }).beat, mode !== 'conduction', `${mode}`);
+    assert.equal(resolveViewState(caps, { mode, beat: null }).beat, mode !== 'conduction', `${mode}, no choice made`);
+    assert.equal(resolveViewState(caps, { mode, beat: true }).beat, true);
+    assert.equal(resolveViewState(caps, { mode, beat: false }).beat, false);
+  }
   assert.equal(resolveViewState({}, { beat: true }).beat, false);
+});
+
+test('resolveViewState: the additional and the Nehb leads show on request only, and not together', () => {
+  const caps = { hasScaffold: true, hasExtraLeads: true, hasNehbLeads: true };
+  const of = (state, c = caps) => { const r = resolveViewState(c, state); return [r.leadsScheme, r.extraLeads, r.nehbLeads]; };
+  assert.deepEqual(of({ leadsScheme: true }), [true, false, false]);
+  assert.deepEqual(of({ leadsScheme: true, extraLeads: true }), [true, true, false]);
+  assert.deepEqual(of({ leadsScheme: true, nehbLeads: true, extraLeads: true }), [true, false, true]);
+  assert.deepEqual(of({ extraLeads: true }), [false, false, false]); // only with the scheme
+  assert.deepEqual(of({ leadsScheme: true, extraLeads: true, nehbLeads: true }, { hasScaffold: true }), [true, false, false], 'a model without them');
+  assert.deepEqual(['leads_axes', 'leads_labels_extra', 'leads_axes_nehb', 'leads_electrodes', null].map(leadSetOfMesh),
+    ['standard', 'extra', 'nehb', 'standard', 'standard']);
 });
 
 test('hotspots sidecar parses cleanly as an array', () => {

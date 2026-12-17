@@ -11,7 +11,7 @@ from pathlib import Path
 
 import bpy
 
-from . import acceptance, contraction, coronaries, manifest, trim
+from . import acceptance, beat, coronaries, manifest, trim
 from .config import asset_dir
 from .layout import BASE, EXPORT, GUIDES, Collections
 from .naming import HEART_ROLES, classify, parts
@@ -150,10 +150,10 @@ def check(cfg: dict, cols: Collections, scene, whole_set: bool = False) -> Repor
     r.errors += acceptance.model(cols, asset_dir())
     (r.errors if whole_set else r.warnings).extend(acceptance.files(cfg, cols, asset_dir(), with_manifest=whole_set))
     still = [ob.name for ob in objects if ob.type == 'MESH' and classify(ob.data.name) in HEART_ROLES
-             and [k.name for k in getattr(ob.data.shape_keys, "key_blocks", [])][1:] != list(contraction.KEYS)]
+             and [k.name for k in getattr(ob.data.shape_keys, "key_blocks", [])][1:] != list(beat.keys_of(cfg, ob.name))]
     if still:
-        r.errors.append(f"no shape keys {' and '.join(contraction.KEYS)} on {', '.join(still)}: the layers of "
-                        "the heart would come apart when it beats")
+        r.errors.append(f"the shape keys of {', '.join(still)} are not those of the heartbeat: the layers of "
+                        "the heart would come apart when it beats, or the valves stand still")
     actions = _actions(objects)
     if actions != {"beat"}:
         r.errors.append(f"animations {sorted(actions)}: the viewers expect one clip named `beat` (asset-spec §4.3)")

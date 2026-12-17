@@ -212,6 +212,8 @@
     <label class="check"><input id="cutaway" type="checkbox"> Cut in half</label>
     <label class="check"><input id="xray" type="checkbox"> X-ray view</label>
     <label class="check"><input id="leadsScheme" type="checkbox"> ECG leads</label>
+    <label class="check" title="V3R–V6R and V7–V9 beside the twelve leads"><input id="extraLeads" type="checkbox"> V3R–V6R, V7–V9</label>
+    <label class="check" title="The Nehb leads D, A and I instead of the twelve leads"><input id="nehbLeads" type="checkbox"> Nehb leads</label>
     <label class="check"><input id="dark" type="checkbox"> Dark bg</label>
   </div>
   <div class="row row2" id="viewCutRow"><span id="viewCutLabel">Plane</span><div class="btns" id="viewCutPresets" style="margin:0"></div></div>
@@ -234,6 +236,7 @@ import {
   CUT_PRESETS,
   HeartModelDriver,
   MANIFEST_FILE_KEYS,
+  NEHB_VIEW_DIRECTION,
   DEFAULT_OCCLUDED,
   DEFAULT_TIMI,
   TIMI_GRADES,
@@ -246,8 +249,9 @@ import {
   timiGrade,
   timiSeverity,
   occlusionEffect,
-  isAnatomySkinShown,
+  isAnatomyPinShown,
   parseManifest,
+  resolveViewState,
   upForViewDirection,
   zonesOfVessel,
 } from '../../runtime/cardiosim3d.js';
@@ -436,7 +440,9 @@ controls.addEventListener('start', () => { orbitAnim = null; });
 
 function frameView(nameOrDir, instant = false) {
   const isLeads = nameOrDir === 'leads';
-  const dirArr = Array.isArray(nameOrDir) ? nameOrDir : (VIEW_DIRECTIONS[nameOrDir] ?? VIEW_DIRECTIONS.anterior);
+  const dirArr = Array.isArray(nameOrDir) ? nameOrDir
+    : isLeads && state.nehbLeads ? NEHB_VIEW_DIRECTION
+      : (VIEW_DIRECTIONS[nameOrDir] ?? VIEW_DIRECTIONS.anterior);
   const target = isLeads ? driver.leadsCentroid : driver.heartCentroid;
   const maxDim = isLeads ? driver.leadsMaxDim : driver.heartMaxDim;
   const dist = maxDim * 1.6;
@@ -516,6 +522,8 @@ const state = {
   cutPosition: 0.5,
   xray: false,
   leadsScheme: false,
+  extraLeads: false,
+  nehbLeads: false,
   dark: false,
   infarct: 0,
   infarctPlaying: false,
@@ -528,7 +536,7 @@ const state = {
   pathwayGlyph: false,
   wavefront: false,
   streamlines: false,
-  beat: true,
+  beat: { conduction: null, other: null }, // switched on or off by hand, per kind of mode; null: as the mode has it
   wavefrontScheme: 'classic',
   streamlineOrientation: 'propagation',
   anatomyGroup: ANATOMY_GROUPS[0].key,
@@ -541,6 +549,10 @@ const state = {
   territories: false,
 };
 
+/** The state as the driver takes it: `beat` is the choice made for the mode that is up, if there is one. */
+const viewState = () => ({ ...state, beat: state.beat[beatKind()] ?? undefined });
+const beatKind = () => (state.mode === 'conduction' ? 'conduction' : 'other');
+
 function setDark(dark) {
   state.dark = !!dark;
   scene.background.set(state.dark ? BG.dark : BG.light);
@@ -551,6 +563,13 @@ function setDark(dark) {
 
 function setMode(mode, { frame = true } = {}) {
   if (!['anatomy', 'leads', 'conduction', 'acs'].includes(mode)) return;
+  // The pins of the conduction system come up with its mode, and what was shown before comes back after it
+  if (mode === 'conduction' && state.mode !== 'conduction') {
+    state.groupBefore = state.anatomyGroup;
+    showAnatomyGroup('conduction');
+  } else if (mode !== 'conduction' && state.mode === 'conduction' && state.anatomyGroup === 'conduction' && !state.anatomyKey) {
+    showAnatomyGroup(state.groupBefore);
+  }
   state.mode = mode;
   closeCoronary();
   state.leadsScheme = mode === 'leads' && caps.hasScaffold;
@@ -574,6 +593,15 @@ function setMode(mode, { frame = true } = {}) {
     else if (mode === 'conduction') frameView(driver.cutViewDirection(state.cutPreset));
     else frameView('anterior');
   }
+}
+
+/** Picks the group of structures whose pins are up; a structure of another group is dropped. */
+function showAnatomyGroup(key) {
+  if (!ANATOMY_GROUPS.some((g) => g.key === key) || key === state.anatomyGroup) return;
+  state.anatomyGroup = key;
+  state.anatomyKey = '';
+  $('anatomyCard').classList.add('hidden');
+  populateAnatomyStructures();
 }
 
 function selectCutPreset(presetId, { frame = true } = {}) {
@@ -815,7 +843,7 @@ function setInfarctPlaying(on) {
 
 let infoDirty = true;
 function apply() {
-  driver.apply(state, camera);
+  driver.apply(viewState(), camera);
   if (state.coronary && !driver.last.coronary) { // the view that is up has no branches
     closeCoronary();
     $('coronary').value = '';
@@ -929,14 +957,14 @@ function updatePins(forceOcclusion = false) {
   const heartMeshes = driver.visibleHeartMeshes();
   const tol = Math.max(driver.heartMaxDim * 0.04, 1e-4);
 
-  const renderPin = (posArr, numberText, title, key, selected, onClick) => {
+  const renderPin = (posArr, numberText, title, key, selected, onClick, seenThrough = false) => {
     const { pt, ndc, sx, sy } = pinOnScreen(posArr);
     if (pt.clone().sub(camPos).dot(camDir) <= 0) return;
     if (ndc.x < -1.05 || ndc.x > 1.05 || ndc.y < -1.05 || ndc.y > 1.05 || ndc.z > 1) return;
 
     let occluded = pinOcclusion.get(key) ?? false;
     if (doOcc || !pinOcclusion.has(key)) {
-      if (state.xray || heartMeshes.length === 0) {
+      if (state.xray || seenThrough || heartMeshes.length === 0) {
         occluded = false;
       } else {
         raycaster.setFromCamera({ x: ndc.x, y: ndc.y }, camera);
@@ -971,8 +999,9 @@ function updatePins(forceOcclusion = false) {
   if (caps.hasAnatomyPins) {
     grp.structures.forEach((st, i) => {
       const anchor = driver.anatomyAnchors.get(st.key);
-      if (!anchor || !isAnatomySkinShown(anchor.skin, state.cutaway)) return;
-      renderPin(anchor.position, String(i + 1), st.name[state.lang], `a:${st.key}`, state.anatomyKey === st.key, () => selectAnatomy(st.key));
+      if (!anchor || !isAnatomyPinShown(anchor, driver.last)) return;
+      renderPin(anchor.position, String(i + 1), st.name[state.lang], `a:${st.key}`, state.anatomyKey === st.key, () => selectAnatomy(st.key),
+        grp.key === 'conduction' && driver.last.showConduction); // that system is drawn through the muscle in front of it
     });
   }
 
@@ -1096,10 +1125,7 @@ $('langBtn').addEventListener('click', () => {
   updatePins(true);
 });
 $('anatomyGroup').addEventListener('change', (e) => {
-  state.anatomyGroup = e.target.value;
-  state.anatomyKey = '';
-  $('anatomyCard').classList.add('hidden');
-  populateAnatomyStructures();
+  showAnatomyGroup(e.target.value);
   updatePins(true);
 });
 $('anatomyStructure').addEventListener('change', (e) => selectAnatomy(e.target.value));
@@ -1118,7 +1144,7 @@ $('bpm').addEventListener('input', (e) => {
 $('pathwayGlyph').addEventListener('change', (e) => { state.pathwayGlyph = e.target.checked; apply(); });
 $('wavefront').addEventListener('change', (e) => { state.wavefront = e.target.checked; apply(); });
 $('streamlines').addEventListener('change', (e) => { state.streamlines = e.target.checked; apply(); });
-$('beat').addEventListener('change', (e) => { state.beat = e.target.checked; apply(); });
+$('beat').addEventListener('change', (e) => { state.beat[beatKind()] = e.target.checked; apply(); });
 $('wavefrontScheme').addEventListener('change', (e) => { state.wavefrontScheme = e.target.value; apply(); });
 $('streamlineOrientation').addEventListener('change', (e) => { state.streamlineOrientation = e.target.value; apply(); });
 
@@ -1172,6 +1198,17 @@ $('leadsScheme').addEventListener('change', (e) => {
   apply();
   frameView(state.leadsScheme ? 'leads' : 'anterior');
 });
+for (const [id, other] of [['extraLeads', 'nehbLeads'], ['nehbLeads', 'extraLeads']]) {
+  $(id).addEventListener('change', (e) => {
+    state[id] = e.target.checked;
+    if (state[id]) state[other] = false;
+    const opens = state[id] && !state.leadsScheme;
+    if (opens) state.leadsScheme = true;
+    syncUI();
+    apply();
+    if (opens || id === 'nehbLeads') frameView('leads');
+  });
+}
 $('dark').addEventListener('change', (e) => setDark(e.target.checked));
 
 // Disable controls whose sidecars aren't present
@@ -1195,6 +1232,9 @@ if (!caps.hasScaffold) {
   $('leadsScheme').disabled = true;
   $('leadsScheme').parentElement.classList.add('disabled');
 }
+for (const [id, has] of [['extraLeads', caps.hasExtraLeads], ['nehbLeads', caps.hasNehbLeads]]) {
+  if (!has) $(id).parentElement.classList.add('hidden');
+}
 
 function syncUI() {
   for (const btn of $('modes').querySelectorAll('button')) {
@@ -1212,7 +1252,7 @@ function syncUI() {
   $('pathwayGlyph').checked = state.pathwayGlyph;
   $('wavefront').checked = state.wavefront;
   $('streamlines').checked = state.streamlines;
-  $('beat').checked = caps.hasBeatClip && state.beat;
+  $('beat').checked = resolveViewState(caps, viewState()).beat;
   $('wavefrontScheme').value = state.wavefrontScheme;
   $('streamlineOrientation').value = state.streamlineOrientation;
   $('infarct').value = state.infarct;
@@ -1233,6 +1273,8 @@ function syncUI() {
   $('cutPosition_out').textContent = `${Math.round(state.cutPosition * 100)}%`;
   $('xray').checked = state.xray;
   $('leadsScheme').checked = state.leadsScheme;
+  $('extraLeads').checked = state.extraLeads;
+  $('nehbLeads').checked = state.nehbLeads;
   $('dark').checked = state.dark;
 }
 
@@ -1247,6 +1289,8 @@ function info() {
     authoredCutaway: caps.hasAuthoredCutaway,
     cutawayViewDir: driver.cutawayViewDir ? driver.cutawayViewDir.map((v) => +v.toFixed(3)) : null,
     leadsScheme: !!r.leadsScheme,
+    extraLeads: !!r.extraLeads,
+    nehbLeads: !!r.nehbLeads,
     xray: !!r.xray,
     infarct: +(r.infarct ?? 0).toFixed(2),
     playing: state.playing,
@@ -1354,6 +1398,8 @@ if (params.get('cut') && CUT_PRESETS[params.get('cut')]) {
 if (params.get('cutaway') === '1') state.cutaway = true;
 if (params.get('xray') === '1') state.xray = true;
 if (params.get('leads') === '1') state.leadsScheme = true;
+if (params.get('extra') === '1') state.leadsScheme = state.extraLeads = true;
+if (params.get('nehb') === '1') state.leadsScheme = state.nehbLeads = true;
 if (params.get('infarct')) state.infarct = clamp(+params.get('infarct'), 0, 1);
 if (params.get('occluded')) state.occluded = params.get('occluded').toUpperCase();
 if (params.get('dominance')) state.dominance = params.get('dominance');
@@ -1362,7 +1408,7 @@ if (params.get('territories') === '1') state.territories = true;
 if (params.get('pathway') === '1') state.pathwayGlyph = true;
 if (params.get('wavefront') === '1') state.wavefront = true;
 if (params.get('streamlines') === '1') state.streamlines = true;
-if (params.get('beat') === '0') state.beat = false;
+if (params.get('beat')) state.beat.conduction = state.beat.other = params.get('beat') !== '0';
 if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
 if (params.get('t')) state.cycleTimeMs = clamp(+params.get('t') || 0, 0, 60000 / state.bpm);
 
@@ -1408,11 +1454,12 @@ window.cardiosim = {
       if (!('cutaway' in patch)) state.cutaway = true;
       if (!('cutPosition' in patch)) state.cutPosition = driver.defaultCutPosition(state.cutPreset);
     }
-    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'infarct', 'bpm', 'speed', 'cycleTimeMs',
-                     'pathwayGlyph', 'wavefront', 'streamlines', 'beat', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
+    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'extraLeads', 'nehbLeads', 'infarct', 'bpm', 'speed', 'cycleTimeMs',
+                     'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
                      'occluded', 'dominance', 'timi', 'territories']) {
       if (k in patch) state[k] = patch[k];
     }
+    if ('beat' in patch) state.beat[beatKind()] = patch.beat; // null: as the mode has it
     if ('anatomy' in patch) selectAnatomy(patch.anatomy, { orbit: !('view' in patch) });
     if ('coronary' in patch) selectCoronary(patch.coronary, { orbit: !('view' in patch) });
     if ('playing' in patch) setPlaying(patch.playing);

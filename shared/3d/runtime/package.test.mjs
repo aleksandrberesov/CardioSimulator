@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CORONARY_CODES, MANIFEST_FILE_KEYS, classifyMesh, coronaryCodeOfMesh, parseCoronaries, parseManifest } from './cardiosim3d.js';
+import { BEAT_SHAPES, CORONARY_CODES, MANIFEST_FILE_KEYS, classifyMesh, coronaryCodeOfMesh, parseCoronaries, parseManifest } from './cardiosim3d.js';
 import { decodePng, embeddedImage, imageSize, meshWorldParts, readAccessor, readGlb, transformPoint } from './gltf-reader.mjs';
 
 const assetDir = process.env.CARDIOSIM_ASSET_DIR || fileURLToPath(new URL('../', import.meta.url));
@@ -255,6 +255,39 @@ test('§14.6 leads_axes: the hexaxial system in the frontal ring, V1-V6 in the h
   }
 });
 
+// The sets a viewer shows on request (asset-spec §4.1 leads_*_extra, leads_*_nehb); the twelve leads above do
+// not know of them.
+test('§14.6 the additional chest leads V3R-V6R and V7-V9 in the horizontal ring, the Nehb leads between their electrodes', () => {
+  const rings = bounds(worldPoints(['leads_electrodes']));
+  const c = rings.min.map((v, k) => (v + rings.max[k]) / 2);
+  const relative = (name) => {
+    const p = worldPoints([name]);
+    return Array.from({ length: p.length / 3 }, (_, i) => [0, 1, 2].map((k) => p[i * 3 + k] - c[k]));
+  };
+  const angle = (p) => Math.atan2(p[2], p[0]) * 180 / Math.PI;
+  const diff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+  const axes = relative('leads_axes_extra');
+  const reach = Math.max(...axes.map((p) => Math.hypot(...p)));
+  assert.ok(reach < rings.maxDim / 2, 'the axes reach beyond the rings');
+  const far = axes.filter((p) => Math.hypot(...p) > 0.99 * reach);
+  const tips = [];
+  for (const p of far) if (!tips.some((t) => diff(angle(t), angle(p)) < 3)) tips.push(p);
+  const expected = { V3R: 140, V4R: 153, V5R: 167, V6R: 180, V7: -25, V8: -50, V9: -75 };
+  assert.equal(tips.length, 7, `${tips.length} arrowheads`);
+  const labels = relative('leads_labels_extra');
+  for (const [lead, a] of Object.entries(expected)) {
+    const tip = tips.find((p) => Math.abs(p[1]) < 0.001 && diff(angle(p), a) < 0.5);
+    assert.ok(tip, `no arrowhead for ${lead} at ${a}°`);
+    assert.ok(Math.min(...labels.map((q) => Math.hypot(...q.map((v, k) => v - tip[k])))) < 0.015, `${lead} has no label`);
+  }
+  // Nehb: D from the 2nd right intercostal space to V7, A from there to V4, I from V7 to V4
+  const nehb = relative('leads_axes_nehb');
+  const at = { V4: 54, V7: -25 };
+  for (const [lead, a] of Object.entries(at)) assert.ok(nehb.some((p) => Math.abs(p[1]) < 0.006 && diff(angle(p), a) < 2 && Math.hypot(...p) > 0.13), `no electrode at ${lead}`);
+  assert.ok(nehb.some((p) => p[0] < -0.05 && p[1] > 0.07 && p[2] > 0.07), 'no electrode at the right side of the breastbone');
+  assert.ok(relative('leads_labels_nehb').length > 100, 'the Nehb leads have no labels');
+});
+
 test('§14.7 each skin has one UV set in [0, 1] that every texture of its material uses', () => {
   const skins = [...byRole('outer'), ...byRole('cutaway'), ...byRole('coronary')];
   assert.ok(skins.length >= 2, 'expected an outer and a cutaway skin');
@@ -343,7 +376,8 @@ test('§4.3 the `beat` clip moves every layer of the heart, and nothing else', (
     const heart = ['outer', 'cutaway', 'coronary', 'conduction'].includes(classifyMesh(mesh.name));
     assert.equal(driven.has(i), heart, `${mesh.name} ${heart ? 'does not beat' : 'beats, but is no part of the heart'}`);
     if (!heart) continue;
-    assert.deepEqual(mesh.extras?.targetNames, ['atrial_systole', 'ventricular_systole'], mesh.name);
+    const shapes = classifyMesh(mesh.name) === 'cutaway' ? BEAT_SHAPES : BEAT_SHAPES.slice(0, 2); // only there are the valves seen
+    assert.deepEqual(mesh.extras?.targetNames, shapes, mesh.name);
     for (const target of mesh.primitives.flatMap((p) => p.targets)) {
       assert.deepEqual(Object.keys(target).sort(), ['NORMAL', 'POSITION'], mesh.name);
       for (const a of Object.values(target)) assert.ok(!gltf.accessors[a].sparse, `${mesh.name}: not every importer reads sparse targets`);

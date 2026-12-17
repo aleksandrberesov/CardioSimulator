@@ -8,10 +8,12 @@ each, and the glTF exporter (ACTIONS mode, merged by action name) writes it as O
 
 The shapes, `atrial_systole` and `ventricular_systole`, come from contraction.py: one motion over space, the
 same for every mesh, so the layers of the heart move together. The conduction system follows it along the
-middle of its tubes: the wall gets thicker around them, they do not.
+middle of its tubes: the wall gets thicker around them, they do not. The mesh with the valves has two more
+shapes after these, `av_valves` and `semilunar_valves` (valves.py).
 
 Timing comes from "beat" in heart.build.json: frames per second, cycle length, and per shape key an
-(onset, peak, end) in milliseconds after the SA node fires. Weights are 0 at the first and the last
+(onset, peak, end) in milliseconds after the SA node fires, or for a valve (leaves its place of rest, is at
+the other end, leaves that, is back). Weights are 0 at the first and the last
 frame, so the clip loops without a seam. The onsets follow the arrival times of heart.conduction.json: the
 atria contract during the P wave, the ventricles once the impulse has reached their muscle, and they are
 smallest at the end of the T wave. The viewers stretch the clip to other heart rates by these times
@@ -25,9 +27,9 @@ import numpy as np
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-from . import contraction
+from . import conduction, contraction, valves
 from .config import BuildError
-from .frame import gltf_to_blender
+from .frame import blender_to_gltf, gltf_to_blender
 from .layout import Collections, tag
 from .naming import HEART_ROLES, classify
 
@@ -45,19 +47,24 @@ def timeline(cfg: dict) -> tuple[int, int, dict]:
         phases = {k: tuple(float(x) for x in v) for k, v in beat["phases_ms"].items()}
     except (KeyError, TypeError, ValueError) as e:
         raise BuildError(f"heart.build.json \"beat\" needs fps, cycle_ms and phases_ms: {e}") from None
-    for key, (onset, peak, end) in phases.items():
-        if not 0 <= onset < peak < end <= cycle_ms:
-            raise BuildError(f"heart.build.json \"beat\": phase {key!r} needs 0 <= onset < peak < end <= cycle_ms")
+    for key, times in phases.items():
+        if len(times) != (4 if key in valves.KEYS else 3) or times[0] < 0 or times[-1] > cycle_ms or any(
+                a >= b for a, b in zip(times, times[1:])):
+            raise BuildError(f"heart.build.json \"beat\": phase {key!r} needs "
+                             f"{'four' if key in valves.KEYS else 'three'} rising times within cycle_ms")
     return fps, round(cycle_ms / 1000 * fps), phases
 
 
-def phase_weight(t_ms: float, onset: float, peak: float, end: float) -> float:
-    """0 before onset and after end, 1 at peak, eased in between."""
+def phase_weight(t_ms: float, onset: float, peak: float, *rest: float) -> float:
+    """0 before onset and after the last time, 1 at peak (and until the third of four times), eased in between."""
+    leaves, end = rest if len(rest) == 2 else (peak, rest[0])
     if t_ms <= onset or t_ms >= end:
         return 0.0
-    if t_ms <= peak:
+    if t_ms < peak:
         return 0.5 - 0.5 * math.cos(math.pi * (t_ms - onset) / (peak - onset))
-    return 0.5 + 0.5 * math.cos(math.pi * (t_ms - peak) / (end - peak))
+    if t_ms <= leaves:
+        return 1.0
+    return 0.5 + 0.5 * math.cos(math.pi * (t_ms - leaves) / (end - leaves))
 
 
 def weights_per_frame(cfg: dict) -> tuple[int, int, dict]:
@@ -66,6 +73,12 @@ def weights_per_frame(cfg: dict) -> tuple[int, int, dict]:
     return fps, last, {
         key: [phase_weight(f * 1000 / fps, *ph) for f in range(last + 1)] for key, ph in phases.items()
     }
+
+
+def keys_of(cfg: dict, name: str) -> tuple:
+    """The shape keys of the export mesh `name`, in their order in the file: viewers tell them apart by it."""
+    spec = valves.settings(cfg)
+    return contraction.KEYS + (valves.KEYS if spec and spec[0] == name else ())
 
 
 def heart_meshes(cols: Collections) -> list:
@@ -87,27 +100,54 @@ def tube_middles(ob, co: np.ndarray) -> np.ndarray:
     return out
 
 
-def add_shape_keys(ob, field: contraction.Contraction) -> float:
-    """Gives a mesh the shape keys of contraction.py. Returns how far its furthest vertex moves, in metres."""
+def valve_poses(cfg: dict, cols: Collections) -> tuple:
+    """(mesh object, how its vertices move: valves.Poses per vertex), or (None, None) without "valves"."""
+    spec = valves.settings(cfg)
+    if spec is None:
+        return None, None
+    name, entries = spec
+    ob = cols.export.all_objects.get(name)
+    if ob is None or ob.type != 'MESH':
+        raise BuildError(f"heart.build.json \"beat\" \"valves\": the export collection has no mesh {name!r}")
+    skin = conduction.Skin(ob)  # vertices at one place are one, so a leaflet does not come apart at its seams
+    poses = valves.poses(entries, np.stack(blender_to_gltf(skin.points.T), axis=1), skin.tris)
+    return ob, valves.Poses(poses.rest[skin.weld], {k: v[skin.weld] for k, v in poses.shapes.items()}, poses.notes)
+
+
+def add_shape_keys(ob, field: contraction.Contraction, poses: valves.Poses | None = None) -> float:
+    """Gives a mesh the shape keys of contraction.py, and with `poses` those of its valves after them. Returns
+    how far its furthest vertex moves in either contraction, in metres."""
     co = np.empty(len(ob.data.vertices) * 3, dtype=np.float64)
     ob.data.vertices.foreach_get("co", co)
     co = co.reshape(-1, 3)
     to_gltf = np.linalg.inv(np.array([gltf_to_blender(e) for e in np.eye(3)]).T)
     m = np.array(ob.matrix_world, dtype=np.float64)
     local_to_gltf = to_gltf @ m[:3, :3]
+    to_local = np.linalg.inv(local_to_gltf).T
+    if poses is not None:  # at rest the inlet valves are open and the outlet valves shut
+        co = co + poses.rest @ to_local
+        ob.data.vertices.foreach_set("co", co.astype(np.float32).ravel())
+        ob.data.update()
     follows = tube_middles(ob, co) if classify(ob.data.name) == "conduction" else co
     points = follows @ local_to_gltf.T + to_gltf @ m[:3, 3]
     ob.shape_key_add(name="Basis", from_mix=False)
     furthest = 0.0
     for key in contraction.KEYS:
-        move = field.displacement(key, points)
-        squeezed = float(np.linalg.det(field.gradient(key, points)).min(initial=1.0))
+        at = points
+        if poses is not None and key == contraction.VENTRICULAR:
+            # The inlet valves are shut while the ventricles work: their edges move as the place they meet at
+            at = points + poses.shapes[valves.AV]
+        move = field.displacement(key, at)
+        squeezed = float(np.linalg.det(field.gradient(key, at)).min(initial=1.0))
         if squeezed < MIN_VOLUME:
             raise BuildError(f"{key} squeezes part of {ob.name!r} to {squeezed:.2f} of its volume (limit {MIN_VOLUME}) and "
                              "may fold it: lower \"inward_mm\" or widen \"radius_mm\" in heart.build.json \"beat\"")
         furthest = max(furthest, float(np.linalg.norm(move, axis=1).max(initial=0.0)))
         block = ob.shape_key_add(name=key, from_mix=False)
-        block.data.foreach_set("co", (co + move @ np.linalg.inv(local_to_gltf).T).astype(np.float32).ravel())
+        block.data.foreach_set("co", (co + move @ to_local).astype(np.float32).ravel())
+    for key in valves.KEYS if poses is not None else ():
+        block = ob.shape_key_add(name=key, from_mix=False)
+        block.data.foreach_set("co", (co + poses.shapes[key] @ to_local).astype(np.float32).ravel())
     return furthest
 
 
@@ -115,18 +155,21 @@ def build(cfg: dict, cols: Collections, scene) -> list[str]:
     """The last stage of the build: shape keys on every heart mesh and the clip that drives them."""
     try:
         field = contraction.Contraction(cfg)
+        with_valves, poses = valve_poses(cfg, cols)
     except contraction.ContractionError as e:
         raise BuildError(str(e)) from None
     fps, last, weights = weights_per_frame(cfg)
-    if set(weights) != set(contraction.KEYS):
-        raise BuildError(f"heart.build.json \"beat\": phases_ms needs {' and '.join(contraction.KEYS)}")
+    keys = contraction.KEYS + (valves.KEYS if poses else ())
+    if set(weights) != set(keys):
+        raise BuildError(f"heart.build.json \"beat\": phases_ms needs {', '.join(keys)}")
     meshes = heart_meshes(cols)
     if not meshes:
         raise BuildError("the beat needs a heart in the export collection")
-    furthest = max(add_shape_keys(ob, field) for ob in meshes)
+    furthest = max(add_shape_keys(ob, field, poses if ob == with_valves else None) for ob in meshes)
     animate(scene, meshes, weights, fps, last)
     scene.frame_set(0)
-    return [f"beat: {len(meshes)} meshes, {last + 1} frames at {fps} fps, the furthest point moves {furthest * 1000:.1f} mm"]
+    return [f"beat: {len(meshes)} meshes, {last + 1} frames at {fps} fps, the furthest point moves {furthest * 1000:.1f} mm",
+            *(poses.notes if poses else [])]
 
 
 def animate(scene, meshes, weights: dict, fps: int, last_frame: int) -> bpy.types.Action:
