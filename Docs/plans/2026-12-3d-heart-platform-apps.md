@@ -4,9 +4,9 @@
 **Status:** IN PROGRESS (2026-12-16): steps 1 and 3 done, step 2 too but for the two dialog plans; Windows has steps 7
 and 8 and most of step 5. Android draws the shared model with the shared runtime (step 6), checked so far only in a
 desktop browser. It reads the pack too (step 7). Open: Android on a device (steps 4, 6 and 7), the new controls of
-step 6, and in step 5 the title and default view of the manifest and the colour of the lead axes.
-**2026-12-17:** the shared model and runtime changed after the customer's answers; what that means for the apps is
-section 13. Until it is done, do not ship the new set in an app: it would show all leads at once.
+step 6, and in step 5 the title and default view of the manifest.
+**2026-12-17:** the shared model and runtime changed after the customer's answers (section 13). Windows has all of it
+(`Win` `54abf40`), in no build yet. Open in Android: the switch for the contraction and the new controls.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -37,8 +37,8 @@ independent of each other.
 ## 2. Where things stand
 
 "Shared" is `shared/3d/runtime/cardiosim3d.js` with the preview: it has everything below, tested, and is the
-reference for both apps. The app columns were checked against the app code on 2026-12-16 (step 2). What Windows has
-beyond 1.0.1.945 is not released yet.
+reference for both apps. The app columns were checked against the app code on 2026-12-16 (step 2). What Windows
+has from 2026-12-17 is not released yet; the last build is 1.0.1.950.
 
 | Feature | Shared | Windows | Android |
 |---|---|---|---|
@@ -50,10 +50,10 @@ beyond 1.0.1.945 is not released yet.
 | Zones after the customer's answers of 2026-12-15 | yes | yes (2026-12-15) | the LAD zone, as above |
 | Wave does not run along the vessel tubes | yes | yes, 1.0.1.945 | the wave is off: no control for it |
 | X-ray opacity 0.5 | yes | yes | yes |
-| Lead axes `leads_axes` | yes (2026-12-15) | shown, but dark on the dark theme: not recoloured | yes (2026-12-16); the dialog is always light |
+| Lead axes `leads_axes` | yes (2026-12-15) | yes, in the ink of the theme (2026-12-17) | yes (2026-12-16); the dialog is always light |
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | yes, without the wave (2026-12-16) |
 | Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16) |
-| Changes of 2026-12-17 (section 13) | yes | no | the runtime has them; the app's own controls no |
+| Changes of 2026-12-17 (section 13) | yes | yes (2026-12-17) | the runtime has them; the app's own controls no |
 | Reading `heart3d.pak` | not planned | yes (2026-12-16) | yes (2026-12-16), not checked on a device |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -291,7 +291,7 @@ Not for the Windows PC.
 ## 13. Changes of 2026-12-17: what the apps need
 
 The shared part of the [final-answers plan](2026-12-3d-heart-final-answers-plan.md) (steps D1–D5) is done: model, side files,
-runtime, preview, tests. The app repositories were not on the Mac where it was done, so nothing in them has changed yet.
+runtime, preview, tests. Windows followed on the same day.
 
 **First, on the Windows PC:** build `heart3d.pak` again (section 4), copy it to `Assets` by hand (`README_BUILD.md`) and renew the
 open set in `Assets/Models`, `heart.glb` included. The Android build takes the pack by itself.
@@ -325,8 +325,27 @@ Expected values for the tests, from the runtime's own:
   areas, II, III, aVF, V3R–V6R;
 - valves at 75 bpm (share open, inlet / outlet): 100 ms 1 / 0, 270 ms 0 / 0, 430 ms 0 / 1, 600 ms 0 / 0, 740 ms 1 / 0.
 
-**Measure again** the frame rate in conduction mode: it was 50 without contraction and 38 with it, and the conduction system has
-grown from 24,346 to 31,532 triangles.
+**Done in Windows (2026-12-17)**, rows 1–9, `Win` `20b8835`–`54abf40`. The rules of rows 6 and 7 are in `HeartInfarct.cs` (Core, with
+tests, also on the shipped model), the drawing in `Heart3DDialog.StillInfarct.cs` and `CutawayInfarct.cs`. Seen on screen in a Release
+build: the leads in both themes, the pins and captions, the valves over a beat, a full infarct of the LAD standing still, the cutaway
+in infarcts of the LAD and the RCA at 0, 50 and 100 %, in X-ray and with the wave switched on and off, balanced supply with the LCX.
+
+- Row 8 did not work by itself: the importer makes an animation for each of the 32 moving meshes, all named `beat`, and the app took
+  the first, which has two shapes. Now the one with the most shapes leads.
+- Row 7: vertex colours replace the texture in HelixToolkit's material, they do not tint it. So the cutaway gets a map of its own,
+  made from its albedo with the formula of the runtime, and a mask drawn from the vertices into its UV layout.
+- The runtime's test of the layers in an infarct leaves the valve shapes out of its meshes; the runtime itself has them. With them
+  `cond_internodal_3` and `cond_purkinje_left_net` come up to 1.9 mm off the cutaway, but only beside the leaflets, which leave the
+  wall anyway. Elsewhere it is 1.2 mm at most.
+- The Nehb labels are “(Неб)” in English too: the text is part of the model.
+
+Frame rate on the development PC, old and new version measured in turn, twice, with the processor at 100 % from other work:
+
+| View | Before | Now |
+|---|---|---|
+| Whole heart, contracting | 49 | 50 |
+| Conduction mode, no contraction (the default now) | 45 | 39 |
+| Conduction mode with contraction | 35 | 27 |
 
 ### Android
 
@@ -339,7 +358,8 @@ The runtime brings rows 1 and 3–9. The app itself needs:
 
 ### Manuals
 
-Both describe released builds without these changes, so change them together with the first build that has them. Wording:
+**Done (2026-12-17)** in text and PDF, with the pins and the additional leads besides. The version at the top of each is still that of the
+last pictures: correct it with the first build that has these changes. The wording was:
 
 | Where | Now | Then |
 |---|---|---|

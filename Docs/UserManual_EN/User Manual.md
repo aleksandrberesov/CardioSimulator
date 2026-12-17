@@ -330,18 +330,29 @@ Interference and filters change only the picture. The ECG itself stays the same.
 
 The numbers in these steps refer to the picture above.
 
-1. Click **▷** at the left of the ECG strip (7). The heart starts to contract and the strip runs with it: the atria contract with the P wave, the ventricles with the QRS complex. Any view (1) will do.
+1. Click **▷** at the left of the ECG strip (7). The heart starts to contract and the strip runs with it: the atria contract with the P wave, the ventricles with the QRS complex. In the **“Conduction system”** view the heart stays still: there you turn the contraction on yourself, with **“Contraction”** above the model.
 2. To stop, click the same button again. The heart freezes so that you can study it. The next click continues from the same place.
 3. To change the rate or the playback speed, choose the **“Conduction system”** view (1). The heart opens in section.
    - The “Rate” slider sets the heart rate, from 40 to 180 beats per minute.
    - The “Wave slow-motion” list slows the playback down. It starts at “0.5×”: everything runs at half the real speed.
-4. To follow only the impulse, click **“No contraction”** (9). The heart stays still while the strip keeps running. The **“Contraction”** button in the same place brings the movement back.
+4. In the other views **“No contraction”** (9) stops the heart while the strip keeps running. The **“Contraction”** button in the same place brings the movement back.
+5. To see the valves work, click **“Cut in half”** (4): the mitral and tricuspid valves are open while the ventricles fill, the aortic and pulmonary valves while they contract.
+
+### See the parts of the conduction system
+
+Choose the **“Conduction system”** view (1). Numbered pins mark the SA node, the AV node, the bundle of His, its left and right branches and the Purkinje fibers. Click a pin to open its description.
+
+### Show additional leads
+
+1. Choose the **“Lead diagram”** view (1).
+2. Click **“Additional leads”**: V3R–V6R and V7–V9 join the twelve. Click it again to take them away.
+3. **“Nehb leads”** shows D, A and I in place of the twelve leads. Their labels on the model are in Russian.
 
 ### See how an infarction develops
 
 1. Open the **“Acute coronary syndrome”** view (1).
 2. Under “Occluded artery” (2), choose an artery. The text below says which part of the heart will suffer and in which leads you can see it. You can also set the coronary supply type and the flow in the artery there.
-3. Click **“Develop infarct”** (3): a dark zone starts to grow. The button changes to **“Pause”** and stops the playback.
+3. Click **“Develop infarct”** (3): a dark zone starts to grow. It contracts less and less, and in a full infarction it stands still: click **▷** on the ECG strip to see it. The zone is dark on the cut heart too. The button changes to **“Pause”** and stops the playback.
 4. Use the slider (4) to go to any moment by hand.
 5. Tick **“Show supply zones”** (5) to color the areas fed by different arteries.
 
@@ -959,7 +970,7 @@ To change something again, enter the PIN in the same place and click **“Enter�
 | The trace trembles or drifts | Check whether [interference](#noise) is on: **“Artifacts”** → **“No artifacts”** |
 | The trace looks odd and the “Electrodes” button is red | Open [“Electrodes”](#electrodes) and click **“All OK”** |
 | The waves are very small | Raise the gain or show fewer leads: [appearance of the trace](#view) |
-| The heart in the “3D” window does not beat | Click **▷** on the ECG strip in that window. If the strip runs but the heart stays still, click **“Contraction”** above the model. If there is no such button, update the app or bring back the built-in model: **“Settings”** → “3D heart model” → **“Reset to default”**. More: [see the heart beat](#heart) |
+| The heart in the “3D” window does not beat | Click **▷** on the ECG strip in that window. In the **“Conduction system”** view this is normal: contraction is off there until you turn it on. If the strip runs but the heart stays still, click **“Contraction”** above the model. If there is no such button, update the app or bring back the built-in model: **“Settings”** → “3D heart model” → **“Reset to default”**. More: [see the heart beat](#heart) |
 | There is no sound | Click the speaker button, then check the volume in the settings and in Windows |
 | “pQRSt” or “Tips” show nothing | This ECG does not have them yet. Use the ruler |
 | “OK” cannot be clicked in a comparison | Choose both a rhythm and a lead: [comparison](#compare) |
