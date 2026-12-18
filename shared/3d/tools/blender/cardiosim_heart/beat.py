@@ -35,7 +35,7 @@ from .naming import HEART_ROLES, classify
 
 ACTION_NAME = "beat"
 MAX_TUBE_M = 0.004  # the thickest tube of the conduction system, the nodes included, is thinner than this
-MIN_VOLUME = 0.15  # what a bit of tissue may shrink to; the middle of a cavity goes down to about 0.25
+MIN_VOLUME = 0.12  # what a bit of tissue may shrink to; the middle of a cavity goes down to about 0.14 (0.15 before the contraction grew by 15 %, 2026-12-17)
 
 
 def timeline(cfg: dict) -> tuple[int, int, dict]:

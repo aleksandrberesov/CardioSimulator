@@ -3,7 +3,8 @@
 The artist modelled the system as one network of tubes inside the muscle of the cutaway skin: the SA
 node, two internodal tracts, the AV node, the bundle of His, both bundle branches and one strand up the
 wall of each ventricle. This stage takes it out of that skin, as coronaries.py does with the arteries,
-splits it into cond_* meshes without moving a vertex, and gives it a bright material of its own. What the
+splits it into cond_* meshes and gives it a bright material of its own. No vertex moves, except that a part may be
+carried as a whole (the SA node, raised to the mouth of the superior vena cava) and strands may be added to its neighbours. What the
 artist's network lacks comes from here: single strands as tubes through given points ("paths": the anterior
 internodal tract, Bachmann's bundle, the posterior fascicle of the left bundle), and the fine Purkinje
 network, grown over the inner walls (purkinje.py) from given points of the network into meshes named *_net.
@@ -22,11 +23,14 @@ heart.conduction.json, 0 at `sa` to 6 at `apex`: 3.5 is half way between the arr
     "parts"     [{"mesh", "at": [[x, y, z], ...], "nodes": [from, to]}]: the piece each point lies on
                 becomes part of that mesh; the impulse runs through it from the arrival at one node to
                 the arrival at the other. "share": [0, 0.4] (optional) narrows that to a part of
-                the way between the two nodes
+                the way between the two nodes. "move": {"to": [x, y, z]} (optional) carries the piece, as it
+                is, to where its middle is that point (the SA node, raised to the mouth of the superior vena cava)
     "paths"     [{"mesh", "nodes", "share", "points": [[x, y, z], ...], "radius_mm", "press_mm"}]: a
                 strand the artist did not model, a smooth tube through "points"; what lies within
                 "press_mm" of the wall of a chamber is laid onto it (0: none). It starts inside the
-                strand it comes from
+                strand it comes from. With "into" (the name of a part) instead of "mesh" the tube joins
+                the mesh of that part: the stretch that links a strand of the artist's to the SA node
+                where it now is
     "walls"     the cut faces and which part of the chambers a network may cover (class Walls)
     "nets"      [{"mesh", "on", "starts": [[x, y, z], ...]}]: a network on the wall nearest to the
                 point "on", growing from the points of the cond_* meshes nearest to "starts"
@@ -83,6 +87,7 @@ class Part:
     points: list
     start: float                 # stage, an index into NODES, or a place between two of them
     end: float
+    move_to: np.ndarray | None = None  # where the middle of the piece goes, in Blender space
 
 
 @dataclass
@@ -93,6 +98,7 @@ class Path:
     end: float
     radius: float
     press: float
+    into: str | None = None      # the part whose mesh this strand joins instead of making a mesh of its own
 
 
 @dataclass
@@ -169,8 +175,11 @@ def settings(cfg: dict) -> Spec | None:
     for i, e in enumerate(c.get("parts") or []):
         if not (isinstance(e.get("at"), list) and e["at"]):
             _fail(f"parts[{i}] needs a list of points \"at\"")
+        move = e.get("move")
+        if move is not None and not (isinstance(move, dict) and set(move) == {"to"}):
+            _fail(f"parts[{i}].move must be {{\"to\": [x, y, z]}}")
         parts.append(Part(_mesh_name(e.get("mesh"), f"parts[{i}].mesh"), [_point(p, f"parts[{i}].at") for p in e["at"]],
-                          *_stages_of(e, f"parts[{i}]")))
+                          *_stages_of(e, f"parts[{i}]"), _point(move["to"], f"parts[{i}].move.to") if move else None))
     if not parts:
         _fail("\"parts\" is empty")
     paths = []
@@ -181,8 +190,12 @@ def settings(cfg: dict) -> Spec | None:
         press = e.get("press_mm", 0)
         if not isinstance(press, (int, float)) or press < 0:
             _fail(f"paths[{i}].press_mm must be a number from 0")
-        paths.append(Path(_mesh_name(e.get("mesh"), f"paths[{i}].mesh"), np.array(points), *_stages_of(e, f"paths[{i}]"),
-                          _number(e.get("radius_mm"), f"paths[{i}].radius_mm") / 1000, press / 1000))
+        into = e.get("into")
+        if into is not None and (e.get("mesh") is not None or into not in [p.mesh for p in parts]):
+            _fail(f"paths[{i}].into must name a part, and the path then has no \"mesh\" of its own")
+        paths.append(Path(into if into is not None else _mesh_name(e.get("mesh"), f"paths[{i}].mesh"), np.array(points),
+                          *_stages_of(e, f"paths[{i}]"), _number(e.get("radius_mm"), f"paths[{i}].radius_mm") / 1000,
+                          press / 1000, into))
     w = c.get("walls") or {}
     planes = []
     for i, e in enumerate(w.get("cuts") or []):
@@ -196,7 +209,7 @@ def settings(cfg: dict) -> Spec | None:
     g = c.get("net") or {}
     net = Net(_number(g.get("spacing_mm"), "net.spacing_mm") / 1000, float(g.get("balance", 0.5)), _number(g.get("step_mm"), "net.step_mm") / 1000,
               _number(g.get("tip_radius_mm"), "net.tip_radius_mm") / 1000, _number(g.get("max_radius_mm"), "net.max_radius_mm") / 1000)
-    names = [p.mesh for p in parts] + [p.mesh for p in paths] + [n.mesh for n in nets]
+    names = [p.mesh for p in parts] + [p.mesh for p in paths if p.into is None] + [n.mesh for n in nets]
     if len(set(names)) != len(names):
         _fail("two parts, paths or nets share a mesh name")
     return Spec(c["skin"], _point(c.get("network"), "network"), cuts, parts, paths, walls, nets, net)
@@ -520,6 +533,63 @@ def _tubes(net: Net, branches: list, stage_at: dict, reach: float) -> tuple:
     return np.array(verts), np.array(faces), np.array(stages)
 
 
+def _vertex_normals(points: np.ndarray, faces: np.ndarray) -> np.ndarray:
+    """Smooth normals: the face normals around each vertex, weighted by area."""
+    face = np.cross(points[faces[:, 1]] - points[faces[:, 0]], points[faces[:, 2]] - points[faces[:, 0]])
+    out = np.zeros_like(points)
+    for k in range(3):
+        np.add.at(out, faces[:, k], face)
+    return out / (np.linalg.norm(out, axis=1)[:, None] + 1e-30)
+
+
+def _joined(ob, mesh, stage: np.ndarray, tubes: list):
+    """(mesh, stage per vertex) of `mesh` with strands added: `tubes` are (vertices in world space, triangles, stage
+    per vertex). The artist's triangles keep their vertices and their normals."""
+    to_local = np.linalg.inv(np.array(ob.matrix_world, dtype=np.float64))
+    co = np.empty(len(mesh.vertices) * 3, dtype=np.float64)
+    mesh.vertices.foreach_get("co", co)
+    corners = np.empty(len(mesh.loops), dtype=np.int64)
+    mesh.loops.foreach_get("vertex_index", corners)
+    normals = np.empty(len(mesh.loops) * 3, dtype=np.float32)
+    mesh.corner_normals.foreach_get("vector", normals)
+    points, faces, corner_normals, stages = [co.reshape(-1, 3)], [corners.reshape(-1, 3)], [normals.reshape(-1, 3)], [stage]
+    base = len(points[0])
+    for verts, tris, tube_stage in tubes:
+        local = verts @ to_local[:3, :3].T + to_local[:3, 3]
+        points.append(local)
+        faces.append(tris + base)
+        corner_normals.append(_vertex_normals(local, tris)[tris].reshape(-1, 3))
+        stages.append(tube_stage)
+        base += len(local)
+    name = mesh.name
+    joined = tag(bpy.data.meshes.new(name + ".joined"))
+    joined.from_pydata(np.vstack(points).tolist(), [], np.vstack(faces).tolist())
+    joined.polygons.foreach_set("use_smooth", np.ones(len(joined.polygons), dtype=bool))
+    joined.update()
+    joined.normals_split_custom_set(np.vstack(corner_normals).tolist())
+    bpy.data.meshes.remove(mesh)
+    joined.name = name
+    return joined, np.concatenate(stages).astype(np.float32)
+
+
+def _middle(ob, mesh) -> np.ndarray:
+    """The middle of the bounding box of a mesh, in world space."""
+    co = np.empty(len(mesh.vertices) * 3, dtype=np.float64)
+    mesh.vertices.foreach_get("co", co)
+    m = np.array(ob.matrix_world, dtype=np.float64)
+    world = co.reshape(-1, 3) @ m[:3, :3].T + m[:3, 3]
+    return (world.min(axis=0) + world.max(axis=0)) / 2
+
+
+def _carried(ob, mesh, by: np.ndarray) -> None:
+    """Moves every vertex of a mesh by `by`, a vector in world space; normals stay as they are."""
+    co = np.empty(len(mesh.vertices) * 3, dtype=np.float64)
+    mesh.vertices.foreach_get("co", co)
+    local = np.linalg.inv(np.array(ob.matrix_world, dtype=np.float64)[:3, :3]) @ by
+    mesh.vertices.foreach_set("co", (co.reshape(-1, 3) + local).astype(np.float32).ravel())
+    mesh.update()
+
+
 # ----------------------------------------------------------------------------- build
 
 
@@ -575,6 +645,11 @@ def build(cfg: dict, cols: Collections) -> list[str]:
     nets = _grow(spec, skin, ~network, outer, strands)
 
     colour = (*linear_rgb(GLOW), 1.0)
+    tubes = [(path, _path_tube(path, line), line) for path, line in zip(spec.paths, lines)]
+    joining = {}  # part mesh -> strands that join it
+    for path, tube, _ in tubes:
+        if path.into:
+            joining.setdefault(path.into, []).append(tube)
     for i, part in enumerate(spec.parts):
         me = ob.data.copy()
         try:  # stage per vertex of the skin, carried through the cut as an attribute
@@ -586,6 +661,12 @@ def build(cfg: dict, cols: Collections) -> list[str]:
         stage = np.empty(len(mesh.vertices), dtype=np.float32)
         mesh.attributes["cardiosim_stage"].data.foreach_get("value", stage)
         mesh.attributes.remove(mesh.attributes["cardiosim_stage"])
+        if part.move_to is not None:
+            by = part.move_to - _middle(ob, mesh)
+            _carried(ob, mesh, by)
+            notes.append(f"{part.mesh}: carried {np.linalg.norm(by) * 1000:.1f} mm to {_text(part.move_to)}")
+        if part.mesh in joining:
+            mesh, stage = _joined(ob, mesh, stage, joining[part.mesh])
         _write_stages(mesh, stage)
         mesh.materials.clear()
         mesh.materials.append(material)
@@ -604,10 +685,13 @@ def build(cfg: dict, cols: Collections) -> list[str]:
         new.color = colour
         cols.export.objects.link(new)
 
-    for path, line in zip(spec.paths, lines):
-        verts, faces, stage = _path_tube(path, line)
-        add(path.mesh, verts, faces, stage)
-        notes.append(f"{path.mesh}: {np.linalg.norm(np.diff(line, axis=0), axis=1).sum() * 1000:.0f} mm, {len(faces):,} triangles")
+    for path, (verts, faces, stage), line in tubes:
+        length = np.linalg.norm(np.diff(line, axis=0), axis=1).sum() * 1000
+        if path.into:
+            notes.append(f"{path.into}: a strand of {length:.0f} mm joins it, {len(faces):,} triangles")
+        else:
+            add(path.mesh, verts, faces, stage)
+            notes.append(f"{path.mesh}: {length:.0f} mm, {len(faces):,} triangles")
 
     for i, net in enumerate(spec.nets):
         branches, stage_at, ends = nets[i]

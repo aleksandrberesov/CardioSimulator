@@ -8,6 +8,8 @@ and default view of the manifest.
 **2026-12-17:** the shared model and runtime changed after the customer's answers (section 13). Windows has all of it
 (`Win` `54abf40`) and so does Android (`Android` `ea64bc9`), with the new controls of step 6; neither is in a build for the
 customer yet, and Android has not been checked on a device.
+**2026-12-17, evening:** the model changed again after the customer's answers to the sheet of changes: SA node at the mouth of the
+superior vena cava, more twist, 15 % more contraction (section 14). The apps have none of it until `heart3d.pak` is built again.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -391,3 +393,25 @@ last pictures: correct it with the first build that has these changes. The wordi
 | EN, the same, 4 | “To follow only the impulse, click **“No contraction”** (9)…” | “In the other views **“No contraction”** (9) stops the heart while the strip keeps running” |
 | EN, table of problems, “The heart in the “3D” window does not beat” | — | add: “In the “Conduction system” view this is normal: contraction is off there until you turn it on” |
 | Both, the cutaway | — | the valves open and shut; an infarcted wall is dark and does not move |
+
+---
+
+## 14. Changes of 2026-12-17, evening: SA node, twist, contraction
+
+Plan: [answers to the sheet of changes](2026-12-3d-heart-changes-sheet-answers.md). The shared part is done (model, side files, tests,
+`shared/3d/tools/measure-heart-beat.py`). The runtime has no new rule: the apps need the new files and nothing else, unless they keep
+a copy of what changed.
+
+**On the Windows PC:**
+
+1. Build `heart3d.pak` again (section 4) from the `heart.glb` and side files of this commit; copy it to `Assets` and renew `Assets/Models`
+   (`README_BUILD.md`). The Android build takes the pack by itself. `heart.glb` is 36.3 MB (178 852 triangles); the clip, the valves and the
+   mesh names are the same as before.
+2. **The SA node moved**, in `heart.conduction.json` (`sa`: [−0.0485, 0.032, −0.0076], was [−0.0304, 0.0088, −0.0042]) and in the `sa_node` pin of
+   `heart.anatomy.json` (same point). If `HeartAnatomy.cs` keeps its own list of pins, or a Core test the old point, change those. The pulse
+   marker walks in straight lines from node to node (`ConductionPath.Sample`), so the stretch from `sa` to `atria` is now 41 mm long, not 13.
+3. Nothing in the manuals describes the place of the node or the strength of the beat, so they stay as they are until a build with these
+   changes goes to the customer; then check the pictures of the conduction view.
+4. Compare the beat on the screen with the preview (`?mode=anatomy&view=anterior&beat=1&cutaway=1&t=560`): the left wall thick, the cavity small,
+   the surface turned. Frame rate: the clip is the same size, so it should not change.
+

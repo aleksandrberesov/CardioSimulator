@@ -16,7 +16,7 @@
     { "key": "lad", "position": [0.03217, -0.01940, 0.03802], "skin": "whole" },
     { "key": "lcx", "position": [0.01890, 0.00670, -0.02850], "skin": "whole" },
     { "key": "pda", "position": [0.00685, -0.04020, 0.01157], "skin": "whole" },
-    { "key": "sa_node", "position": [-0.03040, 0.00880, -0.00420], "skin": "both" },
+    { "key": "sa_node", "position": [-0.04850, 0.03200, -0.00760], "skin": "both" },
     { "key": "av_node", "position": [-0.01670, -0.00500, -0.00380], "skin": "cutaway" },
     { "key": "his_bundle", "position": [-0.01250, -0.00330, 0.00010], "skin": "cutaway" },
     { "key": "left_bundle_branch", "position": [-0.00184, -0.01004, 0.00631], "skin": "cutaway" },

@@ -742,10 +742,13 @@ test('the nodes of heart.conduction.json are the locators of heart.glb and lie o
     const d = Math.min(...names.flatMap((n) => conductionVertices(n).points.map((p) => distance(p, nodes.get(key).anchor))));
     assert.ok(d < 0.0025, `${key} is ${(d * 1000).toFixed(1)} mm from ${names}`);
   }
-  // The SA node belongs to the right atrium, below the superior vena cava (the old file had it left of the aorta).
+  // The SA node sits at the mouth of the superior vena cava, where the vein enters the right atrium (the customer's
+  // answer of 2026-12-17: it was 2 cm lower, and before that left of the aorta). The vein's own pin is further up,
+  // on the vessel.
   const pins = parseAnatomyAnchors(anatomyRaw);
   const sa = nodes.get('sa').anchor, svc = pins.get('svc').position;
-  assert.ok(sa[0] < -0.02 && sa[1] < svc[1] && distance(sa, svc) < 0.04, 'the SA node is not by the superior vena cava');
+  assert.ok(sa[0] < -0.04 && sa[1] < svc[1] && sa[1] > svc[1] - 0.015 && distance(sa, svc) < 0.015,
+    `the SA node is ${(distance(sa, svc) * 1000).toFixed(0)} mm from the superior vena cava, not at its mouth`);
 });
 
 test('the impulse runs through the cond_* meshes of heart.glb in order and without a jump', () => {
@@ -937,10 +940,10 @@ test('the layers of the heart move as one: the arteries, veins and fibres stay o
   // [muscle, what lies on it, how near to count as on it, how far it may come apart]. The vessels lie on the
   // outer surface. Parts of the conduction system run inside the wall, which stretches as it thickens, so
   // only the fibres right on its surface are compared; they follow the wall along the middle of the tube
-  // (beat.py), which is up to 0.8 mm from its side.
+  // (beat.py), which is up to 0.9 mm from its side (0.8 mm before the contraction grew by 15 %, 2026-12-17).
   for (const [skin, layers, on, limit] of [
     ['heart_real_myocardium', /^(coro_|heart_real_veins)/, 0.0015, 0.0012],
-    ['heart_cutaway_myocardium', /^cond_/, 0.0005, 0.0008],
+    ['heart_cutaway_myocardium', /^cond_/, 0.0005, 0.001],
   ]) {
     let compared = 0;
     const muscle = meshes.find((m) => m.name === skin);
@@ -991,6 +994,34 @@ test('in systole the apex and the great vessels stay, the valve plane comes down
   };
   const shrink = 1 - volume('ventricular') / volume();
   assert.ok(shrink > 0.05 && shrink < 0.12, `the outer volume shrinks by ${(shrink * 100).toFixed(1)} %`);
+});
+
+test('in systole the heart twists: the apex turns against the base by 8-20 degrees, which shows (customer, 2026-12-17)', () => {
+  const skin = beatingMeshes().find((m) => m.name === 'heart_real_myocardium');
+  const { base, apex } = buildConfig.territories.axis;
+  const length = Math.hypot(...apex.map((v, i) => v - base[i]));
+  const u = apex.map((v, i) => (v - base[i]) / length);
+  const dot = (a, b) => a.reduce((sum, v, i) => sum + v * b[i], 0);
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  /** The middle value, in degrees, of how far the outer skin turns about the axis of the left ventricle within a band
+   *  of it (0 at the base, 1 at the apex), counted over the points at least 15 mm from the axis. */
+  const turn = (low, high) => {
+    const angles = [];
+    for (let i = 0; i < skin.rest.length / 3; i++) {
+      const rel = [0, 1, 2].map((c) => skin.rest[i * 3 + c] - base[c]);
+      const along = dot(rel, u);
+      const across = rel.map((v, c) => v - along * u[c]);
+      const radius = Math.hypot(...across);
+      if (along / length < low || along / length >= high || radius < 0.015) continue;
+      const tangent = cross(u, across).map((v) => v / radius);
+      angles.push((dot([0, 1, 2].map((c) => skin.ventricular[i * 3 + c]), tangent) / radius) * (180 / Math.PI));
+    }
+    angles.sort((x, y) => x - y);
+    return angles[Math.floor(angles.length / 2)];
+  };
+  const [atBase, atApex] = [turn(0, 0.2), turn(0.7, 0.9)];
+  assert.ok(atApex > atBase + 8 && atApex > 5 && atBase < 0, `the base turns ${atBase.toFixed(1)} degrees, the apex ${atApex.toFixed(1)}`);
+  assert.ok(atApex - atBase < 20, `${(atApex - atBase).toFixed(1)} degrees between base and apex is more than a healthy heart twists`);
 });
 
 test('in systole the free wall of the left ventricle thickens by 30-45 %, as in a healthy heart', () => {
@@ -1721,6 +1752,17 @@ test('the wave over heart.glb: atria in the P wave, ventricles in the QRS from t
     return times[best];
   };
   for (const key of ['right_atrium', 'left_atrium']) assert.ok(at(key) > 20 && at(key) < 100, `${key} lights at ${at(key)} ms`);
+  // The wave starts at the SA node, at the mouth of the superior vena cava: the vein lights first, then the right
+  // atrium (the `atria` node of heart.conduction.json, 60 ms), the left atrium last, still within the P wave.
+  assert.ok(at('svc') < at('right_atrium') && at('right_atrium') < at('left_atrium'), 'vein, right atrium, left atrium, in this order');
+  // Bachmann's bundle carries the impulse to the left atrium level with that wave: its times are those of the wave there
+  {
+    const { points, times: tube } = conductionVertices('cond_bachmann');
+    const end = tube.indexOf(Math.max(...tube));
+    let best = -1, bestD = Infinity;
+    muscle.world.forEach((p, i) => { const d = distance(p, points[end]); if (d < bestD) { bestD = d; best = i; } });
+    assert.ok(Math.abs(tube[end] - times[best]) < 10, `Bachmann's bundle ends at ${tube[end].toFixed(0)} ms, the wave is there at ${times[best].toFixed(0)} ms`);
+  }
   const timing = buildEcgTiming(75, normalizeConductionNodes(conductionRaw));
   for (const key of ['right_ventricle', 'left_ventricle', 'apex']) {
     assert.ok(at(key) >= timing.qrsOnMs && at(key) <= timing.qrsOffMs, `${key} lights at ${at(key)} ms, the QRS is ${timing.qrsOnMs}-${timing.qrsOffMs}`);
