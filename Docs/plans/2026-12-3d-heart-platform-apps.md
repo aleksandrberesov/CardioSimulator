@@ -398,20 +398,78 @@ last pictures: correct it with the first build that has these changes. The wordi
 
 ## 14. Changes of 2026-12-17, evening: SA node, twist, contraction
 
-Plan: [answers to the sheet of changes](2026-12-3d-heart-changes-sheet-answers.md). The shared part is done (model, side files, tests,
-`shared/3d/tools/measure-heart-beat.py`). The runtime has no new rule: the apps need the new files and nothing else, unless they keep
-a copy of what changed.
+Plan: [answers to the sheet of changes](2026-12-3d-heart-changes-sheet-answers.md). Source: `main` of this repository at `67f0e2c`
+(pushed). The shared part is done: model, side files, tests, `shared/3d/tools/measure-heart-beat.py`.
 
-**On the Windows PC:**
+**What the apps get.** New `heart.glb`, `heart.conduction.json` and `heart.anatomy.json`; the other eight files of the set are
+byte for byte the same as before. **The runtime has no new rule, so the apps have no code to port.** Their work is the new pack, a search
+for copies of what changed, and a look at the screen. Not checked: the Win and Android repositories are not on the Mac where this was
+written, so every "if" below is a thing to look up there, not something known.
 
-1. Build `heart3d.pak` again (section 4) from the `heart.glb` and side files of this commit; copy it to `Assets` and renew `Assets/Models`
-   (`README_BUILD.md`). The Android build takes the pack by itself. `heart.glb` is 36.3 MB (178 852 triangles); the clip, the valves and the
-   mesh names are the same as before.
-2. **The SA node moved**, in `heart.conduction.json` (`sa`: [−0.0485, 0.032, −0.0076], was [−0.0304, 0.0088, −0.0042]) and in the `sa_node` pin of
-   `heart.anatomy.json` (same point). If `HeartAnatomy.cs` keeps its own list of pins, or a Core test the old point, change those. The pulse
-   marker walks in straight lines from node to node (`ConductionPath.Sample`), so the stretch from `sa` to `atria` is now 41 mm long, not 13.
-3. Nothing in the manuals describes the place of the node or the strength of the beat, so they stay as they are until a build with these
-   changes goes to the customer; then check the pictures of the conduction view.
-4. Compare the beat on the screen with the preview (`?mode=anatomy&view=anterior&beat=1&cutaway=1&t=560`): the left wall thick, the cavity small,
-   the surface turned. Frame rate: the clip is the same size, so it should not change.
+### What changed in the files
 
+| | Before | Now |
+|---|---|---|
+| `sa` in `heart.conduction.json`, and the `sa_node` pin in `heart.anatomy.json` | [−0.0304, 0.0088, −0.0042] (the pin has the same point) | **[−0.0485, 0.032, −0.0076]** (29.8 mm away, at the mouth of the superior vena cava) |
+| `arrivalMs` of the seven nodes | 0, 60, 100, 170, 190, 210, 245 | the same |
+| Length of the straight stretch `sa` → `atria` (`ConductionPath.Sample`) | 12.8 mm | **41.3 mm**; `atria` → `av` is 8.9 mm as before |
+| Meshes | 40, `cond_*` 15 + 7 locators | the same names; `cond_internodal_1`, `_2`, `_3` and `cond_bachmann` have more triangles |
+| Triangles, `heart.glb` | 174 596; 36.1 MB | 178 852; 36 331 080 bytes, SHA-256 `a2f98710308025014ee18c677ece211693e5c5c38e43ca397b25bc432234310f` |
+| Beat clip | 25 frames, 4 shapes on the cutaway, 2 on the others | the same; the shapes are 15 % larger for the ventricles and turn more |
+| Times along `cond_bachmann` (the U of its UV map) | 0–39 ms | 0–83 ms |
+| Times along `cond_internodal_1` and `_2` | 0–100 ms | 0–100 ms; the first ≈ 12 ms is the new stretch from the node |
+
+### Steps on the Windows PC
+
+1. **Get the set.** `git pull` in this repository, then `git lfs pull` (`heart.glb` is an LFS file; the packer refuses a pointer). Check
+   `shasum`/`Get-FileHash -Algorithm SHA256 shared\3d\heart.glb` against the table.
+2. **Build the pack.** `python shared\3d\tools\pack-heart3d.py` (section 4): 11 files, about 38.1 MB. It reads the pack back; a failed run
+   leaves the old pack alone. Copy `Data\CurrentPackages\heart3d.pak` to the Windows app's `Assets` by hand (`Release` and `Limited` read the pack) and renew
+   `Assets/Models` with the three changed files (a Debug build reads them open, section 8). The Android build takes the pack from
+   `Data/CurrentPackages` by itself; its debug build keeps the open files, so renew those wherever it reads them if that is the build you run.
+3. **Look for copies of what changed in `Win`** (and in `Android`, for the same words):
+   ```powershell
+   git -C Win grep -n -e "0\.0304" -e "0\.0088" -e "-0\.0042" -e "0\.03040" -e "sa_node"
+   ```
+   Expected places: `HeartAnatomy.cs` if it keeps its own pins (then set `sa_node` to the new point), a Core test that checks the `sa`
+   anchor, and `Assets/Models`. The beat needs no search: the app plays the clip and holds no copy of the descent, the inward motion or
+   the twist.
+4. **Core tests with the new values.** If a test reads `heart.conduction.json` from the shipped model, it needs nothing. If one has the
+   numbers typed in, use these (metres, the glTF frame of the files):
+   - `sa` anchor [−0.0485, 0.032, −0.0076]; `ConductionPath.Sample(0 ms)` gives it; at 30 ms (half way to `atria`, [−0.0212, 0.001, −0.0085])
+     it gives [−0.03485, 0.0165, −0.00805]; at 60 ms the `atria` anchor;
+   - the node anchors other than `sa` are unchanged, and so is `arrivalMs` of all seven.
+   If the Windows solver of the wave is tested on the whole skin, the runtime gives these times (ms) at the anatomy pins; the C# solver
+   should land within a few ms of them. The ventricles and the other pins do not move (`apex` 223, `left_ventricle` 244, `right_ventricle` 238).
+
+   | Pin | `svc` | `right_atrium` | `pulmonary_veins` | `left_atrium` | `aorta` | `pulmonary_trunk` | `sa_node` |
+   |---|---|---|---|---|---|---|---|
+   | before | 33 | 47 | 41 | 55 | 35 | 49 | 2 |
+   | now | **25** | **59** | **59** | **82** | **88** | **98** | 1 |
+
+   The test of the layers in an infarct (a conduction mesh against the cutaway muscle, with the valve shapes): the amplitude is 15 % larger, so its
+   deviations are about 20 % larger. The runtime's own measure of it, with the valve shapes in: 0.72 → 0.86 mm farther than 5 mm from a
+   leaflet, 3.4 → 4.1 mm beside one. Windows measures differently (1.2 and 1.9 mm in section 13), so widen its two limits by a factor of
+   1.2, not to the numbers above.
+5. **Look at the screen**, the dialog beside the preview (`?mode=conduction&view=anterior` and `?mode=anatomy&view=anterior&beat=1&cutaway=1&t=0` and
+   `&t=560`):
+   - the SA node, pin 1, at the mouth of the superior vena cava; four strands run from it side by side down the front of the right atrium;
+   - **the moving pulse** (`Pathway` on): it now goes 41 mm in a straight line from the node to the `atria` anchor, which the wall does not
+     follow. A rough measure on the shared model puts it between 3 mm outside and 6 mm inside the outer skin: the stretch
+     crosses the groove between the vein and the appendage, so in the middle it may show over the wall. If that looks wrong in the dialog, say so before changing anything:
+     the same happens in the preview, so a fix belongs in the shared runtime (`sampleConduction`) with a test first, and then in
+     `ConductionPath`;
+   - at 560 ms the left wall is thick and the cavity small, the arteries lie turned; the cutaway of the dialog and of the preview agree;
+   - the wave in conduction mode: the atria light from the vein downwards, the left atrium last; the ventricles as before;
+   - the frame rate in the three views of section 13, measured the same way as there (old and new in turn). The clip has the same size and the
+     triangles grew by 2.4 %, so no change is expected; write down the numbers if there is one.
+6. **Manuals.** The text of both manuals names the pins without saying where they are, so it stays. The pictures of the conduction view show
+   the node where it was: take them again when a build with these changes goes to the customer (`Docs/UserManual_RU`, `Docs/UserManual_EN`,
+   `shots.json`).
+7. **Close it.** Set the status at the top of this plan and §2, add what was found here (the way section 13 does), and update the rows of [the asset spec](../asset-spec-3d-heart.md) §17.6 that say the apps do not have
+   the SA node, the twist or the stronger beat yet (the two "Подпись врача …" rows) with the commits.
+
+### Done when
+
+The pack is built from `67f0e2c` and read back, the Windows dialog shows the node at the mouth of the vein and the stronger, turned beat, the
+Core tests pass with the values above, the pulse has been looked at, and this section has the commits and the frame rates.
