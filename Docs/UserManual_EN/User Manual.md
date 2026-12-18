@@ -340,7 +340,9 @@ The numbers in these steps refer to the picture above.
 
 ### See the parts of the conduction system
 
-Choose the **“Conduction system”** view (1). Numbered pins mark the SA node, the AV node, the bundle of His, its left and right branches and the Purkinje fibers. Click a pin to open its description.
+Choose the **“Conduction system”** view (1). Numbered pins mark the SA node, the AV node, the bundle of His, its left and right branches and the Purkinje fibers. Click a pin to open its description. The SA node (pin 1), where every impulse starts, lies at the mouth of the superior vena cava.
+
+![The “Conduction system” view. Pin 1 is the SA node](images/heart-conduction.png)
 
 ### Show additional leads
 

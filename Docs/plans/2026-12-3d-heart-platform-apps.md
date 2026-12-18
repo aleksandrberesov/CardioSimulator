@@ -512,4 +512,10 @@ Core tests pass with the values above, the pulse has been looked at, and this se
 
   The whole heart is held by the 60 Hz screen either way. Conduction with contraction lost about 3 frames a second: the app moves the
   vertices of the conduction meshes itself, and the four strands near the node have more triangles now.
-- **Open:** the manual pictures of the conduction view (step 6) still show the node where it was, and 1.0.1.953 is a build for the customer.
+- **Manuals (step 6), 2026-12-18.** Neither manual had a picture of the conduction view, so none showed the old node; step 6 assumed one. The
+  pictures of the 3D chapter, «Анатомия» / “Anatomy” and the infarct, were taken again from 1.0.1.953 in both languages (the Russian ones
+  were from 1.0.1.945, without «Без сокращений»), and a new picture of the conduction view, pin 1 at the mouth of the vein, joined
+  «Узнать, из чего состоит проводящая система» / “See the parts of the conduction system”. The Russian text now numbers «Без сокращений» (9)
+  as the English one does and says where the supply type and TIMI are set; its note about 1.0.1.945 is gone. The version at the top of each
+  manual stays that of the other pictures (1.0.1.945 and 1.0.1.949). The PDFs are in `Win/docs` and beside the installer on Google Drive;
+  the installer of 1.0.1.953 itself still carries the PDFs it was built with.
