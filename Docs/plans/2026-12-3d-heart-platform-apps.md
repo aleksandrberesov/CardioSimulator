@@ -6,10 +6,11 @@ and 8 and most of step 5. Android draws the shared model with the shared runtime
 desktop browser. It reads the pack too (step 7). Open: Android on a device (steps 4, 6 and 7), and in step 5 the title
 and default view of the manifest.
 **2026-12-17:** the shared model and runtime changed after the customer's answers (section 13). Windows has all of it
-(`Win` `54abf40`) and so does Android (`Android` `ea64bc9`), with the new controls of step 6; neither is in a build for the
-customer yet, and Android has not been checked on a device.
+(`Win` `54abf40`, released in 1.0.1.951) and so does Android (`Android` `ea64bc9`), with the new controls of step 6; Android
+is in no build for the customer yet and has not been checked on a device.
 **2026-12-17, evening:** the model changed again after the customer's answers to the sheet of changes: SA node at the mouth of the
-superior vena cava, more twist, 15 % more contraction (section 14). The apps have none of it until `heart3d.pak` is built again.
+superior vena cava, more twist, 15 % more contraction (section 14). **Windows has it since 2026-12-18** (`Win` `280001c`, released in
+1.0.1.953, checked on screen); Android not yet.
 **Direction:** **shared/3d → Windows, Android** (Mac and Web: section 9)
 
 Paths are relative to the `CardioSimulator\` folder, with `Win\` and `Android\` checked out inside it.
@@ -40,8 +41,8 @@ independent of each other.
 ## 2. Where things stand
 
 "Shared" is `shared/3d/runtime/cardiosim3d.js` with the preview: it has everything below, tested, and is the
-reference for both apps. The app columns were checked against the app code on 2026-12-16 (step 2). What Windows
-has from 2026-12-17 is not released yet; the last build is 1.0.1.950. Nothing in the Android column has been checked on a
+reference for both apps. The app columns were checked against the app code on 2026-12-16 (step 2). Windows released the
+changes of section 13 in 1.0.1.951 and those of section 14 in 1.0.1.953 (2026-12-18). Nothing in the Android column has been checked on a
 device: only in a desktop browser, on the files of the app, and by its unit tests.
 
 | Feature | Shared | Windows | Android |
@@ -58,6 +59,7 @@ device: only in a desktop browser, on the files of the app, and by its unit test
 | Conduction system `cond_*`, corrected nodes and wave | yes (2026-12-15) | yes (2026-12-16) | yes, without the wave (2026-12-16) |
 | Heartbeat: clip `beat` in step with the ECG | yes (2026-12-16) | yes (2026-12-16) | yes (2026-12-16), off until switched on (2026-12-17) |
 | Changes of 2026-12-17 (section 13) | yes | yes (2026-12-17) | yes (2026-12-17), but for the pins: the app has none |
+| SA node, twist, stronger beat (section 14) | yes | yes (2026-12-18), 1.0.1.953 | not yet |
 | Reading `heart3d.pak` | not planned | yes (2026-12-16) | yes (2026-12-16), not checked on a device |
 
 Still to settle from step 2: two plans of 2026-09-22 contradict each other on the Android dialog.
@@ -473,3 +475,41 @@ written, so every "if" below is a thing to look up there, not something known.
 
 The pack is built from `67f0e2c` and read back, the Windows dialog shows the node at the mouth of the vein and the stronger, turned beat, the
 Core tests pass with the values above, the pulse has been looked at, and this section has the commits and the frame rates.
+
+### Done in Windows (2026-12-18)
+
+`Win` `280001c` (model files and tests), released in **1.0.1.953** (`d5a2e58`), on Google Drive the same night. Android: not done.
+
+- **Set and pack.** `heart.glb` has the SHA-256 of the table. The pack: 11 files, 35.4 MB, SHA-256 `21d6e444bbf2c058…`, read back
+  whole; the installer of 1.0.1.953 carries this file and no open `heart.*`. `Assets/Models` differed from `shared/3d` in exactly the three
+  files of the table. Shared runtime tests on this PC: 87 of 87 (one fails on its 2 s time limit when other builds load the processor).
+- **Search.** The old point was only in `Assets/Models`. `HeartAnatomy.cs` keeps texts, no positions; no Core test had the anchor typed in.
+- **Core tests.** Two tests failed exactly where the plan said: the right atrium lit at 59.1 ms (47 expected) and `cond_bachmann` ran to
+  83.2 ms (39). The wave test now checks all pins of the table (`sa_node`, `svc`, `right_atrium`, `pulmonary_veins`, `left_atrium`,
+  `aorta`, `pulmonary_trunk`, and the ventricles as before): the C# solver is within 3 ms of each, and in the order vein, right atrium, left
+  atrium. A new test checks the `sa` anchor, the `sa_node` pin on it, its place at the mouth of the vein (the runtime's own condition),
+  the 41.3 mm to `atria` and the seven times. The test of the layers in an infarct passes with its limit unchanged (1.5 mm on everything
+  more than a leaflet's motion from the wall), so it was not widened. `ConductionPath.Sample` is in the App project, which has no tests; it
+  interpolates linearly, which gives the point of the plan at 30 ms.
+- **Screen**, 1.0.1.953 unpacked from its MSI, English, dark theme, beside the preview:
+  - pin 1 at the mouth of the superior vena cava, the strands from it down the front of the right atrium, Bachmann's bundle across: the
+    same as the preview;
+  - the moving pulse (Anatomy, playing, 0.01×): from the node in a straight line down across the right atrium to the `atria` point, in even
+    steps over 60 ms, then on to the AV node. The dialog always draws this pulse over the tissue, so the stretch that runs up to 3 mm outside
+    the wall cannot look different there. Nothing looks wrong;
+  - cut in half, a slowed cycle: near 560 ms the apex has risen, the cavities are small, the left wall is thick and the lower part has
+    turned; the preview at `t=560` shows the same, the right bundle's loop and Bachmann's bundle bent alike;
+  - the wave in conduction mode: it starts at the vein, runs down the right atrium, reaches the left atrium last, then the ventricles from
+    the apex as before.
+- **Frame rate**, the Release build with a frame counter added in a scratch copy, the pack of 1.0.1.952 and the new one in turn, twice, on a
+  quieter PC than in section 13 (the processor at 12–59 % from other work before each run):
+
+  | View | Before | Now |
+  |---|---|---|
+  | Whole heart, contracting | 60, 60 | 54 (the processor at 59 %), 60 |
+  | Conduction mode, no contraction (the default) | 53, 54 | 51, 56 |
+  | Conduction mode with contraction | 42, 42 | 39, 38 |
+
+  The whole heart is held by the 60 Hz screen either way. Conduction with contraction lost about 3 frames a second: the app moves the
+  vertices of the conduction meshes itself, and the four strands near the node have more triangles now.
+- **Open:** the manual pictures of the conduction view (step 6) still show the node where it was, and 1.0.1.953 is a build for the customer.
