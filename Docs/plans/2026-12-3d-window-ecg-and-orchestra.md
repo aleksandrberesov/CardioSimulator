@@ -11,8 +11,10 @@
 - **Review sheet** 2026-12-21: [3D_Heart_Review_Window_ECG_RU.pdf](../3D_Heart_Review_Window_ECG_RU.pdf), in two parts: the
   window of A1 with questions Q1–Q10 for the customer, and the draft numbers of E1 (the normal 12 leads, intervals, the
   six other places a beat can start, the rules of the pauses) for the clinician to sign. Not yet sent.
-- **Q** (sending the questions, finding the clinician) is the owner's. **A2** waits for the customer's word on A1;
-  **C1** and **O1** for the clinician.
+- **A2 built** 2026-12-21 in the Windows window (`Heart3DDialog.Layout.cs`, `Heart3DDialog.EcgPane.cs`, `WrapRow.cs`),
+  on the timeline of E2; checked on screen in both languages, both themes and five window sizes (section 15). Built
+  at the owner's word before the customer's word on A1: what the customer says to Q1–Q10 goes into both.
+- **Q** (sending the questions, finding the clinician) is the owner's. **C1** and **O1** wait for the clinician.
 
 **Sources:** the customer's four messages and hand sketch, passed on 2026-12-21
 ([sketch](../Concept/3D%20window%20layout%20sketch%202026-12-21.jpg)); the code as it was on 2026-12-21.
@@ -45,15 +47,15 @@ Orchestra on it.
 
 ## 2. Where the app stands
 
-Read from the code on 2026-12-21; corrected after E1 and A1 the same day.
+Read from the code on 2026-12-21; corrected after E1, A1 and A2 the same day.
 
 | Topic | Today | Where |
 |---|---|---|
-| Modes | Four: Anatomy, Leads, Conduction, ACS. Buttons in a rail on the left, each mode's controls under them | `Win/src/CardioSimulator.App/Controls/Heart3DDialog.cs` (`Heart3DMode`, `SetMode`, `BuildContent`) |
-| Layout | Left rail, the 3D view fills the rest, a low ECG band under the view. Heartbeat, X-ray and cut buttons in the corner of the view; the description is a floating card | `BuildContent`, `BuildEcgStrip`, `BuildViewportViewToggles` |
-| ECG band | Windows: one lead of normal sinus rhythm, drawn from a formula (five bell curves for P, Q, R, S, T). The paper slides under a fixed cursor. The dialog is given only a heart rate. The preview (A1): a pane of one large lead or all twelve, from the engine of E1, written by a point | `BuildEcgTiming`, `EcgSampleAt`; the same in `shared/3d/runtime/cardiosim3d.js` (`buildEcgTiming`, `ecgSampleAt`); the engine in `cardiosim-ecg.js` |
-| Heart and ECG in step | Yes: one clock drives the impulse in the conduction system, the contraction clip and the band. The times of P and QRS come from the conduction nodes | `_ecgPhaseMs`, `SyncEcgToConduction`, `Heart3DDialog.Beat.cs`, `HeartConduction.cs` |
-| A point on the heart | Windows: the conduction system lights up as the impulse passes; a travelling marker exists only for a model without a conduction system. The preview (A1): a point in every mode, along the nodes, fading at the ventricles during T and waiting at the SA node in diastole (the proposal of Q4) | `Heart3DDialog.Conduction.cs`, `_pulseModel`; `markerAt()` in `cardiosim-ecg.js` |
+| Modes | Four: Anatomy, Leads, Conduction, ACS, as tabs on top since A2; a fifth tab, Orchestra, marked "soon" | `Win/src/CardioSimulator.App/Controls/Heart3DDialog.cs` (`Heart3DMode`, `SetMode`), `Heart3DDialog.Layout.cs` (`BuildHeader`) |
+| Layout | Since A2 (Windows) and A1 (preview): tabs on top, the heart and the ECG as two panes with a divider, a bar at the bottom (run · controls of the mode · view). Long lists and the cut controls open from bar buttons as flyouts; the description is a floating card, as before | `Heart3DDialog.Layout.cs` (`BuildCard`, `BuildPanes`, `BuildBar`) |
+| ECG band | Since A2 an ECG pane in both: one large lead or all twelve, from the engine of E1 (C# mirror of E2 in Windows), written by a point. The old one-lead formula stays in `cardiosim3d.js` for the Android page until step P | `Heart3DDialog.EcgPane.cs`, `EcgRhythm.cs`; `cardiosim-ecg.js`; the old `buildEcgTiming`, `ecgSampleAt` |
+| Heart and ECG in step | Yes: one timeline drives the impulse in the conduction system, the contraction clip and the trace; since A2 in Windows it is the rhythm of E2, with a rate slider (40–180 per minute) and a reset | `_timeMs`, `ShowInstant` in `Heart3DDialog.EcgPane.cs`, `Heart3DDialog.Beat.cs`, `HeartConduction.cs` |
+| A point on the heart | Both, since A1 and A2: a point in every mode, along the nodes, fading at the ventricles during T and waiting at the SA node in diastole (the proposal of Q4), drawn above the numbered pins | `markerAt()` in `cardiosim-ecg.js`; `HeartEcg.MarkerAt`, `PlaceMarker` in `Heart3DDialog.EcgPane.cs` |
 | Wave over the muscle | Yes: arrival times solved over the surface from the conduction nodes, off the UI thread and cached; an infarct blocks the wave | `EikonalSolver.cs`, `SolveWavefront` |
 | Infarct | Artery, supply type, TIMI flow, development 0–100 %. Colour, zones, a wall that stops moving. Each zone lists its ECG leads; two zones list only leads outside the standard 12 (section 7.1) | `Heart3DDialog.Territories.cs`, `HeartInfarct.cs`, `shared/3d/heart.territories.json` |
 | Infarct on the ECG | **None.** The app says so itself: "The strip below is a sample of sinus rhythm: it does not change with the infarct" | `Win/src/CardioSimulator.Core/Domain/HeartModeGuide.cs` |
@@ -435,3 +437,37 @@ Q1–Q6 hold back the first release, Q7–Q10 the second.
 - **The app's copy.** `heart.ecg.json` is now among the open files of `Win/src/CardioSimulator.App/Assets/Models`, and a
   test keeps it and `heart.conduction.json` equal to those of `shared/3d`. The C# manifest knows the key `ecg`
   (`HeartFile.Ecg`), so a pack or a folder with the file hands it to the App.
+
+**A2, 2026-12-21.**
+
+- **Where the frame lives.** `Heart3DDialog.Layout.cs` holds the card: the tabs, the two panes with their divider, the
+  bar. `Heart3DDialog.EcgPane.cs` holds the ECG pane, the run group of the bar (play, reset, speed, rate) and the clock:
+  one timeline of `EcgRhythm` (E2), advanced by the frame time times the speed and shown on the heart and the trace by
+  `ShowInstant`. `WrapRow.cs` is a panel that wraps the bar's controls. The old rail, the ECG band, the corner buttons
+  and the old clock left `Heart3DDialog.cs`, which went from 4,917 to about 4,160 lines.
+- **Every control of the old rail has a place** (listed from the committed `BuildContent`): the four mode buttons →
+  tabs; the lead scheme → the Leads section; the structure group and list → the Anatomy section, the list in a
+  "Structures" flyout; the cut presets, the wave and its lines → the Conduction section, the wave's colour scheme and
+  orientation in a "Wave" flyout; artery, supply, flow, the infarct's development and its slider, the supply zones and
+  the coronary branch → the ACS section, the zone legend now over the heart and the occlusion text in the ECG pane;
+  the anatomical cuts and "cut in half" → a "Cuts" flyout on the right; heartbeat, X-ray and description → the view
+  group; play and the speed → the run group, with a reset and the rate added.
+- **The two points agree.** Read through the test hook at 40, 75 and 180 per minute: at the P wave the heart is in the
+  atria and its point visible, at the R peak in the Purkinje fibres, at the end of T collapsed into the wall, except
+  at 180, where the next beat's PR has begun (as in E1). Paused, the timeline does not move (checked over 2 s). The
+  point is drawn on a canvas above the view and the pins, projected each frame, as in the preview.
+- **How the frame follows the window** (differs from A1's fixed 1100 px): the ECG goes under the heart when the panes are
+  less than 1.25 times as wide as tall, or narrower than 640 px, so a small landscape window keeps them side by side.
+  The bar takes two rows below 1000 px, in ACS, and whenever the controls of the mode would get less than half the
+  width they ask for. A narrow card drops the title for the tabs; one under 620 px high drops the paper settings. The
+  view lost the 320 px minimum of the old window (a smaller pane clipped it off centre); in a pane taller than wide its
+  view angle widens so the heart still fits; the pins follow a resize.
+- **Checked on screen** in a Debug build of a scratch copy, through the startup hook and `PrintWindow` in the background:
+  English dark and Russian light; 1600×930, 1093×614 (a 1366×768 laptop at 125 %), 1000×720, 800×500 and 800×1000;
+  every mode; one lead and twelve; the leads of the LAD zone marked in ACS; the divider at 30 %. **Not checked:** the
+  drag on the trace and on the divider with a real mouse, and the App Clicker run `Win/CLAUDE.md` asks for, which
+  clicks with the real mouse on the shared screen.
+- **Seen once, not explained.** In one of about ten starts, the Conduction mode entered just after the model loaded
+  showed the conduction system without the cut heart, though the window's state said the cut skin was on; leaving and
+  re-entering the mode did not bring it back. It did not happen again in the later starts, nor in the one start of the
+  build before A2 tried the same way, which proves nothing either way. To watch.
