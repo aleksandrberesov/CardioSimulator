@@ -6,7 +6,13 @@
   (a draft), the tests `cardiosim-ecg.test.mjs` and the reference `ecg.reference.json` (section 15).
 - **A1 built** 2026-12-21 in `shared/3d/tools/preview/index.html`, on the engine of E1 instead of the old one-lead
   formula; not yet shown to the customer.
-- **Q** (sending the questions, finding the clinician) is the owner's. **E2** comes next.
+- **E2 done** 2026-12-21: the C# mirror `Win/src/CardioSimulator.Core/Domain/HeartEcg.cs` and `EcgRhythm.cs`; its tests
+  replay every case of the runtime's `ecg.reference.json` and agree (section 15).
+- **Review sheet** 2026-12-21: [3D_Heart_Review_Window_ECG_RU.pdf](../3D_Heart_Review_Window_ECG_RU.pdf), in two parts: the
+  window of A1 with questions Q1–Q10 for the customer, and the draft numbers of E1 (the normal 12 leads, intervals, the
+  six other places a beat can start, the rules of the pauses) for the clinician to sign. Not yet sent.
+- **Q** (sending the questions, finding the clinician) is the owner's. **A2** waits for the customer's word on A1;
+  **C1** and **O1** for the clinician.
 
 **Sources:** the customer's four messages and hand sketch, passed on 2026-12-21
 ([sketch](../Concept/3D%20window%20layout%20sketch%202026-12-21.jpg)); the code as it was on 2026-12-21.
@@ -410,6 +416,22 @@ Q1–Q6 hold back the first release, Q7–Q10 the second.
   test of the two markers checks it so.
 - **Pause and drag.** The heart is shown at the instant of the timeline whenever the cycle has been started, playing or
   not, so pause holds the lit system and the wave too, not only the beat. A drag on the trace pauses and moves both.
+- **The point above the pins.** In the conduction mode the numbered pins sit on the nodes, so a point drawn in the 3D
+  view went under a pin each time it passed one. The preview draws it as an element over the view and the pins,
+  projected from the same position every frame; A2 needs the same.
 - **The preview's frame.** The Orchestra tab is a placeholder (its card and its disabled controls), so the customer sees
   where it will be. Below 1100 px of width the ECG goes under the heart and the controls of the mode take a row of
   their own.
+
+**E2, 2026-12-21.**
+
+- **The mirror** is `HeartEcg.cs` (the rules of `heart.ecg.json`, one beat, the point on the heart) and `EcgRhythm.cs`
+  (the timeline) in `Win/src/CardioSimulator.Core/Domain`, function by function after `cardiosim-ecg.js`, in doubles
+  and with the `Lead` enum. Nothing in the App uses it yet: the 3D window takes it in A2 and C2.
+- **One answer.** `HeartEcgTests` reads the runtime's own `shared/3d/runtime/ecg.reference.json`, with the
+  `heart.ecg.json` and `heart.conduction.json` beside it, replays every case operation by operation, and compares the
+  beats and every sample of all twelve leads within 10⁻⁴ mV. The tests look for `shared/3d` above the Win folder, as
+  the App project already does for the pack script, and fail rather than skip without it.
+- **The app's copy.** `heart.ecg.json` is now among the open files of `Win/src/CardioSimulator.App/Assets/Models`, and a
+  test keeps it and `heart.conduction.json` equal to those of `shared/3d`. The C# manifest knows the key `ecg`
+  (`HeartFile.Ecg`), so a pack or a folder with the file hands it to the App.

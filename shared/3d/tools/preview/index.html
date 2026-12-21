@@ -176,6 +176,11 @@
   #anatomyCard .cardNote p { margin: 0; }
   #anatomyCard .cardClose { border: 0; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--muted); }
   #pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+  /* the point on the heart: above the pins, which sit on the nodes it passes */
+  #markerDot {
+    position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; pointer-events: none; z-index: 7;
+    background: radial-gradient(circle, #fff 0 13%, #fff296 22%, rgba(255, 176, 40, .85) 40%, rgba(255, 110, 0, 0) 70%);
+  }
   .pin {
     position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
     width: 24px; height: 24px; border-radius: 50%; padding: 0;
@@ -217,6 +222,7 @@
 <main id="main">
   <section id="heartPane">
     <div id="pins"></div>
+    <div id="markerDot" class="hidden"></div>
     <div id="phaseBanner" class="hidden"></div>
     <div id="legend" class="hidden"></div>
     <div id="anatomyCard" class="hidden">
@@ -299,9 +305,9 @@
     </div>
     <div class="grp" data-for="acs">
       <span class="lbl" id="occludedLabel">Artery</span>
-      <select id="occluded" style="width:auto;max-width:200px" data-tt="occludedTitle"></select>
+      <select id="occluded" style="width:auto;max-width:300px" data-tt="occludedTitle"></select>
       <span id="dominanceRow" class="grp"><span class="lbl" id="dominanceLabel">Supply</span><select id="dominance" style="width:auto" data-tt="dominanceTitle"></select></span>
-      <span id="timiRow" class="grp"><span class="lbl" id="timiLabel">Flow</span><select id="timi" style="width:auto;max-width:200px" data-tt="timiTitle"></select></span>
+      <span id="timiRow" class="grp"><span class="lbl" id="timiLabel">Flow</span><select id="timi" style="width:auto;max-width:300px" data-tt="timiTitle"></select></span>
       <button id="infarctPlayBtn">▶ Develop infarct</button>
       <input id="infarct" type="range" min="0" max="1" step="0.01" value="0">
       <output id="infarct_out">0%</output>
@@ -740,28 +746,18 @@ const caps = driver.capabilities;
 const ecgRules = parseEcgRules(ecgJson);
 const rhythm = new EcgRhythm(ecgRules, { nodes: driver.conductionNodes, bpm: 75, historyMs: 30000 });
 
-// The point on the heart: a glow seen through the muscle, so it shows on the whole heart too
-const marker = (() => {
-  const c = document.createElement('canvas');
-  c.width = c.height = 128;
-  const g = c.getContext('2d');
-  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
-  grad.addColorStop(0, 'rgba(255,255,255,1)');
-  grad.addColorStop(0.16, 'rgba(255,246,150,1)');
-  grad.addColorStop(0.38, 'rgba(255,176,40,0.8)');
-  grad.addColorStop(1, 'rgba(255,110,0,0)');
-  g.fillStyle = grad;
-  g.fillRect(0, 0, 128, 128);
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
-  const size = Math.max(driver.heartMaxDim * 0.085, 0.004);
-  sprite.scale.set(size, size, 1);
-  sprite.renderOrder = 20;
-  sprite.visible = false;
-  scene.add(sprite);
-  return sprite;
-})();
+// The point on the heart: a glow drawn over the view, so it shows through the muscle and above the pins
+let marker = null; // { position: [x, y, z], strength } while it is up
+function placeMarker() {
+  const el = $('markerDot');
+  const v = marker ? new THREE.Vector3(...marker.position).project(camera) : null;
+  const shown = !!v && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
+  el.classList.toggle('hidden', !shown);
+  if (!shown) return;
+  el.style.left = `${(v.x * 0.5 + 0.5) * paneW}px`;
+  el.style.top = `${(-v.y * 0.5 + 0.5) * paneH}px`;
+  el.style.opacity = String(marker.strength);
+}
 
 // ---------------------------------------------------------------- camera presets & smooth orbit
 let orbitAnim = null;
@@ -1266,11 +1262,8 @@ function syncHeart() {
   if (driver.pulseMesh) driver.pulseMesh.visible = false; // the point below stands in for the driver's own
   const places = driver.conductionNodes.map((n) => ({ ...n, anchor: driver.movedPoint(n.anchor) }));
   const m = live ? markerAt(places, imp.heartMs, imp.beat.timing) : null;
-  marker.visible = !!m && m.strength > 0.02;
-  if (m) {
-    marker.position.set(...m.position);
-    marker.material.opacity = m.strength;
-  }
+  marker = m && m.strength > 0.02 ? m : null;
+  placeMarker();
   $('phaseText').textContent = live ? phaseText : '';
   $('waveNow').textContent = live ? imp.wave.replace('TP', '') : '';
   $('phaseBanner').textContent = phaseText;
@@ -1917,7 +1910,7 @@ function info() {
     timeMs: Math.round(state.timeMs * 10) / 10,
     cycleTimeMs: Math.round(state.cycleTimeMs),
     impulse: imp ? { origin: imp.beat.origin, localMs: Math.round(imp.localMs), cycleMs: Math.round(imp.cycleMs), stage: imp.stage, wave: imp.wave } : null,
-    marker: marker.visible ? { position: marker.position.toArray().map((v) => +v.toFixed(4)), strength: +marker.material.opacity.toFixed(2) } : null,
+    marker: marker ? { position: marker.position.map((v) => +v.toFixed(4)), strength: +marker.strength.toFixed(2) } : null,
     ecg: { status: ecgRules.status, layout: state.ecgLayout, lead: state.ecgLead, paperSpeed: state.paperSpeed, gain: state.gain,
       available: ecgRules.available, marked: markedLeads(), windowMs: ecgView ? Math.round(ecgView.windowMs) : null },
     wavefront: !!r.wavefront,
@@ -1993,6 +1986,7 @@ renderer.setAnimationLoop((now) => {
     pinsMovedAt = beatKey();
     movePins();
   }
+  placeMarker(); // the camera may have turned
 
   renderer.render(scene, camera);
   if (ecgDirty) {
