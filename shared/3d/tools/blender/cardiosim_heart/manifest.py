@@ -24,6 +24,7 @@ FILE_KEYS = {
     "territoryAtlas": ("heart.territories.png",),
     "territories": ("heart.territories.json",),
     "coronaries": ("heart.coronaries.json",),
+    "ecg": ("heart.ecg.json",),
     "layers": ("heart.layers.json",),
     "strings": ("heart.strings.json",),
 }

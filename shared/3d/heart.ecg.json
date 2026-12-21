@@ -1,0 +1,64 @@
+{
+  "version": 1,
+  "status": "draft",
+  "about_en": "DRAFT, not signed by a clinician (plan 2026-12-3d-window-ecg-and-orchestra, steps E1, C1, O1). The ECG of the 3D heart: the normal beat in every independent lead (I, II, V1-V6; III, aVR, aVL and aVF are computed from I and II), and the places a beat can start. Amplitudes in mV. A wave of a place given as [left, down, front] is a vector of the heart, projected onto the lead axes of `axes`; given as { lead: mV }, it is per lead. Left out, the place has the normal wave; null, none.",
+  "about_ru": "ЧЕРНОВИК, врачом не подписан (план 2026-12-3d-window-ecg-and-orchestra, шаги E1, C1, O1). ЭКГ 3D-сердца: нормальный комплекс в каждом независимом отведении (I, II, V1-V6; III, aVR, aVL и aVF считаются из I и II) и места, где может возникнуть импульс. Амплитуды в мВ. Зубец места, заданный как [влево, вниз, вперёд], — вектор сердца, проецируемый на оси отведений `axes`; заданный как { отведение: мВ } — по отведениям. Если зубца нет, он как в норме; null — зубца нет.",
+  "axes": {
+    "frontal": { "I": 0, "II": 60 },
+    "horizontal": { "V1": 127, "V2": 86, "V3": 70, "V4": 54, "V5": 26, "V6": 0 },
+    "chestGain": 1.5
+  },
+  "leads": {
+    "I":  { "P": 0.08, "Q": -0.04, "R": 0.60, "S": -0.06, "T": 0.18, "ST": 0 },
+    "II": { "P": 0.15, "Q": -0.07, "R": 1.00, "S": -0.22, "T": 0.26, "ST": 0 },
+    "V1": { "P": 0.06, "Q": 0,     "R": 0.20, "S": -0.90, "T": 0.05, "ST": 0 },
+    "V2": { "P": 0.07, "Q": 0,     "R": 0.35, "S": -1.20, "T": 0.35, "ST": 0.05 },
+    "V3": { "P": 0.07, "Q": 0,     "R": 0.70, "S": -0.80, "T": 0.40, "ST": 0.05 },
+    "V4": { "P": 0.07, "Q": -0.03, "R": 1.20, "S": -0.45, "T": 0.38, "ST": 0 },
+    "V5": { "P": 0.07, "Q": -0.06, "R": 1.30, "S": -0.20, "T": 0.30, "ST": 0 },
+    "V6": { "P": 0.07, "Q": -0.07, "R": 1.00, "S": -0.10, "T": 0.24, "ST": 0 }
+  },
+  "origins": {
+    "sinus": {
+      "name_en": "SA node", "name_ru": "СА-узел",
+      "beat_en": "Sinus beat", "beat_ru": "Синусовый комплекс",
+      "from": "sa"
+    },
+    "atrial": {
+      "name_en": "Atrial wall, away from the SA node", "name_ru": "Стенка предсердия вдали от СА-узла",
+      "beat_en": "Atrial premature beat", "beat_ru": "Предсердная экстрасистола",
+      "from": "P",
+      "P": [0.06, -0.10, -0.02]
+    },
+    "junctional": {
+      "name_en": "AV node, bundle of His", "name_ru": "АВ-узел, пучок Гиса",
+      "beat_en": "Junctional beat", "beat_ru": "Узловой (АВ) комплекс",
+      "from": "his",
+      "P": [-0.02, -0.08, 0.0], "pAtMs": 150, "pSigmaMs": 14
+    },
+    "bundle_left": {
+      "name_en": "Left bundle branch", "name_ru": "Левая ножка пучка Гиса",
+      "beat_en": "Beat from the left bundle branch", "beat_ru": "Комплекс из левой ножки",
+      "from": "bundles", "qrsMs": 130,
+      "P": null, "S": [-0.5, 0.1, 0.6], "T": [0.2, 0.15, -0.15], "ST": null
+    },
+    "bundle_right": {
+      "name_en": "Right bundle branch", "name_ru": "Правая ножка пучка Гиса",
+      "beat_en": "Beat from the right bundle branch", "beat_ru": "Комплекс из правой ножки",
+      "from": "bundles", "qrsMs": 140,
+      "P": null, "Q": null, "R": [0.8, 0.3, -0.6], "S": [0.3, 0.1, -0.3], "T": [-0.2, -0.05, 0.25], "ST": null
+    },
+    "ventricle_left": {
+      "name_en": "Left ventricular muscle", "name_ru": "Миокард левого желудочка",
+      "beat_en": "Ventricular premature beat from the left ventricle", "beat_ru": "Желудочковая экстрасистола из левого желудочка",
+      "from": "QRS", "qrsMs": 160,
+      "P": null, "Q": null, "R": [-0.3, -0.6, 0.7], "S": [-0.2, -0.2, 0.2], "T": [0.2, 0.3, -0.3], "ST": null
+    },
+    "ventricle_right": {
+      "name_en": "Right ventricular muscle", "name_ru": "Миокард правого желудочка",
+      "beat_en": "Ventricular premature beat from the right ventricle", "beat_ru": "Желудочковая экстрасистола из правого желудочка",
+      "from": "QRS", "qrsMs": 150,
+      "P": null, "Q": null, "R": [0.4, 0.9, -0.6], "S": [0.2, 0.4, -0.3], "T": [-0.15, -0.35, 0.25], "ST": null
+    }
+  }
+}

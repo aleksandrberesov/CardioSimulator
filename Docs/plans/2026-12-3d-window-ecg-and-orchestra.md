@@ -1,7 +1,13 @@
 # Plan: 3D window with two panes, an ECG that follows the heart, and the "Orchestra" mode
 
 **Created:** 2026-12-21
-**Status:** FOR REVIEW (nothing started)
+**Status:** IN PROGRESS
+- **E1 done** 2026-12-21: the engine `shared/3d/runtime/cardiosim-ecg.js`, its numbers `shared/3d/heart.ecg.json`
+  (a draft), the tests `cardiosim-ecg.test.mjs` and the reference `ecg.reference.json` (section 15).
+- **A1 built** 2026-12-21 in `shared/3d/tools/preview/index.html`, on the engine of E1 instead of the old one-lead
+  formula; not yet shown to the customer.
+- **Q** (sending the questions, finding the clinician) is the owner's. **E2** comes next.
+
 **Sources:** the customer's four messages and hand sketch, passed on 2026-12-21
 ([sketch](../Concept/3D%20window%20layout%20sketch%202026-12-21.jpg)); the code as it was on 2026-12-21.
 **Direction:** **shared/3d → Windows → Android** (Mac and Web have no 3D heart: section 9)
@@ -33,19 +39,19 @@ Orchestra on it.
 
 ## 2. Where the app stands
 
-Read from the code on 2026-12-21; nothing here was run for this plan.
+Read from the code on 2026-12-21; corrected after E1 and A1 the same day.
 
 | Topic | Today | Where |
 |---|---|---|
 | Modes | Four: Anatomy, Leads, Conduction, ACS. Buttons in a rail on the left, each mode's controls under them | `Win/src/CardioSimulator.App/Controls/Heart3DDialog.cs` (`Heart3DMode`, `SetMode`, `BuildContent`) |
 | Layout | Left rail, the 3D view fills the rest, a low ECG band under the view. Heartbeat, X-ray and cut buttons in the corner of the view; the description is a floating card | `BuildContent`, `BuildEcgStrip`, `BuildViewportViewToggles` |
-| ECG band | One lead of normal sinus rhythm, drawn from a formula (five bell curves for P, Q, R, S, T). The paper slides under a fixed cursor. The dialog is given only a heart rate | `BuildEcgTiming`, `EcgSampleAt`; the same in `shared/3d/runtime/cardiosim3d.js` (`buildEcgTiming`, `ecgSampleAt`) |
+| ECG band | Windows: one lead of normal sinus rhythm, drawn from a formula (five bell curves for P, Q, R, S, T). The paper slides under a fixed cursor. The dialog is given only a heart rate. The preview (A1): a pane of one large lead or all twelve, from the engine of E1, written by a point | `BuildEcgTiming`, `EcgSampleAt`; the same in `shared/3d/runtime/cardiosim3d.js` (`buildEcgTiming`, `ecgSampleAt`); the engine in `cardiosim-ecg.js` |
 | Heart and ECG in step | Yes: one clock drives the impulse in the conduction system, the contraction clip and the band. The times of P and QRS come from the conduction nodes | `_ecgPhaseMs`, `SyncEcgToConduction`, `Heart3DDialog.Beat.cs`, `HeartConduction.cs` |
-| A point on the heart | The conduction system lights up as the impulse passes. A travelling marker exists only for a model without a conduction system | `Heart3DDialog.Conduction.cs`, `_pulseModel` |
+| A point on the heart | Windows: the conduction system lights up as the impulse passes; a travelling marker exists only for a model without a conduction system. The preview (A1): a point in every mode, along the nodes, fading at the ventricles during T and waiting at the SA node in diastole (the proposal of Q4) | `Heart3DDialog.Conduction.cs`, `_pulseModel`; `markerAt()` in `cardiosim-ecg.js` |
 | Wave over the muscle | Yes: arrival times solved over the surface from the conduction nodes, off the UI thread and cached; an infarct blocks the wave | `EikonalSolver.cs`, `SolveWavefront` |
 | Infarct | Artery, supply type, TIMI flow, development 0–100 %. Colour, zones, a wall that stops moving. Each zone lists its ECG leads; two zones list only leads outside the standard 12 (section 7.1) | `Heart3DDialog.Territories.cs`, `HeartInfarct.cs`, `shared/3d/heart.territories.json` |
 | Infarct on the ECG | **None.** The app says so itself: "The strip below is a sample of sinus rhythm: it does not change with the infarct" | `Win/src/CardioSimulator.Core/Domain/HeartModeGuide.cs` |
-| Starting an impulse by hand | None | — |
+| Starting an impulse by hand | No control yet. The engine (E1) writes beats born in seven places, with draft numbers: SA node, atrial wall, AV junction, either bundle branch, either ventricle | `EcgRhythm.addBeat()`, `origins` of `heart.ecg.json` |
 | Other rhythms in the 3D window | None. The app's rhythm database is not connected to the 3D window | — |
 | Infarct recordings in the database | The customer's list names 28: anterior, septal, anteroseptal, lateral, anterolateral, inferior, inferoposterior, each plain, with ST elevation, recent and old | `Docs/Concept/Акронимы инфарктов (детальная привязка).txt`; which of them have a recording in the pack is step C1 |
 | Android | The shared runtime in a WebView, with its own page | `Android/app/src/main/assets/heart3d/index.html` |
@@ -376,3 +382,34 @@ Q1–Q6 hold back the first release, Q7–Q10 the second.
 - Clinical numbers go into `heart.ecg.json` only after the sheet that shows them is signed; until then the file is
   marked a draft, as `heart.territories.json` is.
 - After each step, set its status at the top of this file and correct section 2.
+
+## 15. Notes from the work
+
+**E1 and A1, 2026-12-21.**
+
+- **Where the engine lives.** `shared/3d/runtime/cardiosim-ecg.js`, a module of its own beside `cardiosim3d.js`. It imports
+  from that file, never the other way, because the Android build copies `cardiosim3d.js` alone; step P has to copy
+  the new file too. The manifest names `heart.ecg.json` under the key `ecg` (the runtime's `MANIFEST_FILE_KEYS`, the
+  build's `manifest.py`, asset-spec §3 and §10); the Windows reader skips keys it does not know.
+- **What `heart.ecg.json` holds.** The normal beat per independent lead (I, II, V1–V6) as a table a clinician can read
+  and correct, and the places a beat can be born. A place changes only the waves it names, each either per lead or as
+  a vector of the heart [left, down, front] projected on the lead axes of the model, so one set of numbers gives all
+  twelve leads. Lead II is the old strip's: sinus rhythm draws it within 4·10⁻⁹ mV of `ecgSampleAt`. Every number is
+  a draft: the normal 12 leads belong on the sheet of C1, the places on the sheet of O1.
+- **Beats born elsewhere** (drafts for O2a): a beat whose ventricles have not started gives them up to the new beat; a
+  beat with a P wave of its own resets the SA node; one without (bundle branch, ventricle) leaves it on time and the
+  next sinus beat is not conducted if it fires before the new beat's T wave ends, which gives the compensatory pause.
+- **The state of the muscle** goes in as changes of the waves (`scale` and `add`, per lead or as a vector), taken by
+  the beats that have not started yet, so the trace does not jump. The infarct of C2 and the hypertrophy of O1 are
+  such changes; their numbers wait for the sheets.
+- **Continuity** is measured: across a change of rate or a beat of another origin, wherever in the beat it comes, the
+  trace moves by less than 0.005 mV, which a screen cannot show. A wave starts four widths before its peak, and a
+  beat put in at a moment starts there.
+- **A fast heart.** At 180 per minute the T wave of a beat runs into the P wave of the next one. The heart then shows
+  the new beat's impulse in the atria while the trace finishes the old T wave. That is how such a heart is, and the
+  test of the two markers checks it so.
+- **Pause and drag.** The heart is shown at the instant of the timeline whenever the cycle has been started, playing or
+  not, so pause holds the lit system and the wave too, not only the beat. A drag on the trace pauses and moves both.
+- **The preview's frame.** The Orchestra tab is a placeholder (its card and its disabled controls), so the customer sees
+  where it will be. Below 1100 px of width the ECG goes under the heart and the controls of the mode take a row of
+  their own.

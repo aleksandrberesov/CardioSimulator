@@ -6,105 +6,176 @@
 <title>CardioSim 3D Preview</title>
 <!--
   Three.js preview of shared/3d/heart.glb and its sidecars, driven the way the app drives it,
-  through shared/3d/runtime/cardiosim3d.js: whole/cutaway skins (heart_real_* / heart_cutaway_*),
-  ECG leads scaffold (scaffold_* + leads_*), anatomy pins (heart.anatomy.json), coronary branches that
-  can be picked by a click or from the list (coro_* + heart.coronaries.json), supply territories with an
-  infarct by occluded artery (heart.territories.png + heart.territories.json), conduction pathway
-  and travelling depolarization pulse (heart.conduction.json), eikonal wavefront + streamlines,
-  synchronized reference ECG strip, and infarct texture blending + scar block (heart.infarct.*; the
-  territory atlas, or heart.mask.png without one). Files come from heart.manifest.json (asset-spec §10); without
-  one, or with ?model=, they are looked up beside the model by the conventional names.
+  through shared/3d/runtime/cardiosim3d.js, with the ECG written by shared/3d/runtime/cardiosim-ecg.js.
+
+  The frame is the one proposed for the 3D window (plan Docs/plans/2026-12-3d-window-ecg-and-orchestra.md §5,
+  step A1): the modes as tabs on top, two panes in the middle (the heart and the ECG, with a divider that can be
+  dragged; below 1100 px of width the ECG goes under the heart), and the settings in a bar at the bottom: on the
+  left what runs the cycle, in the middle the controls of the mode, on the right what changes the view. A point
+  runs along the conduction system on the heart while a second one writes the ECG at the same instant; both are
+  read from one list of beat events. Pause holds both; a drag on the ECG moves both.
+
+  What the model shows: whole/cutaway skins (heart_real_* / heart_cutaway_*), ECG leads scaffold
+  (scaffold_* + leads_*), anatomy pins (heart.anatomy.json), coronary branches picked by a click or from the list
+  (coro_* + heart.coronaries.json), supply territories with an infarct by occluded artery (heart.territories.png +
+  heart.territories.json), the conduction system and its arrival times (heart.conduction.json), eikonal wavefront
+  + streamlines, and infarct texture blending + scar block (heart.infarct.*; the territory atlas, or heart.mask.png
+  without one). The ECG comes from heart.ecg.json (a draft until a clinician signs it). Files come from
+  heart.manifest.json (asset-spec §10); without one, or with ?model=, they are looked up beside the model by the
+  conventional names.
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|leads|conduction|acs&view=anterior|...&cutaway=1&infarct=0.7&dark=1&lang=ru&coronary=LAD&occluded=RCA&dominance=left&timi=2&territories=1&bpm=75&play=1&beat=0&t=560 (ms into the cycle)
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|conduction|leads|acs|orchestra&view=anterior|...&cutaway=1&infarct=0.7
+  &dark=1&lang=ru&coronary=LAD&occluded=RCA&dominance=left&timi=2&territories=1&bpm=75&play=1&beat=0&t=560 (ms into the cycle)
+  &ecg=1|12 (one lead or twelve) &lead=II &paper=25|50 &gain=5|10|20 &split=0.5
   Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .coronary(...) / .info().
 -->
 <style>
   :root {
-    --bg: #f5f5f5; --panel: rgba(255, 255, 255, .94); --text: #1d2228; --muted: #5f6974;
+    --bg: #f5f5f5; --panel: #ffffff; --text: #1d2228; --muted: #5f6974;
     --line: #d5dae0; --accent: #b9475a; --blue: #3b7cc4; --ok: #2f8a4f; --track: #e6e9ed;
+    --paper: #fff5f5; --gridFine: #fde4e4; --gridBold: #f6bcbc; --ink: #15181c; --pen: #d0283f;
+    --markRow: rgba(208, 40, 63, .08); --card: rgba(255, 255, 255, .95);
   }
   :root[data-theme="dark"] {
-    --bg: #0a0d11; --panel: rgba(18, 22, 28, .94); --text: #dfe5ec; --muted: #8d99a6;
+    --bg: #0a0d11; --panel: #12161c; --text: #dfe5ec; --muted: #8d99a6;
     --line: #2b323b; --accent: #e7959b; --blue: #6aa7e8; --ok: #3dcc77; --track: #2a323d;
+    --paper: #0d1114; --gridFine: #16221d; --gridBold: #24402f; --ink: #7cf0a8; --pen: #ff6b6b;
+    --markRow: rgba(255, 107, 107, .10); --card: rgba(18, 22, 28, .95);
   }
   html, body {
     margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
     font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  canvas.webgl { display: block; }
-  #panel {
-    position: fixed; top: 12px; left: 12px; width: 308px; max-height: calc(100% - 24px); overflow: auto;
-    box-sizing: border-box; padding: 10px 12px; background: var(--panel); border: 1px solid var(--line);
-    border-radius: 10px; z-index: 10; backdrop-filter: blur(6px);
-  }
-  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  h1 { font-size: 14px; margin: 0; }
-  h2 {
-    font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase;
-    color: var(--muted); margin: 10px 0 4px;
-  }
-  .row { display: grid; grid-template-columns: 68px 1fr 52px; align-items: center; gap: 6px; margin: 3px 0; }
-  .row.row2 { grid-template-columns: 68px 1fr; }
-  .row output { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
-  input[type=range]:disabled { opacity: .5; }
-  input[type=checkbox] { accent-color: var(--accent); margin: 0; }
-  label.check { display: flex; align-items: center; gap: 7px; margin: 2px 0; cursor: pointer; }
-  label.check.disabled { opacity: .5; cursor: default; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 10px; }
-  .btns { display: flex; flex-wrap: wrap; gap: 5px; margin: 3px 0; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   button, select {
     font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line);
     border-radius: 6px; padding: 3px 8px; cursor: pointer;
   }
-  select option { background: var(--bg); color: var(--text); }
+  select option { background: var(--panel); color: var(--text); }
   button:hover:not(:disabled), select:hover:not(:disabled) { border-color: var(--accent); }
   button:disabled, select:disabled { opacity: .45; cursor: default; }
   button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
-  select { width: 100%; margin: 2px 0; }
-  #ecgWrap {
-    margin: 4px 0 3px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden;
-    background: #fff5f5; position: relative; height: 54px;
+  input[type=range] { accent-color: var(--accent); margin: 0; }
+  input[type=range]:disabled { opacity: .5; }
+  input[type=checkbox] { accent-color: var(--accent); margin: 0; }
+  .hidden { display: none !important; }
+
+  /* ---------------------------------------------------------------- top: the modes */
+  #top {
+    display: flex; align-items: stretch; gap: 10px; padding: 0 10px; background: var(--panel);
+    border-bottom: 1px solid var(--line); min-height: 42px;
   }
-  #ecgCanvas { width: 100%; height: 54px; display: block; }
-  #ecgMeta {
-    position: absolute; right: 5px; bottom: 2px; font-size: 9px; color: #b07a7a;
-    pointer-events: none; font-variant-numeric: tabular-nums;
+  #title { align-self: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
+  #modes { display: flex; gap: 2px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  .tab {
+    border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 14px 7px;
+    font-weight: 600; color: var(--muted); white-space: nowrap;
   }
-  #phaseText { color: var(--muted); font-size: 12px; min-height: 17px; }
-  .hint { color: var(--muted); font-size: 12px; }
-  #occlusionText { color: var(--muted); font-size: 12px; margin: 2px 0; }
-  #legend { display: grid; gap: 1px; margin: 3px 0 0; font-size: 12px; }
+  .tab:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--line); }
+  .tab.on, .tab.on:hover { background: transparent; color: var(--accent); border-bottom-color: var(--accent); }
+  .tab .soon { font-size: 10px; font-weight: 600; margin-left: 5px; padding: 0 5px; border-radius: 8px; background: var(--track); color: var(--muted); }
+  .topRight { display: flex; align-items: center; gap: 6px; }
+
+  /* ---------------------------------------------------------------- middle: two panes */
+  #main { display: grid; grid-template-columns: var(--split, 50%) 6px minmax(0, 1fr); min-height: 0; }
+  #main.stacked { grid-template-columns: minmax(0, 1fr); grid-template-rows: var(--split, 55%) 6px minmax(0, 1fr); }
+  #heartPane { position: relative; overflow: hidden; min-width: 0; min-height: 0; background: var(--bg); }
+  #heartPane canvas.webgl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  #divider { background: var(--line); cursor: col-resize; touch-action: none; }
+  #main.stacked #divider { cursor: row-resize; }
+  #divider:hover, #divider.dragging { background: var(--accent); }
+  #ecgPane { display: flex; flex-direction: column; min-width: 0; min-height: 0; background: var(--paper); }
+  .ecgBar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 5px 10px;
+    background: var(--panel); font-size: 12px;
+  }
+  .ecgHead { border-bottom: 1px solid var(--line); }
+  .ecgFoot { border-top: 1px solid var(--line); color: var(--muted); }
+  .seg { display: inline-flex; }
+  .seg button { border-radius: 0; margin-left: -1px; padding: 2px 8px; }
+  .seg button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; }
+  .seg button:last-child { border-radius: 0 6px 6px 0; }
+  #phaseText { color: var(--muted); flex: 1; min-width: 160px; text-align: right; }
+  #waveNow { font-weight: 700; color: var(--pen); min-width: 30px; }
+  #ecgNote { flex: 1 1 100%; color: var(--muted); }
+  #ecgNote b { color: var(--pen); font-weight: 600; }
+  .draft { color: #a86a00; font-weight: 600; }
+  :root[data-theme="dark"] .draft { color: #e3b341; }
+  #ecgCanvas { flex: 1; min-height: 0; width: 100%; display: block; cursor: ew-resize; touch-action: none; }
+
+  /* ---------------------------------------------------------------- bottom: the settings */
+  #bottom {
+    display: flex; align-items: center; gap: 6px 12px; padding: 6px 10px; background: var(--panel);
+    border-top: 1px solid var(--line); flex-wrap: wrap; min-height: 34px;
+  }
+  .grp { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .grp.mode { flex: 1; justify-content: center; border-left: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0 12px; }
+  .lbl { color: var(--muted); font-size: 12px; white-space: nowrap; }
+  .chip {
+    display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--line); border-radius: 6px;
+    padding: 3px 8px; cursor: pointer; user-select: none; white-space: nowrap;
+  }
+  .chip input { display: none; }
+  .chip:hover { border-color: var(--accent); }
+  .chip:has(input:checked) { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip:has(input:disabled) { opacity: .45; cursor: default; }
+  #bpm { width: 110px; }
+  #infarct { width: 120px; }
+  output { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .soonNote { color: var(--muted); font-style: italic; }
+  /* a narrow window: the ECG goes under the heart, the mode's controls get a row of their own */
+  @media (max-width: 1100px) {
+    #title { display: none; }
+    .tab { padding: 9px 9px 6px; }
+    #bottom { gap: 6px 10px; }
+    .grp.view { margin-left: auto; }
+    .grp.mode { order: 3; flex-basis: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 0 0; }
+    .grp.mode .lbl, .soonNote { display: none; }
+  }
+
+  .flyout {
+    position: fixed; z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, .18); min-width: 200px; max-width: 360px;
+  }
+  .flyout h3 { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 8px 0 4px; }
+  .flyout h3:first-child { margin-top: 0; }
+  .flyout .btns { display: flex; flex-wrap: wrap; gap: 5px; }
+  .flyout label.check { display: flex; align-items: center; gap: 7px; margin: 3px 0; cursor: pointer; }
+  .flyout .row { display: grid; grid-template-columns: 1fr 48px; align-items: center; gap: 8px; margin: 4px 0; }
+  .flyout select { width: 100%; }
+  #infoFly { font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace; white-space: pre-wrap; color: var(--muted); max-width: 480px; }
+
+  /* ---------------------------------------------------------------- over the heart */
+  #status {
+    position: absolute; left: 10px; bottom: 8px; color: var(--muted); z-index: 8; font-size: 11px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 2px 8px;
+  }
+  #legend {
+    position: absolute; left: 10px; top: 10px; z-index: 8; display: grid; gap: 1px; font-size: 12px;
+    background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 6px 9px;
+  }
   #legend span { display: flex; align-items: center; gap: 6px; }
   #legend i { width: 10px; height: 10px; border-radius: 2px; flex: none; }
-  .hidden { display: none !important; }
-  #info {
-    margin-top: 12px; padding-top: 8px; border-top: 1px solid var(--line); white-space: pre-wrap;
-    color: var(--muted); font: 11px/1.45 ui-monospace, Menlo, Consolas, monospace;
-  }
-  #status {
-    position: fixed; right: 14px; bottom: 12px; color: var(--muted); z-index: 8;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 3px 9px;
-    font-size: 12px;
-  }
   #phaseBanner {
-    position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 9;
-    background: rgba(24, 28, 34, .82); color: #fff; padding: 5px 14px; border-radius: 999px;
-    font-size: 13px; font-weight: 600; pointer-events: none; letter-spacing: .01em;
+    position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 9; max-width: 90%;
+    background: rgba(24, 28, 34, .82); color: #fff; padding: 4px 14px; border-radius: 999px; white-space: nowrap;
+    font-size: 13px; font-weight: 600; pointer-events: none; overflow: hidden; text-overflow: ellipsis;
   }
   #anatomyCard {
-    position: fixed; right: 14px; bottom: 48px; width: 300px; max-width: calc(100% - 350px);
-    background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px 13px;
-    z-index: 9; backdrop-filter: blur(6px);
+    position: absolute; right: 10px; bottom: 10px; width: 320px; max-width: calc(100% - 20px); max-height: calc(100% - 60px);
+    overflow: auto; box-sizing: border-box; background: var(--card); border: 1px solid var(--line); border-radius: 10px;
+    padding: 10px 13px; z-index: 9;
   }
   #anatomyCard .cardHead { display: flex; justify-content: space-between; align-items: start; gap: 8px; }
   #anatomyCard .cardTitle { font-weight: 600; font-size: 13px; }
   #anatomyCard .cardSub { color: var(--muted); font-style: italic; font-size: 11.5px; margin-top: 1px; }
   #anatomyCard .cardNote { margin-top: 6px; font-size: 12px; line-height: 1.45; white-space: pre-line; }
+  #anatomyCard .cardNote h4 { margin: 8px 0 2px; font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+  #anatomyCard .cardNote p { margin: 0; }
   #anatomyCard .cardClose { border: 0; padding: 0 4px; font-size: 15px; line-height: 1; color: var(--muted); }
-  #pins { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+  #pins { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
   .pin {
     position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
     width: 24px; height: 24px; border-radius: 50%; padding: 0;
@@ -127,45 +198,69 @@
 </script>
 </head>
 <body>
-<div id="pins"></div>
-<div id="phaseBanner" class="hidden"></div>
-<div id="anatomyCard" class="hidden">
-  <div class="cardHead">
-    <div>
-      <div class="cardTitle" id="cardTitle"></div>
-      <div class="cardSub" id="cardSub"></div>
+<header id="top">
+  <div id="title">CardioSim heart model</div>
+  <nav id="modes">
+    <button class="tab" data-mode="anatomy" data-t="tabAnatomy" data-tt="tabAnatomyFull">Anatomy</button>
+    <button class="tab" data-mode="conduction" data-t="tabConduction" data-tt="tabConductionFull">Conduction</button>
+    <button class="tab" data-mode="leads" data-t="tabLeads" data-tt="tabLeadsFull">Leads</button>
+    <button class="tab" data-mode="acs" data-t="tabAcs" data-tt="tabAcsFull">ACS</button>
+    <button class="tab" data-mode="orchestra" data-tt="tabOrchestraFull"><span data-t="tabOrchestra">Heart orchestra</span><span class="soon" data-t="soon">soon</span></button>
+  </nav>
+  <div class="topRight">
+    <button id="langBtn" title="EN / RU">EN</button>
+    <label class="chip" data-tt="darkTitle"><input id="dark" type="checkbox"><span>☾</span></label>
+    <button id="infoBtn" data-flyout="infoFly" data-tt="infoTitle">ⓘ</button>
+  </div>
+</header>
+
+<main id="main">
+  <section id="heartPane">
+    <div id="pins"></div>
+    <div id="phaseBanner" class="hidden"></div>
+    <div id="legend" class="hidden"></div>
+    <div id="anatomyCard" class="hidden">
+      <div class="cardHead">
+        <div>
+          <div class="cardTitle" id="cardTitle"></div>
+          <div class="cardSub" id="cardSub"></div>
+        </div>
+        <button class="cardClose" id="cardClose" title="Close">×</button>
+      </div>
+      <div class="cardNote" id="cardNote"></div>
     </div>
-    <button class="cardClose" id="cardClose" title="Close">×</button>
-  </div>
-  <div class="cardNote" id="cardNote"></div>
-</div>
+    <div id="status">Loading…</div>
+  </section>
+  <div id="divider" data-tt="dividerTitle"></div>
+  <section id="ecgPane">
+    <div class="ecgBar ecgHead">
+      <span class="lbl" data-t="lead">Lead</span>
+      <select id="ecgLead" style="width:auto"></select>
+      <span class="seg" id="ecgLayout">
+        <button data-layout="1" data-t="oneLead">1 lead</button>
+        <button data-layout="12" data-t="twelveLeads">12 leads</button>
+      </span>
+      <span id="waveNow"></span>
+      <span id="phaseText"></span>
+      <span id="ecgNote" class="hidden"></span>
+    </div>
+    <canvas id="ecgCanvas"></canvas>
+    <div class="ecgBar ecgFoot">
+      <span class="lbl" data-t="paper">Paper</span>
+      <span class="seg" id="paperSpeed"><button data-v="25">25</button><button data-v="50">50</button></span>
+      <span data-t="mmPerS">mm/s</span>
+      <span class="seg" id="gain"><button data-v="5">5</button><button data-v="10">10</button><button data-v="20">20</button></span>
+      <span data-t="mmPerMv">mm/mV</span>
+      <span style="flex:1"></span>
+      <span class="draft" id="ecgDraft" data-t="ecgDraft" data-tt="ecgDraftTitle">Draft ECG</span>
+    </div>
+  </section>
+</main>
 
-<div id="panel">
-  <div class="head">
-    <h1 id="title">CardioSim heart model</h1>
-    <button id="langBtn" title="Switch EN / RU labels">EN</button>
-  </div>
-
-  <h2>Mode</h2>
-  <div class="btns" id="modes">
-    <button data-mode="anatomy">Anatomy</button>
-    <button data-mode="leads">ECG Leads</button>
-    <button data-mode="conduction">Conduction</button>
-    <button data-mode="acs">ACS / Infarct</button>
-  </div>
-
-  <h2>Anatomy</h2>
-  <select id="anatomyGroup"></select>
-  <select id="anatomyStructure"></select>
-  <label class="check"><input id="showPins" type="checkbox" checked> Show anatomy pins</label>
-
-  <h2>Coronary arteries</h2>
-  <select id="coronary" title="Pick a branch here or click it on the model"></select>
-
-  <h2>Heartbeat and conduction</h2>
-  <div class="btns">
-    <button id="playBtn">▶ Start</button>
-    <select id="speed" style="width:auto">
+<footer id="bottom">
+  <div class="grp run">
+    <button id="playBtn">▶ Play</button>
+    <select id="speed" style="width:auto" data-tt="speedTitle">
       <option value="1">×1</option>
       <option value="0.5" selected>×0.5</option>
       <option value="0.2">×0.2</option>
@@ -173,55 +268,86 @@
       <option value="0.05">×0.05</option>
       <option value="0.01">×0.01</option>
     </select>
-    <button id="resetCond" title="Reset cycle">↺</button>
+    <button id="resetCond" data-tt="resetTitle">↺</button>
+    <span class="lbl" data-t="rate">Rate</span>
+    <input id="bpm" type="range" min="40" max="180" step="1" value="75">
+    <output id="bpm_out">75</output>
   </div>
-  <div class="row"><span>Rate</span><input id="bpm" type="range" min="40" max="180" step="1" value="75"><output id="bpm_out">75 bpm</output></div>
-  <div id="ecgWrap"><canvas id="ecgCanvas"></canvas><div id="ecgMeta">25 mm/s · 5 mm/mV</div></div>
-  <div id="phaseText"></div>
-  <div class="grid2" style="margin-top:4px">
-    <label class="check"><input id="pathwayGlyph" type="checkbox"> Pathway</label>
-    <label class="check"><input id="wavefront" type="checkbox"> Wavefront</label>
-    <label class="check"><input id="streamlines" type="checkbox"> Streamlines</label>
-    <label class="check" title="The heart contracts while the cycle plays"><input id="beat" type="checkbox" checked> Heartbeat</label>
-  </div>
-  <div class="row row2" id="schemeRow"><span>Colours</span><select id="wavefrontScheme"></select></div>
-  <div class="row row2" id="orientRow"><span>Lines</span>
-    <select id="streamlineOrientation">
-      <option value="propagation">By wave</option>
-      <option value="fiber">By fibres</option>
-    </select>
-  </div>
-  <div class="row row2" id="cutPresetRow"><span id="cutPresetLabel">Section</span><div class="btns" id="cutPresets" style="margin:0"></div></div>
 
-  <h2>Infarct (ACS)</h2>
-  <div class="row row2" id="occludedRow"><span id="occludedLabel">Artery</span><select id="occluded" title="The occluded artery"></select></div>
-  <div class="row row2" id="dominanceRow"><span id="dominanceLabel">Supply</span><select id="dominance" title="Type of coronary supply"></select></div>
-  <div class="row row2" id="timiRow"><span id="timiLabel">Flow</span><select id="timi" title="TIMI flow in the occluded artery"></select></div>
-  <div id="occlusionText"></div>
-  <div class="btns">
-    <button id="infarctPlayBtn">▶ Develop infarct</button>
-    <span class="hint" id="infarctLabel" style="align-self:center">Healthy myocardium</span>
+  <div class="grp mode">
+    <div class="grp" data-for="anatomy">
+      <span class="lbl" data-t="structures">Structures</span>
+      <select id="anatomyGroup" style="width:auto" data-tt="structures"></select>
+      <select id="anatomyStructure" style="width:auto;max-width:220px"></select>
+      <label class="chip"><input id="showPins" type="checkbox" checked><span data-t="pins">Pins</span></label>
+      <span class="lbl" data-t="coronaries">Coronary arteries</span>
+      <select id="coronary" style="width:auto;max-width:220px" data-tt="coronaryTitle"></select>
+    </div>
+    <div class="grp" data-for="conduction">
+      <label class="chip"><input id="pathwayGlyph" type="checkbox"><span data-t="pathway">Pathway</span></label>
+      <label class="chip"><input id="wavefront" type="checkbox"><span data-t="wavefront">Wavefront</span></label>
+      <label class="chip"><input id="streamlines" type="checkbox"><span data-t="streamlines">Streamlines</span></label>
+      <button data-flyout="waveFly"><span data-t="waveSettings">Wave</span> ▾</button>
+      <span class="lbl" id="cutPresetLabel">Section</span>
+      <span class="grp" id="cutPresets"></span>
+    </div>
+    <div class="grp" data-for="leads">
+      <label class="chip"><input id="leadsScheme" type="checkbox"><span data-t="leadScheme">Lead scheme</span></label>
+      <label class="chip" data-tt="extraTitle"><input id="extraLeads" type="checkbox"><span>V3R–V6R, V7–V9</span></label>
+      <label class="chip" data-tt="nehbTitle"><input id="nehbLeads" type="checkbox"><span data-t="nehb">Nehb leads</span></label>
+      <button id="frameLeads" data-t="frameLeads">Frame the scheme</button>
+    </div>
+    <div class="grp" data-for="acs">
+      <span class="lbl" id="occludedLabel">Artery</span>
+      <select id="occluded" style="width:auto;max-width:200px" data-tt="occludedTitle"></select>
+      <span id="dominanceRow" class="grp"><span class="lbl" id="dominanceLabel">Supply</span><select id="dominance" style="width:auto" data-tt="dominanceTitle"></select></span>
+      <span id="timiRow" class="grp"><span class="lbl" id="timiLabel">Flow</span><select id="timi" style="width:auto;max-width:200px" data-tt="timiTitle"></select></span>
+      <button id="infarctPlayBtn">▶ Develop infarct</button>
+      <input id="infarct" type="range" min="0" max="1" step="0.01" value="0">
+      <output id="infarct_out">0%</output>
+      <span class="lbl" id="infarctLabel">Healthy myocardium</span>
+      <label class="chip" id="territoriesRow"><input id="territories" type="checkbox"><span id="territoriesLabel">Supply zones</span></label>
+      <span id="occlusionText" class="hidden"></span>
+    </div>
+    <div class="grp" data-for="orchestra">
+      <span class="seg"><button disabled data-t="single">Single</button><button disabled data-t="continuous">Continuous</button></span>
+      <button disabled data-t="caseFlutter">Flutter</button>
+      <button disabled data-t="caseFibrillation">Fibrillation</button>
+      <button disabled data-t="caseExtrasystole">Extrasystole</button>
+      <button disabled data-t="caseHypertrophy">Hypertrophy</button>
+      <span class="soonNote" data-t="orchestraSoon">second release, after the clinician's sheet</span>
+    </div>
   </div>
-  <div class="row"><span>Infarct</span><input id="infarct" type="range" min="0" max="1" step="0.01" value="0"><output id="infarct_out">0%</output></div>
-  <label class="check" id="territoriesRow"><input id="territories" type="checkbox"> <span id="territoriesLabel">Show supply zones</span></label>
-  <div id="legend" class="hidden"></div>
 
-  <h2>View</h2>
-  <div id="cams" class="btns"></div>
-  <div class="grid2">
-    <label class="check"><input id="cutaway" type="checkbox"> Cut in half</label>
-    <label class="check"><input id="xray" type="checkbox"> X-ray view</label>
-    <label class="check"><input id="leadsScheme" type="checkbox"> ECG leads</label>
-    <label class="check" title="V3R–V6R and V7–V9 beside the twelve leads"><input id="extraLeads" type="checkbox"> V3R–V6R, V7–V9</label>
-    <label class="check" title="The Nehb leads D, A and I instead of the twelve leads"><input id="nehbLeads" type="checkbox"> Nehb leads</label>
-    <label class="check"><input id="dark" type="checkbox"> Dark bg</label>
+  <div class="grp view">
+    <label class="chip" data-tt="beatTitle"><input id="beat" type="checkbox" checked><span data-t="contraction">Contraction</span></label>
+    <label class="chip"><input id="xray" type="checkbox"><span data-t="xray">X-ray</span></label>
+    <button data-flyout="cutFly" id="cutBtn"><span data-t="cut">Cut</span> ▾</button>
+    <button data-flyout="viewFly"><span data-t="views">Views</span> ▾</button>
+    <label class="chip"><input id="showCard" type="checkbox" checked><span data-t="description">Description</span></label>
   </div>
-  <div class="row row2" id="viewCutRow"><span id="viewCutLabel">Plane</span><div class="btns" id="viewCutPresets" style="margin:0"></div></div>
-  <div class="row hidden" id="cutPosRow"><span>Cut pos</span><input id="cutPosition" type="range" min="0" max="1" step="0.01" value="0.5"><output id="cutPosition_out">50%</output></div>
+</footer>
 
-  <div id="info"></div>
+<div id="waveFly" class="flyout hidden">
+  <h3 data-t="waveColours">Wave colours</h3>
+  <select id="wavefrontScheme"></select>
+  <h3 data-t="lineOrientation">Line orientation</h3>
+  <select id="streamlineOrientation">
+    <option value="propagation" data-t="byWave">By wave</option>
+    <option value="fiber" data-t="byFibres">By fibres</option>
+  </select>
 </div>
-<div id="status">Loading…</div>
+<div id="cutFly" class="flyout hidden">
+  <label class="check"><input id="cutaway" type="checkbox"> <span data-t="cutInHalf">Cut in half</span></label>
+  <h3 id="viewCutLabel">Plane</h3>
+  <div class="btns" id="viewCutPresets"></div>
+  <div class="row hidden" id="cutPosRow"><input id="cutPosition" type="range" min="0" max="1" step="0.01" value="0.5"><output id="cutPosition_out">50%</output></div>
+</div>
+<div id="viewFly" class="flyout hidden">
+  <h3 data-t="views">Views</h3>
+  <div id="cams" class="btns"></div>
+</div>
+<div id="infoFly" class="flyout hidden"></div>
 
 <script type="module">
 import * as THREE from 'three';
@@ -242,10 +368,8 @@ import {
   TIMI_GRADES,
   VIEW_DIRECTIONS,
   WAVEFRONT_SCHEMES,
-  buildEcgTiming,
   clamp,
   coronaryLineage,
-  ecgSampleAt,
   timiGrade,
   timiSeverity,
   occlusionEffect,
@@ -255,9 +379,135 @@ import {
   upForViewDirection,
   zonesOfVessel,
 } from '../../runtime/cardiosim3d.js';
+import { EcgRhythm, STANDARD_LEADS, markerAt, parseEcgRules } from '../../runtime/cardiosim-ecg.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+
+// ---------------------------------------------------------------- labels (EN / RU)
+const L = {
+  tabAnatomy: ['Anatomy', 'Анатомия'],
+  tabAnatomyFull: ['Anatomy of the heart', 'Анатомия сердца'],
+  tabConduction: ['Conduction', 'Проводимость'],
+  tabConductionFull: ['Conduction system', 'Проводящая система'],
+  tabLeads: ['Leads', 'Отведения'],
+  tabLeadsFull: ['Lead diagram', 'Схема отведений'],
+  tabAcs: ['ACS', 'ОКС'],
+  tabAcsFull: ['Acute coronary syndrome', 'Острый коронарный синдром'],
+  tabOrchestra: ['Heart orchestra', 'Электрический оркестр сердца'],
+  tabOrchestraFull: ['Electrical orchestra of the heart: comes in the second release', 'Электрический оркестр сердца: во втором выпуске'],
+  soon: ['soon', 'скоро'],
+  darkTitle: ['Dark background', 'Тёмный фон'],
+  infoTitle: ['What the page has loaded', 'Что загружено'],
+  dividerTitle: ['Drag to share the window between the heart and the ECG; double-click for half each', 'Потяните, чтобы поделить окно между сердцем и ЭКГ; двойной щелчок — поровну'],
+  lead: ['Lead', 'Отведение'],
+  oneLead: ['1 lead', '1 отведение'],
+  twelveLeads: ['12 leads', '12 отведений'],
+  paper: ['Paper', 'Лента'],
+  mmPerS: ['mm/s', 'мм/с'],
+  mmPerMv: ['mm/mV', 'мм/мВ'],
+  ecgDraft: ['Draft ECG', 'Черновик ЭКГ'],
+  ecgDraftTitle: ['The 12 leads come from heart.ecg.json, which a clinician has not signed yet', 'Двенадцать отведений берутся из heart.ecg.json, который врач ещё не подписал'],
+  play: ['▶ Play', '▶ Пуск'],
+  pause: ['⏸ Pause', '⏸ Пауза'],
+  speedTitle: ['Wave slow-motion', 'Замедление волны'],
+  resetTitle: ['Back to the start of the cycle', 'В начало цикла'],
+  rate: ['Rate', 'ЧСС'],
+  perMin: ['/min', 'в мин'],
+  structures: ['Structures', 'Структуры'],
+  pins: ['Pins', 'Метки'],
+  coronaries: ['Coronary arteries', 'Коронарные артерии'],
+  coronaryTitle: ['Pick a branch here or click it on the model', 'Выберите ветвь здесь или щёлкните её на модели'],
+  pathway: ['Pathway', 'Путь импульса'],
+  wavefront: ['Wavefront', 'Волны деполяризации'],
+  streamlines: ['Streamlines', 'Линии волны'],
+  waveSettings: ['Wave', 'Волна'],
+  waveColours: ['Wave colours', 'Цвета волны'],
+  lineOrientation: ['Line orientation', 'Ориентация линий'],
+  byWave: ['By wave', 'По волне'],
+  byFibres: ['By fibres', 'По волокнам'],
+  leadScheme: ['Lead scheme', 'Схема отведений'],
+  extraTitle: ['V3R–V6R and V7–V9 beside the twelve leads', 'V3R–V6R и V7–V9 вместе с двенадцатью отведениями'],
+  nehb: ['Nehb leads', 'Отведения по Небу'],
+  nehbTitle: ['The Nehb leads D, A and I instead of the twelve leads', 'Отведения по Небу D, A и I вместо двенадцати'],
+  frameLeads: ['Frame the scheme', 'Показать схему'],
+  occludedTitle: ['The occluded artery', 'Закупоренная артерия'],
+  dominanceTitle: ['Coronary supply type', 'Тип кровоснабжения'],
+  timiTitle: ['Flow in the artery (TIMI)', 'Кровоток в артерии (TIMI)'],
+  single: ['Single', 'Одиночный'],
+  continuous: ['Continuous', 'Непрерывный'],
+  caseFlutter: ['Flutter', 'Трепетание'],
+  caseFibrillation: ['Fibrillation', 'Фибрилляция'],
+  caseExtrasystole: ['Extrasystole', 'Экстрасистола'],
+  caseHypertrophy: ['Hypertrophy', 'Гипертрофия'],
+  orchestraSoon: ['second release, after the clinician\'s sheet', 'во втором выпуске, после листа врача'],
+  beatTitle: ['The heart contracts while the cycle plays', 'Сердце сокращается при воспроизведении'],
+  contraction: ['Contraction', 'Сокращения'],
+  xray: ['X-ray', 'Просвечивание'],
+  cut: ['Cut', 'Разрез'],
+  cutInHalf: ['Cut in half', 'Разрезать'],
+  views: ['Views', 'Виды'],
+  description: ['Description', 'Описание'],
+  anterior: ['Front', 'Спереди'], posterior: ['Back', 'Сзади'], left: ['Left', 'Слева'], right: ['Right', 'Справа'],
+  superior: ['Top', 'Сверху'], inferior: ['Bottom', 'Снизу'], leadsView: ['Lead scheme', 'Схема отведений'],
+  zoneLeads: ['Marked: the leads of the zone.', 'Отмечены отведения зоны.'],
+  notOnTwelve: ['not among the twelve (step C3)', 'не входят в двенадцать (шаг C3)'],
+  ecgNoInfarct: ['The ECG does not follow the infarct yet (step C2).', 'ЭКГ пока не меняется с инфарктом (шаг C2).'],
+  dragHint: ['Drag the trace to move through the beat.', 'Тяните ленту, чтобы пройти по циклу.'],
+  repolarisation: ['Repolarisation (T)', 'Реполяризация (T)'],
+  diastole: ['Diastole', 'Диастола'],
+};
+const tr = (key) => (L[key] ? L[key][state.lang === 'ru' ? 1 : 0] : key);
+
+/** What the description card says in a mode when nothing is picked to describe (cf. HeartModeGuide.cs). */
+const GUIDE = {
+  anatomy: [
+    ['What is shown', 'Что показано',
+      'The heart from outside, with numbered pins on its structures.',
+      'Сердце снаружи, с номерными метками на его структурах.'],
+    ['What you can do', 'Что можно сделать',
+      'Pick a group and a structure in the bar below, or press a pin: the card names the structure and says what it does. Click a coronary branch on the heart to see where it runs and which leads look at its zone.',
+      'Выберите группу и структуру в панели внизу или нажмите метку: карточка назовёт структуру и скажет, что она делает. Щёлкните ветвь коронарной артерии на сердце — будет видно, куда она идёт и какие отведения смотрят на её зону.'],
+  ],
+  conduction: [
+    ['What is shown', 'Что показано',
+      'The heart cut open. The impulse starts in the SA node, crosses the atria to the AV node and goes on through the bundle of His, its branches and the Purkinje fibres to the ventricular myocardium.',
+      'Сердце в разрезе. Импульс возникает в СА-узле, идёт по предсердиям к АВ-узлу, а затем через пучок Гиса, его ножки и волокна Пуркинье к миокарду желудочков.'],
+    ['What you can do', 'Что можно сделать',
+      'Press ▶ Play: a point runs along the conduction system and, at the same instant, a second point writes the ECG on the right. Pause holds both; drag the ECG to move both through the beat.',
+      'Нажмите ▶ Пуск: точка побежит по проводящей системе, и в тот же миг вторая точка будет писать ЭКГ справа. Пауза останавливает обе; потяните ЭКГ, чтобы провести обе по циклу.'],
+    ['On the ECG', 'На ЭКГ',
+      'P wave — depolarisation of the atria. PR (PQ) interval — the way from the atria to the ventricles, with the main delay in the AV node. QRS — depolarisation of the ventricles. T wave — their repolarisation.',
+      'Зубец P — деполяризация предсердий. Интервал PR (PQ) — путь импульса от предсердий к желудочкам с основной задержкой в АВ-узле. Комплекс QRS — деполяризация желудочков. Зубец T — их реполяризация.'],
+  ],
+  leads: [
+    ['What is shown', 'Что показано',
+      'The heart inside a transparent outline of the body, and the two planes the ECG is recorded in. The limb leads I, II, III, aVR, aVL and aVF lie in the frontal plane, the chest leads V1–V6 in the horizontal one.',
+      'Сердце внутри прозрачного контура тела и две плоскости, в которых записывают ЭКГ. Во фронтальной плоскости лежат отведения от конечностей I, II, III, aVR, aVL, aVF, в горизонтальной — грудные отведения V1–V6.'],
+    ['On the ECG', 'На ЭКГ',
+      'When depolarisation travels towards a lead, its deflection is upright; when it travels away, the deflection is negative. Switch the ECG to 12 leads to compare them. aVR looks from the right shoulder, so its QRS is normally negative.',
+      'Если волна деполяризации идёт к отведению, зубец направлен вверх, если от него — вниз. Переключите ЭКГ на 12 отведений, чтобы сравнить их. aVR смотрит со стороны правого плеча, поэтому комплекс QRS в нём в норме отрицательный.'],
+  ],
+  acs: [
+    ['What is shown', 'Что показано',
+      'The coronary arteries and the part of the heart muscle that suffers when the chosen artery is blocked.',
+      'Коронарные артерии и участок миокарда, который страдает при закупорке выбранной артерии.'],
+    ['What you can do', 'Что можно сделать',
+      'Choose the occluded artery, the supply type and the TIMI flow in the bar below, then press «▶ Develop infarct» or move the slider: the zone darkens and contracts less and less.',
+      'Выберите в панели внизу закупоренную артерию, тип кровоснабжения и кровоток по TIMI, затем нажмите «▶ Развитие инфаркта» или сдвиньте ползунок: зона потемнеет и будет сокращаться всё слабее.'],
+    ['On the ECG', 'На ЭКГ',
+      'The leads that look at the zone are marked. In the next step the trace will follow the artery and the stage of the infarct; for now it is sinus rhythm.',
+      'Отведения, которые смотрят на зону, отмечены. На следующем шаге лента будет следовать артерии и стадии инфаркта; пока это синусовый ритм.'],
+  ],
+  orchestra: [
+    ['Coming in the second release', 'Во втором выпуске',
+      'Tap or «pluck» a region of the heart — a node, a bundle branch, the muscle or a coronary artery — and see where the impulse is born and how that beat looks on the ECG, as a single beat or a continuous one. Ready-made cases: flutter, fibrillation, extrasystole, hypertrophy.',
+      'Нажмите или «щипните» участок сердца — узел, ножку пучка Гиса, миокард или коронарную артерию — и увидите, где рождается импульс и как этот комплекс выглядит на ЭКГ, одиночно или непрерывно. Готовые случаи: трепетание, фибрилляция, экстрасистола, гипертрофия.'],
+    ['What it waits for', 'Чего ждёт',
+      'The list of regions and their answers signed by a clinician (plan §8, steps O1 and O2). The ECG engine can already write beats born in these places.',
+      'Списка участков и их ответов, подписанного врачом (план §8, шаги O1 и O2). Движок ЭКГ уже умеет писать комплексы, рождённые в этих местах.'],
+  ],
+};
 
 // The set's entry point (asset-spec §10). ?model= opens a bare model the old way: sidecars beside it
 // by the conventional names, no manifest.
@@ -274,11 +524,12 @@ const MODEL = params.get('model') || (manifest ? inPackage(manifest.model) : '..
 const BG = { light: '#f5f5f5', dark: '#0a0d11' };
 
 // ---------------------------------------------------------------- renderer, camera, lights (Heart3DDialog rig)
+const heartPane = $('heartPane');
 const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.localClippingEnabled = true;
 renderer.domElement.className = 'webgl';
-document.body.prepend(renderer.domElement);
+heartPane.prepend(renderer.domElement);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(BG.light);
@@ -314,17 +565,67 @@ worldCounter.position.set(0.70, -0.35, -0.60);
 scene.add(worldCounter);
 
 let ready = false;
+let paneW = 1, paneH = 1;
 function resize() {
-  renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
+  paneW = Math.max(1, heartPane.clientWidth);
+  paneH = Math.max(1, heartPane.clientHeight);
+  renderer.setSize(paneW, paneH, false);
+  camera.aspect = paneW / paneH;
   camera.updateProjectionMatrix();
-  if (ready) {
-    drawEcgStrip();
-    updatePins(true);
-  }
+  if (ready) updatePins(true);
 }
-addEventListener('resize', resize);
+new ResizeObserver(resize).observe(heartPane);
 resize();
+
+// ---------------------------------------------------------------- the frame: divider, narrow windows, flyouts
+const main = $('main');
+const narrow = matchMedia('(max-width: 1100px)');
+const syncNarrow = () => main.classList.toggle('stacked', narrow.matches);
+narrow.addEventListener('change', syncNarrow);
+syncNarrow();
+
+let split = clamp(+(params.get('split') ?? 0.5) || 0.5, 0.25, 0.75);
+const setSplit = (f) => { split = clamp(f, 0.25, 0.75); main.style.setProperty('--split', `${(split * 100).toFixed(2)}%`); };
+setSplit(split);
+{
+  const div = $('divider');
+  div.addEventListener('pointerdown', (e) => { div.setPointerCapture(e.pointerId); div.classList.add('dragging'); });
+  div.addEventListener('pointermove', (e) => {
+    if (!div.hasPointerCapture(e.pointerId)) return;
+    const r = main.getBoundingClientRect();
+    setSplit(main.classList.contains('stacked') ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width);
+  });
+  const end = (e) => { if (div.hasPointerCapture(e.pointerId)) div.releasePointerCapture(e.pointerId); div.classList.remove('dragging'); };
+  div.addEventListener('pointerup', end);
+  div.addEventListener('pointercancel', end);
+  div.addEventListener('dblclick', () => setSplit(0.5));
+}
+
+let openFly = null;
+function closeFlyout() {
+  if (openFly) openFly.classList.add('hidden');
+  openFly = null;
+}
+for (const btn of document.querySelectorAll('[data-flyout]')) {
+  btn.addEventListener('click', (e) => {
+    e.stopPropagation();
+    const fly = $(btn.dataset.flyout);
+    if (openFly === fly) { closeFlyout(); return; }
+    closeFlyout();
+    if (fly.id === 'infoFly') showInfo();
+    fly.classList.remove('hidden');
+    const r = btn.getBoundingClientRect();
+    const w = fly.offsetWidth, h = fly.offsetHeight;
+    const below = r.top < innerHeight / 2; // the top bar opens downwards, the bottom bar upwards
+    fly.style.left = `${clamp(r.left, 8, innerWidth - w - 8)}px`;
+    fly.style.top = `${below ? r.bottom + 6 : Math.max(8, r.top - h - 6)}px`;
+    openFly = fly;
+  });
+}
+document.addEventListener('pointerdown', (e) => {
+  if (openFly && !openFly.contains(e.target) && !e.target.closest('[data-flyout]')) closeFlyout();
+});
+addEventListener('keydown', (e) => { if (e.key === 'Escape') closeFlyout(); });
 
 // ---------------------------------------------------------------- sidecar loading (all optional)
 const baseUrl = MODEL.replace(/\.[^/.?#]+(\?.*)?$/, '');
@@ -405,7 +706,7 @@ try {
   throw e;
 }
 
-const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg, territoriesJson, atlasImg] = await Promise.all([
+const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg, territoriesJson, atlasImg, ecgJson] = await Promise.all([
   fetchOptionalJson('anatomy'),
   fetchOptionalJson('coronaries'),
   fetchOptionalJson('conduction'),
@@ -414,6 +715,7 @@ const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, ma
   loadOptionalImage('mask'),
   fetchOptionalJson('territories'),
   loadOptionalImage('territoryAtlas'),
+  fetchOptionalJson('ecg'),
 ]);
 
 const sidecars = {
@@ -433,6 +735,33 @@ const sidecars = {
 scene.add(gltf.scene);
 const driver = new HeartModelDriver(THREE, gltf, sidecars);
 const caps = driver.capabilities;
+
+// ---------------------------------------------------------------- the ECG and the timeline of beats
+const ecgRules = parseEcgRules(ecgJson);
+const rhythm = new EcgRhythm(ecgRules, { nodes: driver.conductionNodes, bpm: 75, historyMs: 30000 });
+
+// The point on the heart: a glow seen through the muscle, so it shows on the whole heart too
+const marker = (() => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.16, 'rgba(255,246,150,1)');
+  grad.addColorStop(0.38, 'rgba(255,176,40,0.8)');
+  grad.addColorStop(1, 'rgba(255,110,0,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, depthWrite: false, transparent: true }));
+  const size = Math.max(driver.heartMaxDim * 0.085, 0.004);
+  sprite.scale.set(size, size, 1);
+  sprite.renderOrder = 20;
+  sprite.visible = false;
+  scene.add(sprite);
+  return sprite;
+})();
 
 // ---------------------------------------------------------------- camera presets & smooth orbit
 let orbitAnim = null;
@@ -514,6 +843,7 @@ function stepOrbitAnim(now) {
 }
 
 // ---------------------------------------------------------------- viewer state
+const MODES = ['anatomy', 'conduction', 'leads', 'acs', 'orchestra'];
 const state = {
   lang: params.get('lang') === 'ru' ? 'ru' : 'en',
   mode: 'anatomy',
@@ -530,9 +860,11 @@ const state = {
   infarctStart: 0,
   infarctFrom: 0,
   playing: false,
+  live: false,        // the cycle has been started: the heart shows the instant, also when paused
+  timeMs: 0,          // the instant on the timeline of beats that both panes show
+  cycleTimeMs: 0,     // that instant within the beat in progress, as the heart is shown it
   bpm: 75,
   speed: 0.5,
-  cycleTimeMs: 0,
   pathwayGlyph: false,
   wavefront: false,
   streamlines: false,
@@ -543,14 +875,20 @@ const state = {
   anatomyKey: '',
   showPins: true,
   coronary: '',
+  hotspot: null,
   occluded: DEFAULT_OCCLUDED,
   dominance: '',
   timi: DEFAULT_TIMI,
   territories: false,
+  showCard: true,
+  ecgLayout: '1',
+  ecgLead: ecgRules.available.includes('II') ? 'II' : ecgRules.available[0],
+  paperSpeed: 25,
+  gain: 10,
 };
 
-/** The state as the driver takes it: `beat` is the choice made for the mode that is up, if there is one. */
-const viewState = () => ({ ...state, beat: state.beat[beatKind()] ?? undefined });
+/** The state as the driver takes it: `beat` is the choice made for the mode that is up; the Orchestra shows the heart as Anatomy does. */
+const viewState = () => ({ ...state, mode: state.mode === 'orchestra' ? 'anatomy' : state.mode, beat: state.beat[beatKind()] ?? undefined });
 const beatKind = () => (state.mode === 'conduction' ? 'conduction' : 'other');
 
 function setDark(dark) {
@@ -559,10 +897,12 @@ function setDark(dark) {
   document.documentElement.dataset.theme = state.dark ? 'dark' : 'light';
   driver.setTheme(state.dark);
   $('dark').checked = state.dark;
+  ecgGridKey = '';
+  ecgDirty = true;
 }
 
 function setMode(mode, { frame = true } = {}) {
-  if (!['anatomy', 'leads', 'conduction', 'acs'].includes(mode)) return;
+  if (!MODES.includes(mode)) return;
   // The pins of the conduction system come up with its mode, and what was shown before comes back after it
   if (mode === 'conduction' && state.mode !== 'conduction') {
     state.groupBefore = state.anatomyGroup;
@@ -572,6 +912,7 @@ function setMode(mode, { frame = true } = {}) {
   }
   state.mode = mode;
   closeCoronary();
+  state.hotspot = null;
   state.leadsScheme = mode === 'leads' && caps.hasScaffold;
   if (mode === 'conduction') {
     state.cutaway = true;
@@ -586,8 +927,10 @@ function setMode(mode, { frame = true } = {}) {
     state.cutaway = false;
     state.pathwayGlyph = false;
   }
+  if (!['anatomy', 'conduction'].includes(mode)) state.anatomyKey = ''; // the other modes open with their own guide
   syncUI();
   apply();
+  refreshCard();
   if (frame) {
     if (state.leadsScheme) frameView('leads');
     else if (mode === 'conduction') frameView(driver.cutViewDirection(state.cutPreset));
@@ -600,8 +943,8 @@ function showAnatomyGroup(key) {
   if (!ANATOMY_GROUPS.some((g) => g.key === key) || key === state.anatomyGroup) return;
   state.anatomyGroup = key;
   state.anatomyKey = '';
-  $('anatomyCard').classList.add('hidden');
   populateAnatomyStructures();
+  refreshCard();
 }
 
 function selectCutPreset(presetId, { frame = true } = {}) {
@@ -618,6 +961,7 @@ function selectCutPreset(presetId, { frame = true } = {}) {
 function selectAnatomy(key, { orbit = true } = {}) {
   const st = key ? ANATOMY_BY_KEY.get(key) : null;
   state.anatomyKey = st ? st.key : '';
+  state.hotspot = null;
   if (st) {
     state.coronary = '';
     const grp = ANATOMY_GROUP_OF_KEY.get(st.key);
@@ -626,24 +970,49 @@ function selectAnatomy(key, { orbit = true } = {}) {
       populateAnatomyStructures();
     }
     state.cutaway = st.interior;
-    showAnatomyCard(st);
+    state.showCard = true;
     apply();
     if (orbit) frameView(st.view);
-  } else {
-    $('anatomyCard').classList.add('hidden');
   }
+  refreshCard();
   syncUI();
   updatePins(true);
 }
 
-function showAnatomyCard(st) {
-  const lang = state.lang;
-  $('cardTitle').textContent = st.name[lang];
-  const subParts = [st.latin, st.abbr?.[lang]].filter(Boolean);
-  $('cardSub').textContent = subParts.join(' · ');
-  $('cardSub').classList.toggle('hidden', subParts.length === 0);
-  $('cardNote').textContent = st.note[lang];
-  $('anatomyCard').classList.remove('hidden');
+// ---------------------------------------------------------------- the description card
+/** The card shows what is picked (a structure, a branch, a hotspot), else what the mode is about. */
+function refreshCard() {
+  const card = $('anatomyCard');
+  if (!state.showCard) { card.classList.add('hidden'); return; }
+  const ru = state.lang === 'ru';
+  const st = state.anatomyKey ? ANATOMY_BY_KEY.get(state.anatomyKey) : null;
+  if (state.coronary) {
+    fillCoronaryCard(state.coronary);
+  } else if (st) {
+    $('cardTitle').textContent = st.name[state.lang];
+    const subParts = [st.latin, st.abbr?.[state.lang]].filter(Boolean);
+    $('cardSub').textContent = subParts.join(' · ');
+    $('cardSub').classList.toggle('hidden', subParts.length === 0);
+    $('cardNote').textContent = st.note[state.lang];
+  } else if (state.hotspot) {
+    $('cardTitle').textContent = state.hotspot.title;
+    $('cardSub').classList.add('hidden');
+    $('cardNote').textContent = state.hotspot.text;
+  } else {
+    const tab = document.querySelector(`.tab[data-mode="${state.mode}"]`);
+    $('cardTitle').textContent = tr({ anatomy: 'tabAnatomyFull', conduction: 'tabConductionFull', leads: 'tabLeadsFull', acs: 'tabAcsFull', orchestra: 'tabOrchestra' }[state.mode]) || tab?.textContent;
+    $('cardSub').classList.add('hidden');
+    const note = $('cardNote');
+    note.textContent = '';
+    for (const [hEn, hRu, pEn, pRu] of GUIDE[state.mode] ?? []) {
+      const h = document.createElement('h4');
+      h.textContent = ru ? hRu : hEn;
+      const p = document.createElement('p');
+      p.textContent = ru ? pRu : pEn;
+      note.append(h, p);
+    }
+  }
+  card.classList.remove('hidden');
 }
 
 // ---------------------------------------------------------------- supply territories & infarct by artery
@@ -669,7 +1038,7 @@ function populateOccluded() {
     sel.append(o);
   }
   $('occludedLabel').textContent = ru ? 'Артерия' : 'Artery';
-  $('territoriesLabel').textContent = ru ? 'Зоны кровоснабжения' : 'Show supply zones';
+  $('territoriesLabel').textContent = ru ? 'Зоны кровоснабжения' : 'Supply zones';
 
   // the type of supply (only a file that names more than one) and the flow left in the artery
   $('dominanceLabel').textContent = ru ? 'Тип кровоснабжения' : 'Supply';
@@ -715,7 +1084,33 @@ function syncOcclusion() {
       + (noInfarct ? (ru ? ' · кровоток нормальный: инфаркта нет' : ' · normal flow: no infarct') : '')
     : '';
   $('territories').checked = state.territories;
-  $('legend').classList.toggle('hidden', !state.territories);
+  $('legend').classList.toggle('hidden', !state.territories || state.mode !== 'acs');
+  syncEcgNote();
+}
+
+/** The leads the ECG marks: those of the zone of the occluded artery, in the ACS mode. */
+const markedLeads = () => (state.mode === 'acs' && timiSeverity(state.timi) > 0 ? effectOf(state.occluded)?.affectedLeads ?? [] : []);
+
+function syncEcgNote() {
+  const note = $('ecgNote');
+  note.textContent = '';
+  if (state.mode !== 'acs') {
+    note.classList.add('hidden');
+    return;
+  }
+  const effect = effectOf(state.occluded);
+  const leads = markedLeads();
+  const shown = leads.filter((l) => STANDARD_LEADS.includes(l));
+  const other = leads.filter((l) => !STANDARD_LEADS.includes(l));
+  if (effect) {
+    const zone = document.createElement('b');
+    zone.textContent = `${zoneNames(effect.zones)}: ${shown.join(', ') || '—'}`;
+    note.append(zone, ' ');
+  }
+  if (shown.length) note.append(`${tr('zoneLeads')} `);
+  if (other.length) note.append(`${other.join(', ')} ${tr('notOnTwelve')}. `);
+  note.append(tr('ecgNoInfarct'));
+  note.classList.remove('hidden');
 }
 
 // ---------------------------------------------------------------- coronary branches
@@ -724,7 +1119,7 @@ const coronaryName = (code) => {
   return (state.lang === 'ru' ? v?.nameRu : v?.nameEn) || code;
 };
 
-function showCoronaryCard(code) {
+function fillCoronaryCard(code) {
   const ru = state.lang === 'ru';
   const v = driver.coronaries.get(code);
   const path = coronaryLineage(driver.coronaries, code).reverse().join(' → ');
@@ -741,14 +1136,13 @@ function showCoronaryCard(code) {
     lines.push(`${ru ? 'Зона инфаркта' : 'Infarct zone'}${own}: ${zoneNames(effect.zones)}`);
   }
   $('cardNote').textContent = lines.join('\n');
-  $('anatomyCard').classList.remove('hidden');
 }
 
-/** Drops the branch selection and its card, without redrawing. */
+/** Drops the branch selection, without redrawing. */
 function closeCoronary() {
   if (!state.coronary) return;
   state.coronary = '';
-  $('anatomyCard').classList.add('hidden');
+  refreshCard();
 }
 
 function selectCoronary(code, { orbit = true } = {}) {
@@ -759,8 +1153,10 @@ function selectCoronary(code, { orbit = true } = {}) {
     state.coronary = next;
     state.occluded = next;
     state.anatomyKey = '';
+    state.hotspot = null;
     state.cutaway = false; // the cutaway skin has no separate branches
-    showCoronaryCard(next);
+    state.showCard = true;
+    refreshCard();
   }
   syncUI();
   apply();
@@ -793,10 +1189,10 @@ function populateCoronaries() {
   sel.disabled = !codes.length;
 }
 
-/** The branch under the pointer: the exact pixel first, then a few around it (the tubes are thin). */
+/** The branch under the pointer (pane coordinates): the exact pixel first, then a few around it (the tubes are thin). */
 function pickCoronaryAt(x, y) {
   for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3], [3, -3], [-3, 3]]) {
-    raycaster.setFromCamera({ x: ((x + dx) / innerWidth) * 2 - 1, y: -((y + dy) / innerHeight) * 2 + 1 }, camera);
+    raycaster.setFromCamera({ x: ((x + dx) / paneW) * 2 - 1, y: -((y + dy) / paneH) * 2 + 1 }, camera);
     const code = driver.pickCoronary(raycaster, state.xray);
     if (code) return code;
   }
@@ -811,20 +1207,75 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   const from = pressedAt;
   pressedAt = null;
   if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) return; // a drag turns the model
-  const code = pickCoronaryAt(e.clientX, e.clientY);
+  const r = renderer.domElement.getBoundingClientRect();
+  const code = pickCoronaryAt(e.clientX - r.left, e.clientY - r.top);
   if (code || state.coronary) selectCoronary(code ?? '', { orbit: false });
 });
 
+// ---------------------------------------------------------------- the cycle: one clock for the heart and the ECG
 function setPlaying(on) {
-  state.playing = !!on && caps.hasConduction;
-  $('playBtn').textContent = state.playing ? '⏸ Pause' : '▶ Start';
+  state.playing = !!on;
+  if (state.playing) state.live = true;
+  $('playBtn').textContent = tr(state.playing ? 'pause' : 'play');
   $('playBtn').classList.toggle('on', state.playing);
-  if (!state.playing) {
-    $('phaseBanner').classList.add('hidden');
-    $('phaseText').textContent = '';
-    driver.updateConduction(state.cycleTimeMs, 60000 / state.bpm, false, state.lang);
-    drawEcgStrip();
+  syncHeart();
+  ecgDirty = true;
+}
+
+/** Back to the start of a beat, at rest, with a paper full of the beats before it. */
+function resetCycle() {
+  state.timeMs = 0;
+  state.live = false;
+  rhythm.bpm = state.bpm;
+  rhythm.reset(0);
+  rhythmVersion++;
+  setPlaying(false);
+  apply();
+}
+
+/** The rate: a running trace takes it from the next beat on; a held one is written again at it. */
+function setRate(bpm) {
+  state.bpm = clamp(Math.round(bpm), 40, 180);
+  $('bpm').value = state.bpm;
+  $('bpm_out').textContent = `${state.bpm} ${tr('perMin')}`;
+  if (state.playing) {
+    rhythm.setRate(state.bpm, state.timeMs);
+  } else {
+    const imp = rhythm.impulseAt(state.timeMs);
+    const local = imp ? Math.min(imp.localMs, 60000 / state.bpm - 1) : 0;
+    rhythm.bpm = state.bpm;
+    rhythm.reset(state.timeMs - local);
   }
+  rhythmVersion++;
+  syncHeart();
+  ecgDirty = true;
+}
+
+let lastImpulse = null;
+/** Shows the heart at the instant of the timeline: the beat, the lit system and the wave, the point on the path. */
+function syncHeart() {
+  rhythm.ensure(state.timeMs);
+  const imp = rhythm.impulseAt(state.timeMs);
+  lastImpulse = imp;
+  if (!imp) return '';
+  // a beat born in the muscle has no point on the path; its own wave comes with the Orchestra (step O2)
+  const heartMs = imp.heartMs ?? imp.localMs;
+  state.cycleTimeMs = heartMs;
+  const live = state.live && caps.hasConduction;
+  const { phaseText } = driver.updateConduction(heartMs, imp.cycleMs, live, state.lang);
+  if (driver.pulseMesh) driver.pulseMesh.visible = false; // the point below stands in for the driver's own
+  const places = driver.conductionNodes.map((n) => ({ ...n, anchor: driver.movedPoint(n.anchor) }));
+  const m = live ? markerAt(places, imp.heartMs, imp.beat.timing) : null;
+  marker.visible = !!m && m.strength > 0.02;
+  if (m) {
+    marker.position.set(...m.position);
+    marker.material.opacity = m.strength;
+  }
+  $('phaseText').textContent = live ? phaseText : '';
+  $('waveNow').textContent = live ? imp.wave.replace('TP', '') : '';
+  $('phaseBanner').textContent = phaseText;
+  $('phaseBanner').classList.toggle('hidden', !live || !phaseText);
+  return phaseText;
 }
 
 function setInfarctPlaying(on) {
@@ -837,7 +1288,11 @@ function setInfarctPlaying(on) {
   } else {
     state.infarctPlaying = false;
   }
-  $('infarctPlayBtn').textContent = state.infarctPlaying ? '⏸ Pause' : '▶ Develop infarct';
+  syncInfarctButton();
+}
+function syncInfarctButton() {
+  const ru = state.lang === 'ru';
+  $('infarctPlayBtn').textContent = state.infarctPlaying ? (ru ? '⏸ Пауза' : '⏸ Pause') : (ru ? '▶ Развитие инфаркта' : '▶ Develop infarct');
   $('infarctPlayBtn').classList.toggle('on', state.infarctPlaying);
 }
 
@@ -848,67 +1303,188 @@ function apply() {
     closeCoronary();
     $('coronary').value = '';
   }
-  const cycleMs = 60000 / state.bpm;
-  driver.updateConduction(state.cycleTimeMs, cycleMs, state.playing, state.lang);
+  syncHeart();
   $('cutPosRow').classList.toggle('hidden', !driver.last?.useRuntimeClip);
   infoDirty = true;
-  showInfo();
   updatePins(true);
   pinsMovedAt = beatKey();
+  ecgDirty = true;
 }
 
-// ---------------------------------------------------------------- reference ECG strip (Heart3DDialog port)
-function drawEcgStrip() {
+// ---------------------------------------------------------------- the ECG pane: a point writes the trace
+let ecgDirty = true;
+let ecgGridKey = '';
+let ecgGrid = null;
+let ecgView = null; // the geometry of the last drawing: for dragging
+// The samples of the last drawing, per column: a column is sampled again only when its moment changes
+// (the point has passed it) or the beats have been made again (rhythmVersion).
+const ecgColumns = { key: '', tx: [], v: [] };
+let rhythmVersion = 0;
+
+/** Rows, scale and sweep of the ECG pane for its size. One millimetre of paper is `mm` pixels. */
+function ecgGeometry(w, h) {
+  const rows = state.ecgLayout === '12' ? ecgRules.available : [state.ecgLead];
+  const labelW = rows.length > 1 ? 38 : 44;
+  const rowMm = Math.max(8, 1.3 * state.gain);
+  const mm = rows.length > 1
+    ? clamp(Math.min((w - labelW) / 100, h / (rows.length * rowMm)), 1.6, 6)
+    : clamp(Math.min((w - labelW) / 64, h / (3 * state.gain + 10)), 2.5, 12); // one large lead: about 2.5 s at 25 mm/s
+  const plotW = Math.max(w - labelW, 10);
+  const windowMs = (plotW / mm / state.paperSpeed) * 1000;
+  return { rows, labelW, mm, plotW, windowMs, msPerPx: windowMs / plotW, rowH: h / rows.length };
+}
+
+function ecgColours() {
+  const cs = getComputedStyle(document.documentElement);
+  const v = (n) => cs.getPropertyValue(n).trim();
+  return { paper: v('--paper'), fine: v('--gridFine'), bold: v('--gridBold'), ink: v('--ink'), pen: v('--pen'), mark: v('--markRow'), muted: v('--muted') };
+}
+
+/** The squares of the paper, drawn once per size, scale and theme. */
+function ecgGridCanvas(w, h, dpr, g, col) {
+  const key = `${w}x${h}@${dpr}:${g.mm.toFixed(3)}:${g.labelW}:${state.dark}`;
+  if (key === ecgGridKey && ecgGrid) return ecgGrid;
+  const c = ecgGrid ?? document.createElement('canvas');
+  c.width = Math.round(w * dpr);
+  c.height = Math.round(h * dpr);
+  const ctx = c.getContext('2d');
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = col.paper;
+  ctx.fillRect(0, 0, w, h);
+  const line = (x0, y0, x1, y1) => { ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke(); };
+  for (const [step, colour, width] of [[g.mm, col.fine, 0.5], [g.mm * 5, col.bold, 1]]) {
+    if (step < 2.5) continue; // too dense to read
+    ctx.strokeStyle = colour;
+    ctx.lineWidth = width;
+    for (let x = g.labelW; x <= w; x += step) line(x, 0, x, h);
+    for (let y = 0; y <= h; y += step) line(g.labelW, y, w, y);
+  }
+  ecgGrid = c;
+  ecgGridKey = key;
+  return c;
+}
+
+function drawEcg() {
   const canvas = $('ecgCanvas');
   const dpr = Math.min(window.devicePixelRatio || 1, 2);
-  const w = canvas.clientWidth || 280;
-  const h = canvas.clientHeight || 64;
+  const w = canvas.clientWidth || 300;
+  const h = canvas.clientHeight || 200;
   if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
   }
   const ctx = canvas.getContext('2d');
+  const g = ecgGeometry(w, h);
+  ecgView = g;
+  const col = ecgColours();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.drawImage(ecgGridCanvas(w, h, dpr, g, col), 0, 0);
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-  // Pink ECG paper + 1mm/5mm grid
-  ctx.fillStyle = '#fff5f5';
-  ctx.fillRect(0, 0, w, h);
-  const cell = 5;
-  const bold = cell * 5;
-  for (let x = 0; x <= w; x += cell) {
-    const isB = x % bold === 0;
-    ctx.strokeStyle = isB ? '#f9bdbd' : '#fde4e4';
-    ctx.lineWidth = isB ? 1 : 0.5;
-    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
-  }
-  for (let y = 0; y <= h; y += cell) {
-    const isB = y % bold === 0;
-    ctx.strokeStyle = isB ? '#f9bdbd' : '#fde4e4';
-    ctx.lineWidth = isB ? 1 : 0.5;
-    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
-  }
+  const marked = new Set(markedLeads());
+  const mvPx = state.gain * g.mm;
+  const baseOf = (k) => g.rowH * k + g.rowH * (g.rows.length > 1 ? 0.58 : 0.55);
 
-  const timing = buildEcgTiming(state.bpm, driver.conductionNodes);
-  const pxPerSec = 25 * cell; // 25 mm/s
-  const mvPx = 4.2 * cell;
-  const baseline = h * 0.65;
-  const cursorX = w * 0.70;
+  // the rows of the marked leads, and the labels
+  ctx.font = `600 ${g.rows.length > 1 ? 11 : 13}px system-ui, sans-serif`;
+  ctx.textBaseline = 'middle';
+  g.rows.forEach((lead, k) => {
+    if (marked.has(lead)) {
+      ctx.fillStyle = col.mark;
+      ctx.fillRect(0, g.rowH * k, w, g.rowH);
+    }
+    ctx.fillStyle = marked.has(lead) ? col.pen : col.muted;
+    ctx.fillText(lead, 6, baseOf(k) - Math.min(g.rowH * 0.25, 14));
+  });
 
-  ctx.strokeStyle = '#111';
-  ctx.lineWidth = 1.4;
-  ctx.beginPath();
-  for (let x = 0; x <= w; x += 0.75) {
-    const dtMs = ((x - cursorX) / pxPerSec) * 1000;
-    const tMs = ((state.cycleTimeMs + dtMs) % timing.cycleMs + timing.cycleMs) % timing.cycleMs;
-    const y = baseline - ecgSampleAt(tMs, timing) * mvPx;
-    if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  // the sweep: the point at the instant, the trace of this sweep behind it, the last one ahead of a gap
+  const t = state.timeMs;
+  const W = g.windowMs;
+  const pos = ((t % W) + W) % W;
+  const sweepStart = t - pos;
+  const cursorX = g.labelW + pos / g.msPerPx;
+  const gapPx = 14;
+  const oldest = rhythm.beats[0]?.atMs ?? 0;
+  const cacheKey = `${W}|${g.plotW}|${rhythmVersion}`;
+  if (ecgColumns.key !== cacheKey) Object.assign(ecgColumns, { key: cacheKey, tx: [], v: [] });
+  const columns = [];
+  for (let x = 0, k = 0; x <= g.plotW; x += 1, k++) {
+    let tx = sweepStart + x * g.msPerPx;
+    if (tx > t) tx -= W;
+    const ahead = x * g.msPerPx - pos; // > 0: ahead of the point, the last sweep
+    const erased = ahead > 0 && ahead < gapPx * g.msPerPx;
+    if (erased || tx < oldest) { columns.push(null); continue; }
+    if (ecgColumns.tx[k] !== tx) { ecgColumns.tx[k] = tx; ecgColumns.v[k] = rhythm.valuesAt(tx); }
+    columns.push({ x: g.labelW + x, v: ecgColumns.v[k] });
   }
-  ctx.stroke();
+  ctx.strokeStyle = col.ink;
+  ctx.lineWidth = g.rows.length > 1 ? 1.1 : 1.6;
+  ctx.lineJoin = 'round';
+  g.rows.forEach((lead, k) => {
+    const base = baseOf(k);
+    ctx.beginPath();
+    let pen = false;
+    let prevX = -1;
+    for (const c of columns) {
+      if (!c) { pen = false; continue; }
+      const y = base - c.v[lead] * mvPx;
+      if (!pen || (prevX < cursorX && c.x >= cursorX + 0.5)) ctx.moveTo(c.x, y); else ctx.lineTo(c.x, y);
+      pen = true;
+      prevX = c.x;
+    }
+    ctx.stroke();
+  });
 
-  if (state.playing) {
-    ctx.strokeStyle = 'rgba(192, 57, 43, 0.75)';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath(); ctx.moveTo(cursorX, 0); ctx.lineTo(cursorX, h); ctx.stroke();
+  // the writing point, at the instant the heart shows
+  if (t >= oldest) {
+    const now = rhythm.valuesAt(t);
+    g.rows.forEach((lead, k) => {
+      const y = baseOf(k) - now[lead] * mvPx;
+      const r = g.rows.length > 1 ? 3 : 5;
+      ctx.fillStyle = col.pen;
+      ctx.globalAlpha = 0.25;
+      ctx.beginPath(); ctx.arc(cursorX, y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      ctx.beginPath(); ctx.arc(cursorX, y, r, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+}
+
+// Drag the trace: both points move through the beat (and the cycle stops, as with pause)
+{
+  const canvas = $('ecgCanvas');
+  let lastX = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    canvas.setPointerCapture(e.pointerId);
+    lastX = e.clientX;
+    if (state.playing) setPlaying(false);
+    state.live = true;
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (lastX === null || !ecgView) return;
+    const dt = (e.clientX - lastX) * ecgView.msPerPx;
+    lastX = e.clientX;
+    const oldest = (rhythm.beats[0]?.atMs ?? 0) + ecgView.windowMs;
+    state.timeMs = Math.max(state.timeMs + dt, Math.min(oldest, state.timeMs));
+    syncHeart();
+    pinsMovedAt = '';
+    ecgDirty = true;
+  });
+  const end = (e) => { if (canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); lastX = null; };
+  canvas.addEventListener('pointerup', end);
+  canvas.addEventListener('pointercancel', end);
+  new ResizeObserver(() => { ecgDirty = true; }).observe(canvas);
+}
+
+function populateEcgLeads() {
+  const sel = $('ecgLead');
+  sel.innerHTML = '';
+  for (const lead of ecgRules.available) {
+    const o = document.createElement('option');
+    o.value = lead;
+    o.textContent = lead;
+    sel.append(o);
   }
 }
 
@@ -921,13 +1497,13 @@ let shownPins = []; // { rest: place on the heart at rest, els: what is drawn th
 let pinsMovedAt = '';
 
 /** Changes whenever the beat has moved the heart. */
-const beatKey = () => (driver.last?.beat && (state.playing || state.cycleTimeMs > 0) ? `${state.cycleTimeMs}/${state.bpm}` : 'rest');
+const beatKey = () => (driver.last?.beat && state.live ? `${state.timeMs}/${state.bpm}` : 'rest');
 
-/** Screen position of a place on the heart at rest, where the beat has taken it. */
+/** Position in the heart pane of a place on the heart at rest, where the beat has taken it. */
 function pinOnScreen(rest) {
   const pt = new THREE.Vector3(...driver.movedPoint(rest));
   const ndc = pt.clone().project(camera);
-  return { pt, ndc, sx: (ndc.x * 0.5 + 0.5) * innerWidth, sy: (-ndc.y * 0.5 + 0.5) * innerHeight };
+  return { pt, ndc, sx: (ndc.x * 0.5 + 0.5) * paneW, sy: (-ndc.y * 0.5 + 0.5) * paneH };
 }
 
 /** Moves the pins that are up along with the beating heart; updatePins() makes them anew. */
@@ -945,6 +1521,7 @@ function updatePins(forceOcclusion = false) {
   pinsHost.innerHTML = '';
   shownPins = [];
   if (!state.showPins || (!caps.hasAnatomyPins && !caps.hasHotspots)) return;
+  if (state.mode === 'orchestra') return;
 
   const grp = ANATOMY_GROUPS.find((g) => g.key === state.anatomyGroup) ?? ANATOMY_GROUPS[0];
   const camPos = camera.position;
@@ -1011,15 +1588,28 @@ function updatePins(forceOcclusion = false) {
     const title = h.title ?? h.Title ?? (state.lang === 'ru' ? h.titleRu : h.titleEn) ?? 'Hotspot';
     const num = String(h.number ?? h.Number ?? '•');
     renderPin(a, num, title, `h:${num}:${title}`, false, () => {
-      $('cardTitle').textContent = title;
-      $('cardSub').classList.add('hidden');
-      $('cardNote').textContent = h.description ?? h.Description ?? (state.lang === 'ru' ? h.descRu : h.descEn) ?? '';
-      $('anatomyCard').classList.remove('hidden');
+      state.anatomyKey = '';
+      state.coronary = '';
+      state.hotspot = { title, text: h.description ?? h.Description ?? (state.lang === 'ru' ? h.descRu : h.descEn) ?? '' };
+      state.showCard = true;
+      refreshCard();
+      syncUI();
     });
   }
 }
 
 // ---------------------------------------------------------------- build static UI
+function localize() {
+  document.documentElement.lang = state.lang;
+  for (const el of document.querySelectorAll('[data-t]')) el.textContent = tr(el.dataset.t);
+  for (const el of document.querySelectorAll('[data-tt]')) el.title = tr(el.dataset.tt);
+  $('langBtn').textContent = state.lang.toUpperCase();
+  $('playBtn').textContent = tr(state.playing ? 'pause' : 'play');
+  $('bpm_out').textContent = `${state.bpm} ${tr('perMin')}`;
+  syncInfarctButton();
+  populateCams();
+}
+
 function populateAnatomyGroups() {
   const sel = $('anatomyGroup');
   sel.innerHTML = '';
@@ -1072,7 +1662,7 @@ function populateCutPresets() {
     condHost.append(b);
   }
 
-  $('viewCutLabel').textContent = state.lang === 'ru' ? 'Срез' : 'Plane';
+  $('viewCutLabel').textContent = state.lang === 'ru' ? 'Плоскость среза' : 'Section plane';
   const viewHost = $('viewCutPresets');
   viewHost.innerHTML = '';
   for (const key of ANATOMICAL_CUT_ORDER) {
@@ -1085,18 +1675,22 @@ function populateCutPresets() {
   }
 }
 
-for (const name of ['anterior', 'posterior', 'left', 'right', 'superior', 'inferior', ...(caps.hasScaffold ? ['leads'] : [])]) {
-  const b = document.createElement('button');
-  b.textContent = name[0].toUpperCase() + name.slice(1);
-  b.addEventListener('click', () => {
-    if (name === 'leads' && !state.leadsScheme) {
-      state.leadsScheme = true;
-      syncUI();
-      apply();
-    }
-    frameView(name);
-  });
-  $('cams').append(b);
+function populateCams() {
+  $('cams').innerHTML = '';
+  for (const name of ['anterior', 'posterior', 'left', 'right', 'superior', 'inferior', ...(caps.hasScaffold ? ['leads'] : [])]) {
+    const b = document.createElement('button');
+    b.textContent = tr(name === 'leads' ? 'leadsView' : name);
+    b.addEventListener('click', () => {
+      if (name === 'leads' && !state.leadsScheme) {
+        state.leadsScheme = true;
+        syncUI();
+        apply();
+      }
+      frameView(name);
+      closeFlyout();
+    });
+    $('cams').append(b);
+  }
 }
 
 // Wire controls
@@ -1109,38 +1703,41 @@ function showTitle() {
   $('title').textContent = (manifest && (state.lang === 'ru' ? manifest.titleRu : manifest.titleEn)) || defaultTitle;
 }
 
-$('langBtn').addEventListener('click', () => {
-  state.lang = state.lang === 'en' ? 'ru' : 'en';
-  $('langBtn').textContent = state.lang.toUpperCase();
+function setLang(lang) {
+  state.lang = lang === 'ru' ? 'ru' : 'en';
   showTitle();
+  localize();
   populateAnatomyGroups();
   populateAnatomyStructures();
   populateSchemes();
   populateCutPresets();
   populateCoronaries();
   populateOccluded();
-  if (state.anatomyKey) showAnatomyCard(ANATOMY_BY_KEY.get(state.anatomyKey));
-  if (state.coronary) showCoronaryCard(state.coronary);
+  refreshCard();
   syncUI();
+  syncHeart();
   updatePins(true);
-});
+}
+$('langBtn').addEventListener('click', () => setLang(state.lang === 'en' ? 'ru' : 'en'));
 $('anatomyGroup').addEventListener('change', (e) => {
   showAnatomyGroup(e.target.value);
   updatePins(true);
 });
 $('anatomyStructure').addEventListener('change', (e) => selectAnatomy(e.target.value));
-$('cardClose').addEventListener('click', () => (state.coronary ? selectCoronary('', { orbit: false }) : selectAnatomy('', { orbit: false })));
+$('cardClose').addEventListener('click', () => {
+  if (state.coronary) selectCoronary('', { orbit: false });
+  else if (state.anatomyKey) selectAnatomy('', { orbit: false });
+  else if (state.hotspot) { state.hotspot = null; refreshCard(); }
+  else { state.showCard = false; syncUI(); refreshCard(); }
+});
 $('coronary').addEventListener('change', (e) => selectCoronary(e.target.value));
 $('showPins').addEventListener('change', (e) => { state.showPins = e.target.checked; updatePins(true); });
+$('showCard').addEventListener('change', (e) => { state.showCard = e.target.checked; refreshCard(); });
 
 $('playBtn').addEventListener('click', () => setPlaying(!state.playing));
-$('resetCond').addEventListener('click', () => { state.cycleTimeMs = 0; setPlaying(false); apply(); drawEcgStrip(); });
+$('resetCond').addEventListener('click', resetCycle);
 $('speed').addEventListener('change', (e) => { state.speed = +e.target.value; });
-$('bpm').addEventListener('input', (e) => {
-  state.bpm = +e.target.value;
-  $('bpm_out').textContent = `${state.bpm} bpm`;
-  drawEcgStrip();
-});
+$('bpm').addEventListener('input', (e) => setRate(+e.target.value));
 $('pathwayGlyph').addEventListener('change', (e) => { state.pathwayGlyph = e.target.checked; apply(); });
 $('wavefront').addEventListener('change', (e) => { state.wavefront = e.target.checked; apply(); });
 $('streamlines').addEventListener('change', (e) => { state.streamlines = e.target.checked; apply(); });
@@ -1159,7 +1756,7 @@ $('dominance').addEventListener('change', (e) => {
   state.dominance = e.target.value;
   syncUI();
   apply();
-  if (state.coronary) showCoronaryCard(state.coronary);
+  refreshCard();
 });
 $('timi').addEventListener('change', (e) => {
   state.timi = +e.target.value;
@@ -1198,6 +1795,10 @@ $('leadsScheme').addEventListener('change', (e) => {
   apply();
   frameView(state.leadsScheme ? 'leads' : 'anterior');
 });
+$('frameLeads').addEventListener('click', () => {
+  if (!state.leadsScheme && caps.hasScaffold) { state.leadsScheme = true; syncUI(); apply(); }
+  frameView('leads');
+});
 for (const [id, other] of [['extraLeads', 'nehbLeads'], ['nehbLeads', 'extraLeads']]) {
   $(id).addEventListener('change', (e) => {
     state[id] = e.target.checked;
@@ -1211,43 +1812,50 @@ for (const [id, other] of [['extraLeads', 'nehbLeads'], ['nehbLeads', 'extraLead
 }
 $('dark').addEventListener('change', (e) => setDark(e.target.checked));
 
+// the ECG pane's own controls
+$('ecgLead').addEventListener('change', (e) => { state.ecgLead = e.target.value; ecgDirty = true; });
+for (const b of $('ecgLayout').querySelectorAll('button')) {
+  b.addEventListener('click', () => { state.ecgLayout = b.dataset.layout; syncUI(); ecgDirty = true; });
+}
+for (const [host, key] of [['paperSpeed', 'paperSpeed'], ['gain', 'gain']]) {
+  for (const b of $(host).querySelectorAll('button')) {
+    b.addEventListener('click', () => { state[key] = +b.dataset.v; syncUI(); ecgDirty = true; });
+  }
+}
+
 // Disable controls whose sidecars aren't present
 if (!caps.hasConduction) {
-  for (const id of ['playBtn', 'resetCond', 'speed', 'bpm', 'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation']) $(id).disabled = true;
+  for (const id of ['pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation']) $(id).disabled = true;
 }
-if (!caps.hasBeatClip) {
-  $('beat').disabled = true;
-  $('beat').parentElement.classList.add('disabled');
-}
+if (!caps.hasBeatClip) $('beat').disabled = true;
 if (!caps.hasInfarct) {
   $('infarct').disabled = true;
   $('infarctPlayBtn').disabled = true;
   $('infarctLabel').textContent = 'No infarct maps';
 }
 if (!caps.hasTerritories) {
-  for (const id of ['occludedRow', 'dominanceRow', 'timiRow', 'occlusionText', 'territoriesRow']) $(id).classList.add('hidden');
+  for (const id of ['dominanceRow', 'timiRow', 'territoriesRow']) $(id).classList.add('hidden');
+  $('occluded').disabled = true;
 }
 if (caps.hasTerritories && caps.dominanceTypes.length < 2) $('dominanceRow').classList.add('hidden');
-if (!caps.hasScaffold) {
-  $('leadsScheme').disabled = true;
-  $('leadsScheme').parentElement.classList.add('disabled');
-}
+if (!caps.hasScaffold) $('leadsScheme').disabled = true;
 for (const [id, has] of [['extraLeads', caps.hasExtraLeads], ['nehbLeads', caps.hasNehbLeads]]) {
   if (!has) $(id).parentElement.classList.add('hidden');
 }
+if (ecgRules.available.length < STANDARD_LEADS.length) $('ecgLayout').querySelector('[data-layout="12"]').disabled = true;
+$('ecgDraft').classList.toggle('hidden', ecgRules.status !== 'draft');
 
 function syncUI() {
-  for (const btn of $('modes').querySelectorAll('button')) {
-    btn.classList.toggle('on', btn.dataset.mode === state.mode);
-  }
-  $('langBtn').textContent = state.lang.toUpperCase();
+  for (const btn of $('modes').querySelectorAll('button')) btn.classList.toggle('on', btn.dataset.mode === state.mode);
+  for (const el of document.querySelectorAll('#bottom [data-for]')) el.classList.toggle('hidden', el.dataset.for !== state.mode);
   $('anatomyGroup').value = state.anatomyGroup;
   $('anatomyStructure').value = state.anatomyKey;
   $('showPins').checked = state.showPins;
+  $('showCard').checked = state.showCard;
   $('coronary').value = state.coronary;
   syncOcclusion();
   $('bpm').value = state.bpm;
-  $('bpm_out').textContent = `${state.bpm} bpm`;
+  $('bpm_out').textContent = `${state.bpm} ${tr('perMin')}`;
   $('speed').value = String(state.speed);
   $('pathwayGlyph').checked = state.pathwayGlyph;
   $('wavefront').checked = state.wavefront;
@@ -1263,9 +1871,10 @@ function syncUI() {
       ? (state.lang === 'ru' ? 'Здоровый миокард' : 'Healthy myocardium')
       : pct >= 100
         ? (state.lang === 'ru' ? 'Полный инфаркт' : 'Full infarct')
-        : (state.lang === 'ru' ? `Инфаркт: ${pct}%` : `Infarct: ${pct}%`);
+        : '';
   }
   $('cutaway').checked = state.cutaway;
+  $('cutBtn').classList.toggle('on', state.cutaway);
   for (const btn of document.querySelectorAll('#cutPresets button, #viewCutPresets button')) {
     btn.classList.toggle('on', state.cutaway && btn.dataset.cut === state.cutPreset);
   }
@@ -1276,11 +1885,18 @@ function syncUI() {
   $('extraLeads').checked = state.extraLeads;
   $('nehbLeads').checked = state.nehbLeads;
   $('dark').checked = state.dark;
+  $('ecgLead').value = state.ecgLead;
+  $('ecgLead').disabled = state.ecgLayout === '12';
+  for (const b of $('ecgLayout').querySelectorAll('button')) b.classList.toggle('on', b.dataset.layout === state.ecgLayout);
+  for (const b of $('paperSpeed').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === state.paperSpeed);
+  for (const b of $('gain').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === state.gain);
+  ecgDirty = true;
 }
 
 function info() {
   const r = driver.last ?? {};
   const visibleMeshes = driver.allMeshes.filter((x) => x.mesh.visible).map((x) => x.mesh.name);
+  const imp = lastImpulse;
   return {
     mode: state.mode,
     skin: r.showCutawaySkin ? 'cutaway' : 'whole',
@@ -1294,10 +1910,16 @@ function info() {
     xray: !!r.xray,
     infarct: +(r.infarct ?? 0).toFixed(2),
     playing: state.playing,
+    live: state.live,
     bpm: state.bpm,
     speed: state.speed,
     beat: !!r.beat,
+    timeMs: Math.round(state.timeMs * 10) / 10,
     cycleTimeMs: Math.round(state.cycleTimeMs),
+    impulse: imp ? { origin: imp.beat.origin, localMs: Math.round(imp.localMs), cycleMs: Math.round(imp.cycleMs), stage: imp.stage, wave: imp.wave } : null,
+    marker: marker.visible ? { position: marker.position.toArray().map((v) => +v.toFixed(4)), strength: +marker.material.opacity.toFixed(2) } : null,
+    ecg: { status: ecgRules.status, layout: state.ecgLayout, lead: state.ecgLead, paperSpeed: state.paperSpeed, gain: state.gain,
+      available: ecgRules.available, marked: markedLeads(), windowMs: ecgView ? Math.round(ecgView.windowMs) : null },
     wavefront: !!r.wavefront,
     streamlines: !!r.streamlines,
     pathwayGlyph: !!r.pathwayGlyph,
@@ -1309,6 +1931,8 @@ function info() {
     zones: driver.occlusion?.zones.map((z) => z.code) ?? [],
     affectedLeads: driver.occlusion?.affectedLeads ?? [],
     territories: !!r.territories,
+    split,
+    stacked: main.classList.contains('stacked'),
     visibleMeshes,
     triangles: renderer.info.render.triangles,
     manifest: manifest ? { url: MANIFEST_URL, model: manifest.model, files: Object.keys(manifest.files) } : null,
@@ -1320,10 +1944,11 @@ function info() {
 
 function showInfo() {
   const i = info();
-  $('info').textContent =
+  $('infoFly').textContent =
     `mode ${i.mode} · skin ${i.skin}${i.cutaway ? ` (${i.cutPreset})` : ''}${i.leadsScheme ? ' + leads' : ''}${i.xray ? ' · x-ray' : ''}\n` +
     `meshes shown: ${i.visibleMeshes.join(', ') || 'none'}\n` +
     `infarct ${Math.round(i.infarct * 100)}% · wavefront ${i.wavefront ? state.wavefrontScheme : 'off'}\n` +
+    `ECG: heart.ecg.json ${i.ecg.status} · ${i.ecg.available.length} leads · sweep ${i.ecg.windowMs} ms\n` +
     `triangles drawn: ${i.triangles}\n` +
     `sidecars: ${i.loadedSidecars.join(', ') || 'none'}` +
     (i.problems.length ? `\nPROBLEMS: ${i.problems.join('; ')}` : '');
@@ -1339,14 +1964,11 @@ renderer.setAnimationLoop((now) => {
   stepOrbitAnim(now);
   controls.update();
 
-  if (state.playing && caps.hasConduction) {
-    const cycleMs = 60000 / state.bpm;
-    state.cycleTimeMs = (state.cycleTimeMs + dt * 1000 * state.speed) % cycleMs;
-    const { phaseText } = driver.updateConduction(state.cycleTimeMs, cycleMs, true, state.lang);
-    $('phaseText').textContent = phaseText;
-    $('phaseBanner').textContent = phaseText;
-    $('phaseBanner').classList.toggle('hidden', !phaseText);
-    drawEcgStrip();
+  if (state.playing) {
+    state.timeMs += dt * 1000 * state.speed;
+    rhythm.prune(state.timeMs - 60000);
+    syncHeart();
+    ecgDirty = true;
   }
 
   if (state.infarctPlaying && caps.hasInfarct) {
@@ -1373,7 +1995,11 @@ renderer.setAnimationLoop((now) => {
   }
 
   renderer.render(scene, camera);
-  if (infoDirty) {
+  if (ecgDirty) {
+    ecgDirty = false;
+    drawEcg();
+  }
+  if (infoDirty && openFly?.id === 'infoFly') {
     infoDirty = false;
     showInfo();
   }
@@ -1381,6 +2007,8 @@ renderer.setAnimationLoop((now) => {
 
 // ---------------------------------------------------------------- init & URL params
 ready = true;
+populateEcgLeads();
+localize();
 populateAnatomyGroups();
 populateAnatomyStructures();
 populateSchemes();
@@ -1409,8 +2037,16 @@ if (params.get('pathway') === '1') state.pathwayGlyph = true;
 if (params.get('wavefront') === '1') state.wavefront = true;
 if (params.get('streamlines') === '1') state.streamlines = true;
 if (params.get('beat')) state.beat.conduction = state.beat.other = params.get('beat') !== '0';
-if (params.get('bpm')) state.bpm = clamp(+params.get('bpm'), 40, 180);
-if (params.get('t')) state.cycleTimeMs = clamp(+params.get('t') || 0, 0, 60000 / state.bpm);
+if (params.get('ecg') === '12' && ecgRules.available.length === STANDARD_LEADS.length) state.ecgLayout = '12';
+if (ecgRules.available.includes(params.get('lead'))) state.ecgLead = params.get('lead');
+if (['25', '50'].includes(params.get('paper'))) state.paperSpeed = +params.get('paper');
+if (['5', '10', '20'].includes(params.get('gain'))) state.gain = +params.get('gain');
+if (params.get('bpm')) setRate(+params.get('bpm'));
+if (params.get('t')) {
+  state.timeMs = clamp(+params.get('t') || 0, 0, 60000 / state.bpm - 1);
+  state.live = true;
+}
+if (state.lang === 'ru') setLang('ru');
 
 // The manifest's default view applies unless the URL picks one; its `leads` view opens the leads scheme,
 // as the Leads view button does.
@@ -1419,14 +2055,14 @@ if (manifestView === 'leads' && caps.hasScaffold) state.leadsScheme = true;
 showTitle();
 syncUI();
 apply();
+refreshCard();
 const initialView = params.get('view')
   || (state.leadsScheme ? 'leads' : (state.cutaway ? driver.cutViewDirection(state.cutPreset) : (manifestView ?? 'anterior')));
 frameView(initialView, true);
 if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
 if (params.get('coronary')) selectCoronary(params.get('coronary').toUpperCase(), { orbit: !params.get('view') });
 if (params.get('play') === '1') setPlaying(true);
-drawEcgStrip();
-setTimeout(() => { showInfo(); updatePins(true); }, 150);
+setTimeout(() => { updatePins(true); }, 150);
 
 $('status').textContent =
   `${driver.allMeshes.length} meshes · ${driver.anatomyAnchors.size} anatomy pins · ` +
@@ -1440,33 +2076,32 @@ window.cardiosim = {
   set(patch = {}) {
     if ('mode' in patch) setMode(patch.mode, { frame: false });
     if ('dark' in patch) setDark(patch.dark);
-    if ('lang' in patch) {
-      state.lang = patch.lang === 'ru' ? 'ru' : 'en';
-      $('langBtn').textContent = state.lang.toUpperCase();
-      showTitle();
-      populateAnatomyGroups(); populateAnatomyStructures(); populateSchemes(); populateCutPresets();
-      populateCoronaries();
-      populateOccluded();
-      if (state.coronary) showCoronaryCard(state.coronary);
-    }
+    if ('lang' in patch) setLang(patch.lang);
     if ('cutPreset' in patch && CUT_PRESETS[patch.cutPreset]) {
       state.cutPreset = patch.cutPreset;
       if (!('cutaway' in patch)) state.cutaway = true;
       if (!('cutPosition' in patch)) state.cutPosition = driver.defaultCutPosition(state.cutPreset);
     }
-    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'extraLeads', 'nehbLeads', 'infarct', 'bpm', 'speed', 'cycleTimeMs',
+    for (const k of ['cutaway', 'cutPosition', 'xray', 'leadsScheme', 'extraLeads', 'nehbLeads', 'infarct', 'speed',
                      'pathwayGlyph', 'wavefront', 'streamlines', 'wavefrontScheme', 'streamlineOrientation', 'showPins',
-                     'occluded', 'dominance', 'timi', 'territories']) {
+                     'occluded', 'dominance', 'timi', 'territories', 'showCard', 'ecgLayout', 'ecgLead', 'paperSpeed', 'gain']) {
       if (k in patch) state[k] = patch[k];
     }
+    if ('bpm' in patch) setRate(patch.bpm);
+    if ('cycleTimeMs' in patch || 'timeMs' in patch) {
+      state.timeMs = patch.timeMs ?? patch.cycleTimeMs;
+      state.live = true;
+    }
+    if ('split' in patch) setSplit(patch.split);
     if ('beat' in patch) state.beat[beatKind()] = patch.beat; // null: as the mode has it
     if ('anatomy' in patch) selectAnatomy(patch.anatomy, { orbit: !('view' in patch) });
     if ('coronary' in patch) selectCoronary(patch.coronary, { orbit: !('view' in patch) });
     if ('playing' in patch) setPlaying(patch.playing);
     syncUI();
     apply();
+    refreshCard();
     if ('view' in patch) frameView(patch.view, true);
-    drawEcgStrip();
+    drawEcg();
     return info();
   },
   mode: (m) => { setMode(m); return info(); },
@@ -1478,6 +2113,7 @@ window.cardiosim = {
   infarctPlay: (on = true) => { setInfarctPlaying(on); return info(); },
   info,
   driver,
+  rhythm,
 };
 </script>
 </body>
