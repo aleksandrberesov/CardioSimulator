@@ -1,6 +1,7 @@
 # Plan: Robot Server for the ECG device's H618 board
 
 **Created:** 2026-12-18
+**Changed:** 2026-12-21: step R12 added, a build that does not give the source away.
 **Status:** NOT STARTED
 **Part:** `RobotServer\` (repository CardioSimulator-RobotServer, branch `main`), build 1.0.0.11 today
 **Set:** one of the plans listed in the [overview](2026-12-ecg-h618-overview.md). It can be done without the others: where
@@ -41,6 +42,7 @@ The server was prepared for this processor on 2026-12-17 from the electronics en
 | Data from the microcontroller | none: SPI is written only (`SpiDevPort.Write`) | R9 |
 | .NET | `net6.0`, out of support since November 2024 | R10 |
 | Requests that queued up during a stall | each is answered at once, one block after another | R11 |
+| What a build gives away | `RobotServer.dll` holds the program in a form a decompiler turns back into C#; `RobotServer.pdb` is shipped with it | R12 |
 
 ## 3. Agreements with the other parts
 
@@ -111,8 +113,10 @@ may be in a unit only together with a server that has step R6.
 | R9 | Read the microcontroller's status frame | M | answer Q4 and a firmware that sends it | the log names the firmware version |
 | R10 | .NET 10 for the 64-bit build | M | decision D3 | both builds publish; the 64-bit one runs on the board |
 | R11 | Requests that queued up | S | answer Q5 | behaviour agreed with the engineer, covered by a test |
+| R12 | A build that does not give the source away | S, then M | first part: nothing; second part: R10, a Linux to build on, decision D6 | no `.pdb` in the published folder; then the board runs one native file in which a decompiler finds no C# |
 
-R1 to R6 need no answers. R1, R2 and R3 belong together: they make the first run on the board conclusive. Q and D
+R1 to R6 and the first part of R12 need no answers. R1, R2 and R3 belong together: they make the first run on the
+board conclusive. Q and D
 numbers are those of the overview, sections 5 and 6.
 
 ## 5. Steps in detail
@@ -270,18 +274,64 @@ numbers are those of the overview, sections 5 and 6.
 - If the firmware wants only one block after a stall: `WaitEdge` empties the queue, the server answers once and
   counts the rest as skipped in the timing line of R3.
 
+### R12. A build that does not give the source away (decision D6)
+
+Today's build (`tools/publish.ps1`: self-contained, ReadyToRun) puts about 190 files on the board. `RobotServer.dll`
+holds the program as .NET code beside the machine code, and a decompiler turns that back into C# with every name.
+`RobotServer.pdb`, shipped with it, adds the names of local variables and the paths of the source files. Whoever
+gets at the board's storage has the source ([board plan](2026-12-ecg-h618-board-linux.md), step B12).
+
+**First part, needs nothing: no `.pdb` on the board.** `publish.ps1` moves `RobotServer.pdb` out of the published
+folder into a folder beside it, named with the version. The price: an error in the log names the method, not the
+line.
+
+**Second part, after R10: native code.** .NET's native build (`PublishAot`) compiles the program, and what it uses
+of .NET, into one program file with no .NET code in it. A reader is left with machine code, as with a C program: it
+can still be taken apart, with far more work. From Microsoft's documentation, read on 2026-12-21:
+
+- Linux on 64-bit Arm with .NET 8 and later, on 32-bit Arm from .NET 9. So this follows R10, and the NanoPi build
+  stays as it is.
+- A build for Linux cannot be made on Windows: it needs a Linux. This PC has no WSL installed; a virtual machine or
+  a Linux PC does as well. For an x64 Linux the documentation lists cross tools for Arm64 (`clang`,
+  `binutils-aarch64-linux-gnu`, `gcc-aarch64-linux-gnu`, `zlib1g-dev:arm64`), with the remark that Ubuntu does not
+  guarantee this way.
+- The file runs on the Linux it was built on or a newer one. Build on a distribution whose C library is not newer
+  than the board's (`ldd --version`, in step B1 of the board plan).
+- No code loaded or generated at run time, and the build removes what it finds unused.
+- The debug information comes as a file of its own (`RobotServer.dbg`). It stays off the board and is kept with the
+  version.
+
+What to do:
+
+- The code should pass as it is, as far as a search shows: JSON is read with `JsonDocument` (`Dispatcher.cs`,
+  `DeviceConfig.cs`), Linux is called through `DllImport` (`Src/Hardware/Linux/LinuxNative.cs`), and there is no
+  reflection, no serializer and no package besides .NET. The build's warnings decide: none about trimming or AOT
+  may remain.
+- New `tools/publish-native.sh` for the Linux: `dotnet publish -c Release -r linux-arm64 -p:PublishAot=true`, the
+  check of the file's processor type as in `publish.ps1`, and `boards/` beside the file. `publish.ps1` stays for
+  the builds that need no Linux.
+- Look at what the file still tells: `strings RobotServer | grep -i -e dispatcher -e rhythm`. Names of types and
+  methods can remain for error reports; switch off what the build allows, and keep the texts of the log.
+- The tests stay: they run the same source on the normal runtime. On the board the native file has to pass
+  `--version` and `--probe` and play a rhythm from the app, with the timing of R3 no worse than before.
+
+What the step does not do: a copy of the file still runs on a second board of the same kind, and the rhythms still
+cross the link as plain numbers (section 7).
+
 ## 6. Decisions to make
 
 | # | Question | Recommendation |
 |---|---|---|
 | D3 | Move the 64-bit build to .NET 10? | Yes, before series production; the 32-bit build only if its Linux allows |
 | D4 | Set the board's clock from the app, or only log the difference? | Log now; set only if the board turns out to lose its time ([board plan](2026-12-ecg-h618-board-linux.md), step B7) |
+| D6 | How far is the device protected against copying? | The first part of R12 now; the native build before series production, together with R10 |
 
 ## 7. Not in this plan
 
 - Installing on the board, the Linux image, the name on the network: [board plan](2026-12-ecg-h618-board-linux.md).
 - What the apps show: the app plans. The firmware itself: [firmware plan](2026-12-ecg-h618-firmware.md).
-- A password or encryption for the link. The server stays for a private network.
+- A password or encryption for the link, and a check of which program connects. The server stays for a private
+  network; decision D6 of the overview says what that leaves open.
 - Storing rhythms from the network on the board's disk.
 
 ## 8. Rules while working

@@ -1,6 +1,7 @@
 # Plan: the ECG board's electronics and firmware
 
 **Created:** 2026-12-18
+**Changed:** 2026-12-21: step F9 added, read protection.
 **Status:** NOT STARTED
 **Part:** the custom board "rev 0 (26/11/30)" and the firmware of its ECG microcontroller. Both are the electronics
 engineer's work, and their sources are not in this project. This plan is what the rest of the system asks of them, with
@@ -41,6 +42,7 @@ What the photo shows, and what could not be read:
 | Button, light, battery | Not known who handles them | F5 |
 | Firmware version, update | Not known | F6 |
 | Acceptance on the bench | The engineer's saw program; the server's `--probe` and `--test-signal` | F7 |
+| Reading the firmware out | Not known whether the read protection is set; the programming pads J5 are on the board | F9 |
 
 ## 3. Agreements with the other parts
 
@@ -81,8 +83,9 @@ today. The engineer may change the layout; byte 4 tells the layouts apart.
 | F6 | Firmware version and update | M | — | a device in a closed case can get new firmware, or it is decided that it cannot |
 | F7 | Acceptance on the bench with the server's tools | S | the server on the board | the checklist of F7 is ticked for a board |
 | F8 | Notes for the next board revision | S | — | each note is accepted or declined |
+| F9 | Read protection; who may send blocks | S | answer Q9; decision D6 | a programmer on J5 cannot read the firmware out |
 
-F1, F2 and F3 are answers and can come today. Q numbers are those of the overview, section 5.
+F1, F2 and F3 are answers and can come today. Q and D numbers are those of the overview, sections 5 and 6.
 
 ## 5. Steps in detail
 
@@ -114,7 +117,8 @@ Between the H618 module and the microcontroller:
 | Anything else | | |
 
 The rest of the board: where the button's contacts and its light go; what `ACC` is; where D− and D+ of J3 go; what the
-free headers are.
+free headers are; where the H618 module's card slot, the pin for its USB boot mode and its debug serial port are, as
+far as it has them (question Q10).
 
 ### F2. Levels when no rhythm comes (question Q3)
 
@@ -199,9 +203,32 @@ Each is a suggestion, to accept or decline:
 2. Two lines for switching off: "the user asked" to the H618, "Linux has stopped" from it (F5).
 3. Programming lines and reset of the microcontroller on H618 pins (F6).
 4. The USB-C data lines to the module's USB port, for a cable link to the PC (Linux plan, step B10).
-5. A header with Linux's serial console. Without Ethernet it is the only way in when Wi-Fi is not set up.
+5. A header with Linux's serial console. Without Ethernet it is the only way in when Wi-Fi is not set up. It is a
+   way in for others too ([Linux plan](2026-12-ecg-h618-board-linux.md), step B12): inside the case, not a socket
+   on the outside.
 6. Test points for SPI clock, data, chip-select and the request line.
 7. The outputs' numbers and pin 1 marked at J8, J9, J10, as far as rev 0 does not have them.
+8. The H618 module's card slot and the pin for its USB boot mode: not reachable without opening the case (Q10).
+
+### F9. Read protection; who may send blocks (question Q9, decision D6)
+
+With a board in hand, its hardware can be copied by looking at it. What a copy still lacks is the firmware, unless
+it can be read out through the pads J5.
+
+- Request: the microcontroller's read protection is set on every board that leaves production, and the production
+  test checks it. On an STM32 or one of its relatives, which the timer names and the pads DIO and CLK suggest, that
+  is level 1: the flash cannot be read through the pads, and taking the protection off erases it. Level 2, where
+  the chip has it, closes the pads for good, and with them the update through them (F6).
+- Please say which chip it is (Q9), which protection is set, and what that means for the update of F6 and for
+  looking into a device that came back with a fault. Relatives of the STM32 differ in how well the protection
+  holds.
+- The matching questions about the H618 module are Q10; they belong to step B12 of the Linux plan.
+
+**Who may send blocks.** The microcontroller plays whatever arrives on its SPI pins. With other software on the
+H618, or another computer wired to those pins, the outputs work as before. To refuse that, the firmware would have
+to ask the sender for a proof: data in both directions (MISO, Q4), a changed block (C5) and a secret on both sides,
+and the secret on the Linux side is only as safe as Linux is (B12, level 3). Not requested now. If decision D6 asks
+for it, it becomes a step and an agreement of its own.
 
 ## 6. Not in this plan
 

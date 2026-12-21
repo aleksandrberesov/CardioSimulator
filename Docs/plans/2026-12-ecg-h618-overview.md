@@ -1,6 +1,7 @@
 # Plan set: the ECG device's new board (H618)
 
 **Created:** 2026-12-18
+**Changed:** 2026-12-21: protection against copying added: steps B12, R12 and F9, question Q10, decision D6.
 **Status:** NOT STARTED (eight plans, none begun)
 **Sources:** the customer's photo of the board and voice note of 2026-12-18; the electronics engineer's test program
 `spi_ecg_h618.c` of 2026-12-17 (not in the repository); the code of every part as it was on 2026-12-18.
@@ -35,9 +36,9 @@ older or absent partner looks like; both sides have to accept that. Each plan re
 
 | Part | Plan | Where the work is | Steps | Can start today |
 |---|---|---|---|---|
-| Robot server | [robot-server](2026-12-ecg-h618-robot-server.md) | `RobotServer`, branch `main` | R1-R11 | R1-R6 |
-| Linux on the board | [board-linux](2026-12-ecg-h618-board-linux.md) | the board; install files in `RobotServer/deploy` | B1-B11 | B3 and B4 on the PC; the rest needs the board |
-| Board electronics and firmware | [firmware](2026-12-ecg-h618-firmware.md) | the electronics engineer | F1-F8 | F1-F3 |
+| Robot server | [robot-server](2026-12-ecg-h618-robot-server.md) | `RobotServer`, branch `main` | R1-R12 | R1-R6, and the first part of R12 |
+| Linux on the board | [board-linux](2026-12-ecg-h618-board-linux.md) | the board; install files in `RobotServer/deploy` | B1-B12 | B3 and B4 on the PC; the rest needs the board |
+| Board electronics and firmware | [firmware](2026-12-ecg-h618-firmware.md) | the electronics engineer | F1-F9 | F1-F3 |
 | Windows app | [windows-app](2026-12-ecg-h618-windows-app.md) | `Win`, branch `main` | W1-W5 | W1, W3, W4, W5 |
 | Android app | [android-app](2026-12-ecg-h618-android-app.md) | `Android`, branch `master` | A1-A6 | A1, A3 |
 | Mac app | [mac-app](2026-12-ecg-h618-mac-app.md) | `Mac`, branch `main`; needs a Mac | M1-M5 | M1, M2 |
@@ -125,7 +126,8 @@ with a flat output. The server writes to systemd's notify socket only when `NOTI
 
 ## 5. Questions
 
-Q1-Q7 and Q9 are for the electronics engineer, Q8 for the customer.
+Q1-Q7, Q9 and Q10 are for the electronics engineer, the last part of Q10 through him for the maker of the H618
+module. Q8 is for the customer.
 
 | # | Question | Steps that wait for it |
 |---|---|---|
@@ -137,7 +139,8 @@ Q1-Q7 and Q9 are for the electronics engineer, Q8 for the customer.
 | Q6 | Who handles the button, its light and the battery: the microcontroller or Linux? How does Linux learn that the user wants to switch off, and how long has it got? Is the battery voltage measured? | B9, F5 |
 | Q7 | Do the data lines of the USB-C socket reach the H618 module's USB port? | B10 |
 | Q8 | How does a device join the network where it is used: as its own Wi-Fi access point, or as a client of the classroom's network? How was the address of the first devices set? The apps' default is 192.168.1.100 | B8, D2 |
-| Q9 | Which microcontroller is it, and how will its firmware be updated in devices already delivered? | F6 |
+| Q9 | Which microcontroller is it, and how will its firmware be updated in devices already delivered? Is its read protection set? | F6, F9 |
+| Q10 | The ways into the H618 module: is there a card slot or pads for one; which pin or button brings the processor into its USB boot mode (FEL), and can it be reached in a closed case; where is the debug serial port? Does the module's maker support secure boot: documents, tools, a module that has been through it? | B12; F1 records the answer |
 
 ## 6. Decisions
 
@@ -148,6 +151,7 @@ Q1-Q7 and Q9 are for the electronics engineer, Q8 for the customer.
 | D3 | Move the server's 64-bit build from .NET 6 to .NET 10 | now; before series production; never | Before series production. .NET 6 has had no security fixes since November 2024 |
 | D4 | The board's clock | (a) only log the difference to the app's clock; (b) set the clock from the app | (a) first; (b) if step B7 shows that the board loses its time |
 | D5 | Which apps have to drive the ECG device | Windows only; also Android; also Mac; also Web | Windows now. Android next: its first three steps are small. Mac after Android, which it follows. Web only if the customer asks |
+| D6 | How far the device is protected against copying and against other software | (a) as today: nothing; (b) the ways in that stand open are shut: level 1 of B12; (c) also nothing readable on the board: the server as native code (R12), the microcontroller's read protection (F9), no rhythm files (level 2 of B12); (d) also secure boot and encrypted storage: level 3 of B12 | (b) for every device that leaves the house. (c) before series production: it takes days, cannot spoil a board, and fits the apps, which keep their rhythms in encrypted packs. (d) only against a named threat and after Q10: it cannot be undone, it hangs on the module's maker, and every update has to be signed from then on. Whom to keep out decides: a curious owner (b); someone who wants the software (c); someone who copies the storage as it is, or puts other software on the board (d). None of the four covers the link: section 8 |
 
 ## 7. A sensible order
 
@@ -155,15 +159,21 @@ The plans do not depend on each other; this is the order that brings a working d
 
 1. **First run on the board:** R1, R2, R3 with B1, B2 and F1. It answers Q1 and Q2 and shows whether the timing holds.
 2. **A device that can be handed over:** B3 to B8: installation, service account, power cuts, watchdog, clock, network.
+   With them level 1 of B12 and the first part of R12.
 3. **The app knows what the device does:** R4 with W1 to W4.
 4. **After the engineer's answers:** R7, R8, R9, R11, F2 to F6, B9, B10.
-5. **Before series production:** R10, B11.
+5. **Before series production:** R10, B11. After decision D6 also R12, F9 and level 2 of B12; level 3 only with the
+   answer to Q10.
 6. **Android, Mac, Web:** after D5.
 
 ## 8. Not covered
 
 - The mother and newborn manikins. Their servers stay on the NanoPi NEO Air; nothing here touches them.
-- A password or encryption for the link. The device stays on a private network.
+- A password or encryption for the link, and a check of which program connects. The device stays on a private
+  network. What that leaves open: rhythms cross the link as plain numbers, although the apps keep them in encrypted
+  packs, and the server does what any program on the network asks. As long as that is so, level 3 of B12 protects
+  the rhythms on the board while the same rhythms pass by on the wire. Closing it would be an agreement of its own
+  between the server and every app.
 - The rhythms themselves, the lectures, the 3D heart.
 
 ## 9. Rules for the whole set
