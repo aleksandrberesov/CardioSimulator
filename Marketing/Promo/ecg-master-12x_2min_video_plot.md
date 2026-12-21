@@ -1,4 +1,4 @@
-# CardioSimulator: 2-Minute MedTech Showcase Video Plot & Storyboard
+# ECG Master 12x: 2-Minute MedTech Showcase Video Plot & Storyboard
 
 ## Video Specifications
 - **Duration**: 120 seconds (2 minutes)
@@ -24,12 +24,12 @@ graph LR
 ## Scene-by-Scene Storyboard & Script
 
 ### Act I: The Hook & The Vision (0:00 – 0:20)
-*Establishing the challenge and introducing CardioSimulator as the modern solution.*
+*Establishing the challenge and introducing ECG Master 12x as the modern solution.*
 
 | Time | Visual / Screen Action | Camera & Motion | Voiceover (Narrator) | Audio & SFX |
 | :--- | :--- | :--- | :--- | :--- |
 | **0:00 – 0:08** | **CGI/Motion Hook**: Dark ambient background. An electrical impulse illuminates a glowing, stylized 3D cardiac fiber mesh, pulsating with rhythmic cardiac sound. | Slow cinematic zoom-in through the electrical wave. | *"Cardiology has always demanded intuition—yet for decades, students have been trained on static diagrams and paper strips."* | Deep cinematic sub-bass rumble, rhythmic organic heartbeat (*thump-thump*). |
-| **0:08 – 0:20** | Seamless transition/morph from CGI into the actual **CardioSimulator WinUI 3 interface**. The 3D heart beats smoothly in the viewport. App title appears with a clean glow. | Camera levels out, snaps into a sleek 3D angled desktop frame. | *"Introducing CardioSimulator. The unified desktop platform bridging the gap between physiological theory and real clinical decision-making."* | Crisp digital swell, subtle ambient synth progression enters. |
+| **0:08 – 0:20** | Seamless transition/morph from CGI into the actual **ECG Master 12x WinUI 3 interface**. The 3D heart beats smoothly in the viewport. App title appears with a clean glow. | Camera levels out, snaps into a sleek 3D angled desktop frame. | *"Introducing ECG Master 12x. The unified desktop platform bridging the gap between physiological theory and real clinical decision-making."* | Crisp digital swell, subtle ambient synth progression enters. |
 
 ---
 
@@ -48,7 +48,7 @@ graph LR
 
 | Time | Visual / Screen Action | Camera & Motion | Voiceover (Narrator) | Audio & SFX |
 | :--- | :--- | :--- | :--- | :--- |
-| **0:45 – 0:58** | Screen splits or pans to the **12-Lead ECG Monitor**. High-definition waveforms render across leads I–III, aVR–aVF, and V1–V6 in real time. | Panning across the lead grid; auto-zoom onto V2–V4 showing ST-elevation evolving. | *"Directly correlate structural pathology with electrophysiology. CardioSimulator generates high-fidelity 12-lead ECG waveforms in real time, faithfully reflecting rhythm disorders and acute injury patterns."* | Realistic medical monitor beeps (synchronized with the heart rate). |
+| **0:45 – 0:58** | Screen splits or pans to the **12-Lead ECG Monitor**. High-definition waveforms render across leads I–III, aVR–aVF, and V1–V6 in real time. | Panning across the lead grid; auto-zoom onto V2–V4 showing ST-elevation evolving. | *"Directly correlate structural pathology with electrophysiology. ECG Master 12x generates high-fidelity 12-lead ECG waveforms in real time, faithfully reflecting rhythm disorders and acute injury patterns."* | Realistic medical monitor beeps (synchronized with the heart rate). |
 | **0:58 – 1:10** | Switching rhythms (e.g., Sinus $\rightarrow$ Atrial Fibrillation $\rightarrow$ Ventricular Tachycardia). Automated measurement calipers and rhythm analysis metrics highlight on screen. | Smooth glide over the measurement metrics and axis indicators. | *"Analyze wave morphology, complex arrhythmias, and axis deviations with instant quantitative feedback and clinical-grade signal fidelity."* | Monitor tone shifts slightly to reflect rhythmic irregularity. |
 
 ---
@@ -69,7 +69,7 @@ graph LR
 | Time | Visual / Screen Action | Camera & Motion | Voiceover (Narrator) | Audio & SFX |
 | :--- | :--- | :--- | :--- | :--- |
 | **1:35 – 1:48** | Rapid, sleek montage of the **Constructor Suite**: ECG Constructor, Course Constructor, and Test Creator. Dragging and dropping parameters without code. | Snappy UI pans between constructor tabs with floating feature badges. | *"For educators and institutions: create unlimited custom cases, clinical courses, and exams with the built-in, no-code constructor suite. Tailor every scenario to your curriculum."* | Uplifting, triumphant tech chords. |
-| **1:48 – 2:00** | Full desktop mockup of CardioSimulator on Windows 11. Screen transitions to minimalist dark outro card: CardioSimulator Logo, edition badges (Full & Student), website/contact URL. | Smooth pull-back revealing modern floating workstation frame, then soft fade to logo. | *"CardioSimulator. From the cellular impulse to clinical mastery. Discover the modern standard in cardiovascular simulation today."* | Final resonant chime and gentle music fadeout. |
+| **1:48 – 2:00** | Full desktop mockup of ECG Master 12x on Windows 11. Screen transitions to minimalist dark outro card: ECG Master 12x Logo, edition badges (Full & Student), website/contact URL. | Smooth pull-back revealing modern floating workstation frame, then soft fade to logo. | *"ECG Master 12x. From the cellular impulse to clinical mastery. Discover the modern standard in cardiovascular simulation today."* | Final resonant chime and gentle music fadeout. |
 
 ---
 

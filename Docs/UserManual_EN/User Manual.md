@@ -1,5 +1,5 @@
 ---
-title: antiAI ECG Simulator
+title: ECG Master 12x
 subtitle: User Manual
 version: 1.0.1.949
 edition: Instructor Version
@@ -10,7 +10,7 @@ date: December 2026
 <a id="about"></a>
 # About the app and this manual
 
-**antiAI ECG Simulator** is an ECG training simulator for Windows computers. It shows ECG traces the way they look on a monitor or on paper. Use it to learn to recognize rhythms, read lectures, try treatments, and take tests and exams. Teachers can prepare their own tests, courses and ECGs in the app.
+**ECG Master 12x** is an ECG training simulator for Windows computers. It shows ECG traces the way they look on a monitor or on paper. Use it to learn to recognize rhythms, read lectures, try treatments, and take tests and exams. Teachers can prepare their own tests, courses and ECGs in the app.
 
 > [!IMPORTANT]
 > The simulator is for training only. Do not use it to diagnose a real patient or choose their treatment.
@@ -59,7 +59,7 @@ In a few minutes you will open the app, choose a rhythm, start the trace and mea
 
 ## Step 1. Start the app
 
-1. Double-click the **antiAI ECG Simulator** shortcut on the desktop. If there is no shortcut, open the Windows Start menu and begin typing the name.
+1. Double-click the **ECG Master 12x** shortcut on the desktop. If there is no shortcut, open the Windows Start menu and begin typing the name.
 2. Wait for the greeting “Welcome to the world of ECG”.
 3. Click **“Start”** (2). If you don't want to see the greeting again, tick **“Don't show this again”** (1) first.
 
@@ -904,7 +904,7 @@ You need these buttons if someone has given you a new set of materials or if you
 <a id="install"></a>
 ## Installation
 
-1. Run the file **antiAI-ECG-Simulator-Setup.exe** that your supplier gave you.
+1. Run the file **ECG-Master-12x-Setup.exe** that your supplier gave you.
 2. Choose the language **“English”** (1). The app will open in the same language.
 3. Choose **“Instructor version (Full)”** (2). The student version has no constructors, so part of this manual does not apply to it.
 4. You can leave the folder (3) as it is. Leave the shortcut boxes (4) ticked.
@@ -912,9 +912,9 @@ You need these buttons if someone has given you a new set of materials or if you
 
    ![The installation window](images/setup.png){w=52}
 
-6. Wait for the message “antiAI ECG Simulator installation completed successfully!”. When asked “Launch simulator now?”, click “Yes”.
+6. Wait for the message “ECG Master 12x installation completed successfully!”. When asked “Launch simulator now?”, click “Yes”.
 
-You need 64-bit Windows 10 (version 1809 or newer) or Windows 11. An **antiAI ECG Simulator** shortcut appears on the desktop.
+You need 64-bit Windows 10 (version 1809 or newer) or Windows 11. An **ECG Master 12x** shortcut appears on the desktop.
 
 <a id="license"></a>
 ## License and updates

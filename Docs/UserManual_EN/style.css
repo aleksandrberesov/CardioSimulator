@@ -1,5 +1,5 @@
 @page { size: A4; margin: 17mm 17mm 18mm 17mm;
-  @bottom-left { content: "antiAI ECG Simulator · version %VERSION%"; font: 8pt "Segoe UI", sans-serif; color: #6b7a80; }
+  @bottom-left { content: "ECG Master 12x · version %VERSION%"; font: 8pt "Segoe UI", sans-serif; color: #6b7a80; }
   @bottom-right { content: counter(page); font: 9pt "Segoe UI", sans-serif; color: #33454c; } }
 @page :first { margin: 0; @bottom-left { content: none } @bottom-right { content: none } }
 * { box-sizing: border-box }

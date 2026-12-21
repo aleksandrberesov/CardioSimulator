@@ -1,6 +1,6 @@
 # CardioSimulator
 
-Shared project material for CardioSimulator, the ECG simulator. The app code is in separate repositories, one per platform.
+Shared project material for ECG Master 12x, the ECG simulator (called CardioSimulator in the source, repository and folder names). The app code is in separate repositories, one per platform.
 
 | Folder | Contents |
 | --- | --- |

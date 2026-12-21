@@ -35,6 +35,9 @@ The builder warns you if a picture is missing or a link leads nowhere.
 2. Go through "Quick start" and the changed chapters in the new build.
 3. Replace the changed screenshots in `screens\` (1912x1002, without the window title) and build the PDF.
 4. Cover the computer's number, the license owner's name and the activation QR code in the screenshots.
+5. The app was renamed **ECG Master 12x** on 2026-12-21. Two pictures were taken before that and still show the old name
+   "antiAI ECG Simulator": `setup.png` (the setup window: title, heading and folder) and `settings-bottom.png` (the name
+   under "About"). Take them again from the first build that carries the new name, then delete this item.
 
 ## Teaching material in the pictures
 

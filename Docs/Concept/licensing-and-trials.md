@@ -1,6 +1,6 @@
 # VLN-Guard Licensing, Key Generation & Demo/Trial Build Guide
 
-This document explains how to run the **`VLN-Guard`** License Server (`VlnLicenseServer.exe` and `vln-lic.exe`), issue Customer-Specific Trial and Commercial keys, build `antiAI ECG Simulator` (`CardioSimulator/Win`) deliverables, and activate workstations online or offline (air-gapped).
+This document explains how to run the **`VLN-Guard`** License Server (`VlnLicenseServer.exe` and `vln-lic.exe`), issue Customer-Specific Trial and Commercial keys, build `ECG Master 12x` (`CardioSimulator/Win`) deliverables, and activate workstations online or offline (air-gapped).
 
 ---
 
@@ -36,7 +36,7 @@ Endpoints:
 1. Open `http://localhost:5100/admin`.
 2. Under **Issue New License Key**, enter:
    - **Organization / Customer** (e.g., `Sechenov Sim Center`).
-   - **Product**: `CardioSimulator (antiAI ECG Simulator)`.
+   - **Product**: `cardio_simulator` (ECG Master 12x).
    - **Edition**:
      - `instructor_full` — **Full Edition** (includes all 4 constructors and `.pak` import/export).
      - `student_limited` — **Student Limited Edition (Light)** (constructors and export hidden).
@@ -74,7 +74,7 @@ Run all build commands from `E:\VLN_Project\CardioSimulator\Win`.
 
 | Output | Contents |
 | :--- | :--- |
-| **`antiAI-ECG-Simulator-Setup.exe`** | The installer. It asks for the version: **Instructor** (Full) or **Student** (Light, constructors and export hidden) |
+| **`ECG-Master-12x-Setup.exe`** | The installer. It asks for the version: **Instructor** (Full) or **Student** (Light, constructors and export hidden) |
 | **`Руководство пользователя.pdf`**, **`User Manual.pdf`** | The user manuals |
 | **`..\Preview3D\`** | The 3D heart preview tool |
 
