@@ -1,3 +1,3 @@
 - Courses not named in the plan keep their flat lecture list; leave them unchanged.
 - Use `--in <courses-dir> --in-place` to reorganize the app's extracted courses folder.
-- Git: never create branches or worktrees, not even a short-lived one to merge from. Make every change and commit directly on each repository's primary branch: `master` in `Android`, `main` in this repository, `Win` and `Mac`. "On master" means that primary branch; don't create a `master` where it is `main`.
+- Git: use `main` only, the version 2.0 line. It is the primary branch of this repository, `Win`, `Mac`, `RobotServer` and `Web`; in `Android` the primary branch is still `master`, and "on master" means that one. Make every change and commit directly on it. Never create, check out or merge any other branch or worktree, not even a short-lived one to merge from. Ignore the `release/1.0` branches: they only preserve the 1.0 state.
