@@ -1,0 +1,378 @@
+# Plan: 3D window with two panes, an ECG that follows the heart, and the "Orchestra" mode
+
+**Created:** 2026-12-21
+**Status:** FOR REVIEW (nothing started)
+**Sources:** the customer's four messages and hand sketch, passed on 2026-12-21
+([sketch](../Concept/3D%20window%20layout%20sketch%202026-12-21.jpg)); the code as it was on 2026-12-21.
+**Direction:** **shared/3d → Windows → Android** (Mac and Web have no 3D heart: section 9)
+
+Paths are relative to the `CardioSimulator\` folder. Sizes compare the steps with each other: S small, M medium,
+L large. Everything clinical in this plan (which leads change, in what order, what a tapped region gives) is a
+**draft for a clinician to sign**, as the zone and branch files already are.
+
+---
+
+## 1. What the customer asks for
+
+| # | Idea | The customer's words, in short | What it means for the app |
+|---|---|---|---|
+| 1 | New layout of the 3D window | The function menu goes to the top (anatomy, conduction, leads, ACS), the settings to the bottom. Two large panes: the heart and the ECG | The left rail goes away. The ECG stops being a thin band under the heart and gets half of the window |
+| 2 | One point on both panes | "A point that runs both there and there and, depending on the work of the heart, draws the ECG" | A marker travels through the heart while a second one writes the ECG trace at the same instant. The trace is produced by what the heart is doing, not played beside it |
+| 3 | A new mode, "Murmur heart orchestra" / "Электрический оркестр сердца" | Press or "pluck" a region of the heart and see the answer on the ECG. A single beat or a continuous one. A flash of the impulse. Every region, conductor, muscle or coronary artery has its own impulse on the ECG. Ready-made cases: flutter, fibrillation, extrasystole; and what a hypertrophied heart shows | The student starts the impulse by hand and sees where it is born and how it looks on the ECG |
+| 4 | The ECG changes with the infarct | "The ECG rhythm has to change in step with the infarct. It can be taken from the database, but I think it can be generated for the current kind of infarct." Teachers show where the infarct is and how it reads and changes on the tape | In the ACS mode the trace follows the chosen artery and the stage of the infarct |
+
+The sketch shows three tabs at the top (the text names four), the heart on the left with a point near the top of
+the right atrium and a line down to the apex, the ECG on the right with a point on the P wave, and five buttons
+along the bottom.
+
+All four ideas rest on the same thing: **the ECG has to be produced from the state of the heart**. Today it is
+not (section 2). That is why the plan builds one ECG engine first and hangs the layout, the infarct and the
+Orchestra on it.
+
+---
+
+## 2. Where the app stands
+
+Read from the code on 2026-12-21; nothing here was run for this plan.
+
+| Topic | Today | Where |
+|---|---|---|
+| Modes | Four: Anatomy, Leads, Conduction, ACS. Buttons in a rail on the left, each mode's controls under them | `Win/src/CardioSimulator.App/Controls/Heart3DDialog.cs` (`Heart3DMode`, `SetMode`, `BuildContent`) |
+| Layout | Left rail, the 3D view fills the rest, a low ECG band under the view. Heartbeat, X-ray and cut buttons in the corner of the view; the description is a floating card | `BuildContent`, `BuildEcgStrip`, `BuildViewportViewToggles` |
+| ECG band | One lead of normal sinus rhythm, drawn from a formula (five bell curves for P, Q, R, S, T). The paper slides under a fixed cursor. The dialog is given only a heart rate | `BuildEcgTiming`, `EcgSampleAt`; the same in `shared/3d/runtime/cardiosim3d.js` (`buildEcgTiming`, `ecgSampleAt`) |
+| Heart and ECG in step | Yes: one clock drives the impulse in the conduction system, the contraction clip and the band. The times of P and QRS come from the conduction nodes | `_ecgPhaseMs`, `SyncEcgToConduction`, `Heart3DDialog.Beat.cs`, `HeartConduction.cs` |
+| A point on the heart | The conduction system lights up as the impulse passes. A travelling marker exists only for a model without a conduction system | `Heart3DDialog.Conduction.cs`, `_pulseModel` |
+| Wave over the muscle | Yes: arrival times solved over the surface from the conduction nodes, off the UI thread and cached; an infarct blocks the wave | `EikonalSolver.cs`, `SolveWavefront` |
+| Infarct | Artery, supply type, TIMI flow, development 0–100 %. Colour, zones, a wall that stops moving. Each zone lists its ECG leads; two zones list only leads outside the standard 12 (section 7.1) | `Heart3DDialog.Territories.cs`, `HeartInfarct.cs`, `shared/3d/heart.territories.json` |
+| Infarct on the ECG | **None.** The app says so itself: "The strip below is a sample of sinus rhythm: it does not change with the infarct" | `Win/src/CardioSimulator.Core/Domain/HeartModeGuide.cs` |
+| Starting an impulse by hand | None | — |
+| Other rhythms in the 3D window | None. The app's rhythm database is not connected to the 3D window | — |
+| Infarct recordings in the database | The customer's list names 28: anterior, septal, anteroseptal, lateral, anterolateral, inferior, inferoposterior, each plain, with ST elevation, recent and old | `Docs/Concept/Акронимы инфарктов (детальная привязка).txt`; which of them have a recording in the pack is step C1 |
+| Android | The shared runtime in a WebView, with its own page | `Android/app/src/main/assets/heart3d/index.html` |
+| Earlier decision | "ECG changes that follow the occluded artery" were left out of the platform plan as needing "its own plan with a clinician" | [platform apps plan](2026-12-3d-heart-platform-apps.md) §11 |
+
+So idea 2 is half there (the clock is shared, the marker and the half-window ECG are not), idea 1 is a rebuild of
+the window's frame, and ideas 3 and 4 are new.
+
+---
+
+## 3. The approach: one timeline, two drawings
+
+```
+ what the user set                 beat events                    two drawings of the same events
+ ┌──────────────────────┐      ┌───────────────────┐      ┌─────────────────────────────────────┐
+ │ mode, heart rate     │      │ when, where born, │ ───► │ heart: marker, lit path, wave, beat │
+ │ infarct: artery,     │ ───► │ which way it runs,│      └─────────────────────────────────────┘
+ │   stage, flow        │      │ what is damaged   │      ┌─────────────────────────────────────┐
+ │ Orchestra: tap, case │      │                   │ ───► │ ECG: every lead, marker on the trace│
+ └──────────────────────┘      └───────────────────┘      └─────────────────────────────────────┘
+```
+
+A **beat event** says when an impulse starts, in which region, which path it takes and what state the muscle is in.
+The heart and the ECG are both drawn from the list of events. The two markers cannot drift apart, because neither
+is the source of the other.
+
+A recording from the database cannot do this: it has no marks for where the impulse is at each instant, so the
+heart could only be played next to it, not in step with it. That is the main reason for decision D2.
+
+---
+
+## 4. Order of work
+
+| Step | What | Size | Needs | Done when |
+|---|---|---|---|---|
+| Q | Send the questions of section 11 to the customer; find the clinician who signs | S | — | answers to Q1–Q6 at least |
+| A1 | Layout as a clickable page in the 3D preview | M | — | the customer has seen it in a browser and agreed or corrected it |
+| E1 | ECG engine in the shared runtime: 12 leads, beat events, tests | L | — | section 6 checks pass |
+| E2 | The same engine in C#, checked against the same numbers | M | E1 | the C# tests read the runtime's reference file and agree |
+| C1 | Infarct on the ECG: table of changes, signed | M | Q, E1 | the clinician has signed the review sheet |
+| C2 | Infarct on the ECG in the preview, then Windows | M | C1, E2 | section 7 checks pass |
+| C3 | Leads V7–V9 and V3R–V6R, for the posterior and right ventricle infarcts | M | C2 | those two zones show in their own leads |
+| A2 | Windows: the new frame of the window, two panes, both markers | L | A1 agreed, E2 | section 5 checks pass |
+| O1 | Orchestra: regions and their answers, signed | M | Q, E1 | the clinician has signed the review sheet |
+| O2 | Orchestra in the preview, then Windows | L | O1, A2 | section 8 checks pass |
+| P | Android: page layout and the new runtime | M | A2, C2, O2 | the app builds and its page works in a desktop browser, as the earlier Android steps were checked |
+| M | Manuals RU and EN, strings in `shared/i18n` | S | each release | pictures and text match the build |
+
+A1 and E1 can start today and do not depend on each other. A1 is cheap and settles the layout before any WinUI
+work. Suggested releases for the customer: **first** A2 + C2 (new window, infarct on the ECG), **second** O2
+(Orchestra).
+
+---
+
+## 5. Part A: the layout
+
+### 5.1 Proposal
+
+```
+┌──────────────────────────────────────────────────────────────────────────────────┐
+│ [Anatomy] [Conduction] [Leads] [ACS] [Orchestra]                    [?]  [Close] │  modes
+├───────────────────────────────────────┬──────────────────────────────────────────┤
+│                                       │  Lead: [II ▾]   [1 lead | 12 leads]      │
+│              3D heart                 │                                          │
+│                                       │        ECG, written by the marker ●      │
+│           ● marker on the path        │                                          │
+│                                       │  speed and gain of the paper             │
+│  (description card, as today)         │                                          │
+├───────────────────────────────────────┴──────────────────────────────────────────┤
+│ [▶ Play] [Speed] [Rate] │ controls of the mode … │ [Beat] [X-ray] [Cut] [Descr.] │  settings
+└──────────────────────────────────────────────────────────────────────────────────┘
+```
+
+- **Top:** the modes as tabs, in the customer's order. Orchestra is the fifth (decision D5).
+- **Middle:** two panes with a divider the user can drag; half each to begin with. Below about 1100 px of width the
+  ECG goes under the heart, as today.
+- **Bottom:** on the left what runs the cycle, in the middle the controls of the active mode (today's rail section),
+  on the right what changes the view in every mode. Long lists (structures, arteries) open as a flyout from a
+  bottom button, because a bar cannot hold them.
+- **ECG pane:** one large lead with a choice of lead, or all 12 stacked, which a tall pane suits. In the ACS mode
+  the leads of the affected zone are marked.
+
+### 5.2 The two markers
+
+- **On the heart:** a bright point that follows the impulse: SA node, atria, AV node (where it waits), bundle of
+  His, branches, Purkinje fibres, ventricular muscle. The lit conduction system and the wave stay as they are.
+- **On the ECG:** the trace is written from left to right by a point, as on a monitor, and what was written a
+  screen ago is wiped ahead of it (decision D6). The point is at the sample that belongs to the instant shown on
+  the heart.
+- **After the QRS** the impulse has nowhere further to go, yet the trace goes on to the T wave. Proposed: the
+  heart marker fades into the ventricular wall, the wall glows through repolarisation, and the marker comes back
+  at the SA node for the next beat (question Q4).
+- A pause holds both; a drag on the ECG moves both (new: today the cycle cannot be dragged, only paused).
+
+### 5.3 Steps
+
+1. **A1, preview.** Rebuild the frame of `shared/3d/tools/preview/index.html`: tabs on top, two panes, bottom bar,
+   both markers on today's one-lead formula. Put it before the customer with the questions of section 11.
+2. **A2, Windows.** Move the frame of `Heart3DDialog` out of the 4,900-line file into its own partials
+   (`Heart3DDialog.Layout.cs`, `Heart3DDialog.EcgPane.cs`) while rebuilding it. The mode sections keep their
+   controls and move from the rail to the bottom bar. The 3D view itself is not touched.
+3. Check the smallest window the app allows and both themes; check with App Clicker as `Win/CLAUDE.md` asks.
+
+**Checks:** every control of today's rail is reachable in the new frame (list them from `BuildContent` before
+starting, tick them after); both markers stand still on pause and agree at P, at the R peak and at the end of T
+at 40, 75 and 180 per minute; the window works at the smallest size and in both themes and languages.
+
+---
+
+## 6. Part E: the ECG engine
+
+One set of pure functions, first in `shared/3d/runtime` (with tests), then mirrored in
+`Win/src/CardioSimulator.Core/Domain` (the rule of the platform plan, §12).
+
+- **Input:** a list of beat events, the state of the muscle (infarct zones and stage, hypertrophy), the lead.
+- **Output:** the value of that lead in mV at any instant, and for the heart: which region the impulse is in.
+- **How:** today's formula, grown from one lead to twelve. Each lead has its own sizes of P, Q, R, S, T and a
+  level for the ST segment; a beat born elsewhere, or damaged muscle, changes those numbers by rule. The numbers
+  live in a new file of the set, `heart.ecg.json`, listed in the manifest, so a clinician's correction is a
+  change of data and not of code.
+- **Leads:** the 12 standard ones first. III, aVR, aVL and aVF are computed from I and II (as `DerivedLeads.cs`
+  does), so they can never contradict each other. V7–V9 and V3R–V6R are step C3; the Nehb leads are not in this
+  plan.
+- **One answer on every platform:** the runtime's tests write a reference file (events in, samples out); the C#
+  tests read it and must agree to a small tolerance. A rule changed in one place and not the other then fails a
+  test instead of reaching the customer.
+
+**Checks:** normal sinus rhythm gives today's lead II unchanged; Einthoven's law holds at every sample; the trace
+is continuous across a change of rate and across beats of different origin; C# agrees with the reference file.
+
+**Kept apart on purpose:** a physical model, in which the leads are computed from the wave over the muscle and the
+positions of the electrodes on the model. It would give the Orchestra any point of the heart for free, but the
+model has a surface and no wall thickness, and a believable QRS is not certain. Try it for two or three days after
+E1 (decision D4); the plan does not depend on it.
+
+---
+
+## 7. Part C: the ECG follows the infarct
+
+### 7.1 What changes
+
+Draft, to be signed in step C1. The second column is what `heart.territories.json` lists today; the third is new
+and would be added there as `reciprocal`.
+
+| Zone (artery in the right type) | Leads in the file | Opposite changes, proposed |
+|---|---|---|
+| Anteroseptal (LAD) | V1–V4 | II, III, aVF |
+| Anterior (LAD) | V1–V4 | II, III, aVF |
+| Lateral (LCX) | I, aVL, V5, V6 | III, aVF |
+| Inferior (RCA) | II, III, aVF | I, aVL |
+| Posterior (RCA) | V7–V9 | V1–V3 as a mirror: ST lower, R taller |
+| Right ventricle (RCA) | V3R–V6R | — |
+| Left main | aVR (`extraLeads`) | ST lower in many leads |
+
+Three things follow from the file as it is:
+
+- **The posterior and right ventricle zones name no lead of the standard 12.** On a 12-lead ECG a posterior
+  infarct would show only by its mirror in V1–V3, and a right ventricle infarct not at all. So the first release
+  needs the mirror, and V7–V9 and V3R–V6R should follow closely (step C3, decision D9). Their axes are on the
+  model already.
+- **The two LAD zones list the same leads**, so the ECG could not tell an anterior infarct from an anteroseptal
+  one, while the customer's list of infarcts has separate entries for septal, anterior and anteroseptal. The clinician decides
+  whether to split them (for example V1–V2 and V3–V4).
+- The supply type already moves zones between arteries, and the ECG follows the zones, so it follows the supply
+  type with no further work.
+
+### 7.2 How it changes over the slider
+
+Today's slider is "development of the infarct, 0–100 %". Proposed reading, as stages (question Q5):
+
+| Slider | Stage | In the zone's leads |
+|---|---|---|
+| 0 | Healthy | normal |
+| to 25 % | First minutes | tall, pointed T |
+| to 60 % | Acute | ST rises and takes in the T; ST falls in the opposite leads |
+| to 85 % | Subacute | a pathological Q forms, R shrinks, ST comes down, T turns negative |
+| 100 % | Old | Q stays, ST on the baseline, T negative or back to normal |
+
+**TIMI flow:** today the grade scales how much of the infarct develops (0: all of it, 1: 85 %, 2: half, 3: none).
+Proposed for the ECG: grades 0 and 1 give the table above; grade 2 gives ST depression or a negative T instead of
+ST elevation, which is what the app's own description says of a partial occlusion; grade 3 leaves the ECG normal,
+as it leaves the heart (question Q6).
+
+### 7.3 Steps
+
+1. **C1.** List which of the 28 infarcts of the customer's list have a recording in the pack. Write the table of 7.1 and 7.2 with numbers
+   (mm of ST, depth of Q) as a review sheet in Russian, in the form of the earlier 3D sheets, with pictures from
+   the engine. The clinician signs or corrects.
+2. **C2.** `heart.ecg.json` gets the signed numbers; the preview, then Windows, redraw the leads when the artery,
+   supply type, flow or slider changes. Change the text in `HeartModeGuide.cs` that says the strip does not change.
+3. **Check against the database:** for each recording that exists, the generated ECG of the matching zone and stage
+   must agree with it lead by lead in the direction of ST, the presence of Q and the sign of T (STEMI ↔ acute,
+   recent ↔ subacute, old ↔ old). This is where the database is used (decision D2).
+4. **C3.** Leads V7–V9 and V3R–V6R in the engine and as extra rows of the ECG pane, with their normal shapes and
+   their infarct changes signed the same way.
+
+**Checks:** each artery at each stage gives the signed picture; moving the slider changes the trace without a jump;
+with the slider at 0 the ECG is the normal one in every lead; the comparison with the database passes.
+
+---
+
+## 8. Part O: the Orchestra mode
+
+### 8.1 What the student does
+
+- **A tap on the heart** starts one impulse at that place: a flash there, the wave runs from it, the heart
+  contracts once, the ECG writes that one beat. "Single" and "continuous" are a switch in the bottom bar; in
+  continuous the place keeps firing at the set rate (proposed besides: holding the pointer down repeats too).
+- The **ECG pane names what was played** ("ventricular extrasystole from the left ventricle"), so the student ties
+  the shape to its origin.
+- **Ready-made cases** in the bottom bar: flutter, fibrillation, extrasystole, hypertrophy. A case plays by itself
+  and can be combined with taps where that makes sense (an extrasystole into sinus rhythm).
+
+### 8.2 The regions and their answers
+
+Draft for step O1. The heart side uses what exists: the surface wave already starts from any set of points
+(`EikonalSeed`), and the clip keeps the atria and the ventricles as separate shapes, so they can be moved apart.
+
+| Tapped | The heart shows | The ECG writes |
+|---|---|---|
+| SA node | the normal path | a normal beat |
+| Atrial wall, away from the node | a wave over the atria from that point, then the normal path down | an early P of another shape, a narrow QRS |
+| AV node, bundle of His | the impulse goes down the normal path and back up into the atria | a narrow QRS; P missing, or inverted in II, III, aVF |
+| One bundle branch, its Purkinje fibres | that ventricle first, the other late through the muscle | a wide QRS shaped like a block of the other branch |
+| Ventricular muscle | a slow wave through the muscle from that point | a wide QRS with no P, T opposite to the QRS; the shape depends on the side |
+| Coronary artery | the vessel flashes and its zone goes pale for a few beats | ST and T change in that zone's leads, then return (question Q8) |
+
+A coronary artery does not start an impulse, so the last row is a proposal for what "its own impulse" can honestly
+mean; the customer may mean something else.
+
+| Case | The heart shows | The ECG writes |
+|---|---|---|
+| Atrial flutter | a wave circling in the right atrium about 300 times a minute; the ventricles answer every second to fourth turn | saw-tooth waves, regular QRS |
+| Atrial fibrillation | many small waves in the atria, which no longer contract; ventricles irregular | no P, a restless baseline, irregular QRS |
+| Ventricular fibrillation (if wanted: Q9) | the ventricles quiver, no ejection | chaotic waves, no QRS |
+| Extrasystole | an early beat from the chosen place, then a pause | as in the table above, then the compensatory pause |
+| Hypertrophy of the left ventricle | the normal path; the model does not get thicker (decision D7) | tall R in V5–V6, deep S in V1–V2, ST and T against the QRS |
+
+### 8.3 Steps
+
+1. **O1.** Agree the list of regions and cases with the customer; the clinician signs both tables with pictures from
+   the engine. Mark the regions on the model: the conduction parts and the arteries are separate meshes already,
+   the walls need a region map (the zone atlas is a model for how).
+2. **O2a.** Engine: beat events from any region; rhythms as generators of events (flutter, fibrillation, pauses).
+3. **O2b.** Preview, then Windows: picking a region, flash, wave from the tapped point, single and continuous, the
+   cases, the caption. Measure how long a wave takes to solve on the real model; if a tap cannot answer within a
+   tenth of a second, solve the waves for the named regions when the model loads.
+4. The mode's description card and a page in each manual.
+
+**Checks:** each region gives the signed beat on the heart and on the ECG; a tap answers at once; single and
+continuous work for every region; each case plays, stops and returns to sinus rhythm; a tap during a case does what
+the table says or is refused with a reason.
+
+---
+
+## 9. Platforms
+
+| App | What it gets | Note |
+|---|---|---|
+| Shared runtime and preview | everything, first | the reference, and the page the customer reviews |
+| Windows | everything | the frame is WinUI code, the engine is the C# mirror |
+| Android | everything, after Windows | the runtime is shared, so the engine comes with it; the page layout is separate work. On a phone held upright the panes go one under the other. Checked in a desktop browser only, not on a device |
+| Mac, Web | nothing | no 3D heart there (the platform plan, §9) |
+
+---
+
+## 10. Decisions to make
+
+| # | Question | Recommendation |
+|---|---|---|
+| D1 | Where is the layout tried first? | In the preview page: a day or two of work, and the customer can open it in a browser before the Windows frame is rebuilt |
+| D2 | Infarct ECG: from the database or generated? | **Generated**, as the customer leans. The 3D infarct has an artery, a supply type, a flow and a continuous slider, and no set of recordings covers the combinations; a recording cannot be kept in step with the heart (section 3); and the Orchestra needs generation anyway. The database becomes the check of the generator (7.3) |
+| D3 | Where does the engine live? | In the shared runtime with tests, mirrored in C# and held together by one reference file |
+| D4 | Rules in a table, or a physical model of the leads? | The table now: a clinician can read and correct it. The physical model as a short trial after E1 |
+| D5 | Orchestra: a fifth tab or its own window? | A fifth tab: it uses the same heart, wave and ECG pane |
+| D6 | ECG pane: paper sliding under a cursor (today) or a point that writes? | A point that writes: it is what the sketch shows and what "draws the ECG" says |
+| D7 | Does a hypertrophied heart look thicker? | Not in the first release: the ECG and the description change. A thicker wall is work on the model in Blender and its own step |
+| D8 | Order of releases | New window with the infarct ECG first, Orchestra second |
+| D9 | Are V7–V9 and V3R–V6R part of the first release? | Right after it (step C3). The first release shows a posterior infarct by its mirror in V1–V3 and says in the description that a right ventricle infarct needs the right-sided leads |
+
+---
+
+## 11. Questions for the customer
+
+| # | Question | По-русски |
+|---|---|---|
+| Q1 | The sketch has three tabs, the text four. Are the tabs Anatomy, Conduction, Leads, ACS, with the Orchestra as a fifth? | На эскизе три вкладки, в тексте четыре. Вкладки — анатомия, проводимость, отведения, ОКС, а «оркестр» — пятая? |
+| Q2 | Which five buttons are at the bottom? Our proposal is in 5.1: start and speed on the left, the mode's settings in the middle, contraction, X-ray, cut and description on the right | Какие пять кнопок внизу? Наш вариант: слева пуск и скорость, в середине настройки режима, справа сокращения, просвечивание, разрез и описание |
+| Q3 | ECG pane: one large lead with a choice, all 12, or a switch between the two? Which lead first? | В окне ЭКГ одно крупное отведение с выбором, все 12 или переключатель? Какое отведение показывать первым? |
+| Q4 | Where is the point on the heart during the T wave and in the pause between beats? | Где находится точка на сердце во время зубца T и в паузе между сокращениями? |
+| Q5 | Does the infarct slider mean time (minutes, hours, days, old scar), so the ECG passes through the stages of 7.2? Who checks the table of ECG changes for us? | Ползунок инфаркта — это время (минуты, часы, дни, рубец), и ЭКГ проходит стадии? Кто из врачей проверит таблицу изменений ЭКГ? |
+| Q6 | Should the ECG also follow the TIMI flow and the supply type? | Должна ли ЭКГ меняться также от кровотока по TIMI и типа кровоснабжения? |
+| Q7 | The name: a "murmur" is a heart sound. Is the mode about electrical impulses only, or should it also play sounds? Which name is shown, in Russian and in English? | «Murmur» — это шум сердца. Режим только про электрические импульсы или нужен и звук? Какое название показываем по-русски и по-английски? |
+| Q8 | What should a tap on a coronary artery do? Our proposal: a short ischaemia of its zone | Что должно происходить при нажатии на коронарную артерию? Наш вариант: кратковременная ишемия её зоны |
+| Q9 | Which fibrillation and which extrasystole: atrial, ventricular or both? Which other cases come next (blocks, tachycardias, WPW)? | Какие фибрилляция и экстрасистола: предсердные, желудочковые или обе? Какие случаи следующие (блокады, тахикардии, WPW)? |
+| Q10 | Hypertrophy: is a changed ECG with a description enough for now, or must the wall look thicker? Left ventricle only? | Гипертрофия: достаточно изменённой ЭКГ с описанием или стенка должна выглядеть толще? Только левый желудочек? |
+
+Q1–Q6 hold back the first release, Q7–Q10 the second.
+
+---
+
+## 12. Risks
+
+| Risk | What to do about it |
+|---|---|
+| A generated ECG looks wrong to a cardiologist | Nothing clinical ships unsigned; the numbers are data; the database comparison of 7.3 runs as a test |
+| No clinician is available | C1 and O1 stop. A1, E1, E2 and A2 do not, and the first release can then go out with the new window and the normal ECG only |
+| Two implementations of the engine drift apart | The reference file of section 6 |
+| The window's frame is rebuilt inside a 4,900-line file | Move it into its own partials first, with no change of behaviour, and check that before changing the layout |
+| A tap answers slowly because the wave takes long to solve | Measure first (O2b); solve the named regions when the model loads |
+| The Orchestra grows without end (every arrhythmia) | The first release has the regions of 8.2 and four cases; the rest is a list for later |
+
+---
+
+## 13. Not in this plan
+
+- ECG signals for the Nehb leads. The engine is built so they can be added.
+- Playing the rhythm chosen in the main window inside the 3D window. The dialog is still given only a heart rate.
+- Heart sounds and murmurs, unless Q7 says otherwise.
+- A thicker wall for hypertrophy on the model (decision D7).
+- Sending Orchestra rhythms to the ECG device.
+- The 3D heart in the Mac and Web apps.
+
+## 14. Rules while working
+
+- No branches: commit on `main` here and in `Win`, on `master` in `Android`.
+- A rule goes into `shared/3d/runtime` with a test first, then into the apps.
+- Clinical numbers go into `heart.ecg.json` only after the sheet that shows them is signed; until then the file is
+  marked a draft, as `heart.territories.json` is.
+- After each step, set its status at the top of this file and correct section 2.
