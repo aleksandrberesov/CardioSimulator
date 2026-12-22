@@ -14,20 +14,25 @@ import {
   ecgSampleAt,
   normalizeConductionNodes,
   occlusionEffect,
+  parseAnatomyAnchors,
   parseCoronaries,
   parseTerritories,
   parseTerritoryRules,
 } from './cardiosim3d.js';
 import {
   ECG_WAVES,
+  EXTRA_LEADS,
   EcgRhythm,
   FALLBACK_LEAD_II,
   INDEPENDENT_LEADS,
   NECROSIS_Q,
+  PLACE_ANCHORS,
   STANDARD_LEADS,
   beatTiming,
   beatValue,
   derivedLimbLeads,
+  extraLeadsFrom,
+  focusCase,
   infarctChanges,
   infarctInjury,
   infarctStage,
@@ -35,14 +40,17 @@ import {
   makeBeat,
   markerAt,
   parseEcgRules,
+  pointOf,
   projectVector,
   waveAt,
+  waveSource,
 } from './cardiosim-ecg.js';
 
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const ecgRaw = readFileSync(here('../heart.ecg.json'), 'utf8');
 const rules = parseEcgRules(ecgRaw);
 const nodes = normalizeConductionNodes(readFileSync(here('../heart.conduction.json'), 'utf8'));
+const anchors = parseAnatomyAnchors(readFileSync(here('../heart.anatomy.json'), 'utf8'));
 const buildConfig = JSON.parse(readFileSync(here('../source/heart.build.json'), 'utf8'));
 const near = (a, b, eps = 1e-6, what = '') => assert.ok(Math.abs(a - b) <= eps, `${what} ${a} != ${b}`);
 
@@ -79,6 +87,13 @@ function liveTrace({ bpm = 75, ops = [], fromMs, stepMs, count, changes = [] }) 
       const op = pending.shift();
       before ??= rhythm.valuesAt(op.at);
       if (op.op === 'rate') rhythm.setRate(op.bpm, op.at);
+      else if (op.op === 'case') {
+        const kase = op.focus ? focusCase(op.focus) : rules.cases.get(op.case) ?? null;
+        if (kase?.bpm) rhythm.bpm = kase.bpm;
+        if (op.fresh) { rhythm.case = kase; rhythm.reset(op.at); } else rhythm.setCase(kase, op.at);
+      } else if (op.op === 'tap') rhythm.play(op.origin, op.at);
+      else if (op.op === 'ischaemia') rhythm.addIschaemia(zonesOf(op.artery), op.at);
+      else if (op.op === 'infarct') rhythm.setChanges(infarctChanges(rules, zonesOf(op.artery), op.progress, op.timi), op.at);
       else if (op.op === 'beat') rhythm.addBeat(op.origin, op.at);
       else if (op.op === 'changes') rhythm.setChanges(op.changes, op.at);
       rhythm.ensure(t);
@@ -574,6 +589,96 @@ test('waveAt names what the trace writes, from the P wave to diastole', () => {
   assert.deepEqual(seen, ['TP', 'P', 'PR', 'QRS', 'ST', 'T', 'TP']);
 });
 
+// ----------------------------------------------------------------------------- the leads of the back and of the right chest (step C3)
+
+/** One beat of a rhythm in the extra leads: { lead: { r, s, st, t } }, mV. */
+function extraBeat(rhythm) {
+  rhythm.ensure(4000);
+  const b = rhythm.beats[rhythm.indexAt(2500)], out = {};
+  const stAt = b.atMs + (b.qrsOffMs + b.waves.T.mu - 2 * b.waves.T.sigma) / 2;
+  const qrs = [];
+  for (let t = b.atMs + b.qrsOnMs - 15; t < b.atMs + b.qrsOffMs + 10; t++) qrs.push(rhythm.extraAt(t));
+  for (const l of EXTRA_LEADS) {
+    out[l] = { r: Math.max(...qrs.map((v) => v[l])), s: Math.min(...qrs.map((v) => v[l])), st: rhythm.valueAt(l, stAt), t: rhythm.valueAt(l, b.atMs + b.waves.T.mu) };
+  }
+  return out;
+}
+const occluded = (code, progress, timi = 0) => {
+  const r = new EcgRhythm(rules, { nodes, bpm: 75 });
+  r.setChanges(infarctChanges(rules, zonesOf(code), progress, timi), 0);
+  return extraBeat(r);
+};
+const BACK = ['V7', 'V8', 'V9'], RIGHT = ['V3R', 'V4R', 'V5R', 'V6R'];
+
+test('extra leads, normal: R that falls from V6 to V9 with an upright T, and rS that falls from V1 to V6R', () => {
+  const n = extraBeat(new EcgRhythm(rules, { nodes, bpm: 75 }));
+  const r = [rules.leads.V6.R, ...BACK.map((l) => n[l].r)], s = [rules.leads.V1.S, ...RIGHT.map((l) => n[l].s)];
+  for (let k = 1; k < r.length; k++) assert.ok(r[k] < r[k - 1], `R ${r}`);
+  for (let k = 1; k < s.length; k++) assert.ok(s[k] > s[k - 1], `S ${s}`);
+  for (const l of BACK) assert.ok(n[l].r > 4 * -n[l].s && n[l].t > 0.1, l);
+  for (const l of RIGHT) assert.ok(n[l].r > 0.04 && -n[l].s > 3 * n[l].r, l);
+  for (const l of EXTRA_LEADS) near(n[l].st, 0, 0.02, l);
+});
+
+test('extra leads: the beat of the file is the beat that is shown, and a file without them shows none', () => {
+  const r = new EcgRhythm(rules, { nodes, bpm: 60 });
+  const b = r.beats[r.indexAt(2500)], file = JSON.parse(ecgRaw).extraLeads.leads;
+  for (const l of EXTRA_LEADS) {
+    const seen = extraLeadsFrom(rules, Object.fromEntries(INDEPENDENT_LEADS.map((k) => [k, b.amp[k].R])))[l] + b.extra[l].R;
+    near(seen, file[l].R, 1e-9, l);
+  }
+  const without = JSON.parse(ecgRaw);
+  delete without.extraLeads;
+  const old = parseEcgRules(without);
+  assert.equal(old.extra, null);
+  assert.deepEqual(new EcgRhythm(old, { nodes, bpm: 60 }).extraAt(1000), {});
+  assert.deepEqual(new EcgRhythm(old, { nodes, bpm: 60 }).valuesAt(1000), r.valuesAt(1000), 'the twelve do not depend on them');
+});
+
+test('extra leads: a posterior infarct in V7-V9, that of the right ventricle in V3R-V6R, and neither without its zone', () => {
+  const rca = occluded('RCA', ACUTE), pda = occluded('PDA', ACUTE), lad = occluded('LAD', ACUTE), am = occluded('AM', ACUTE);
+  assert.deepEqual(zonesOf('RCA').filter((z) => !z.parent).map((z) => z.code).sort(), ['INFERIOR', 'POSTERIOR', 'RIGHT_VENTRICLE']);
+  for (const l of BACK) assert.ok(rca[l].st >= 0.05, `RCA ${l}: ${rca[l].st}`); // 0.5 mm, the threshold of these leads
+  for (const l of RIGHT) assert.ok(rca[l].st >= 0.05 && am[l].st >= 0.05, `${l}: RCA ${rca[l].st}, AM ${am[l].st}`);
+  assert.ok(rca.V4R.st >= 0.1, 'V4R shows the right ventricle best');
+  assert.ok(RIGHT.every((l) => rca.V4R.st >= rca[l].st - 1e-9));
+  for (const l of EXTRA_LEADS) assert.ok(Math.abs(pda[l].st) < 0.03, `PDA ${l}: ${pda[l].st}`);
+  for (const l of ['V8', 'V9', 'V4R', 'V5R', 'V6R']) assert.ok(lad[l].st < 0, `LAD ${l}: the mirror`);
+  const scar = occluded('RCA', 1);
+  for (const l of RIGHT) assert.ok(scar[l].r < 0.02 && scar[l].t < -0.1, `${l}: QS and an inverted T over the scar`);
+  for (const l of EXTRA_LEADS) near(occluded('RCA', 1, 3)[l].r, extraBeat(new EcgRhythm(rules, { nodes, bpm: 75 }))[l].r, 1e-9, 'TIMI 3');
+});
+
+test('extra leads: right bundle branch block high in V3R, left broad in V8, no P wave where a beat has none, no jump anywhere', () => {
+  const of = (key) => { const r = new EcgRhythm(rules, { nodes, bpm: 75 }); r.setCase(rules.cases.get(key), 0, { fresh: true }); return r; };
+  const rbbb = extraBeat(of('rbbb')), lbbb = extraBeat(of('lbbb'));
+  assert.ok(rbbb.V3R.r > 0.4 && rbbb.V8.s < -0.3 && lbbb.V8.r > 0.8 && lbbb.V3R.s < -0.6);
+  const vt = of('ventricular_tachycardia');
+  vt.ensure(3000);
+  const noP = vt.beats.filter((b) => INDEPENDENT_LEADS.every((l) => !b.amp[l].P)); // the atria go on beside it, with theirs
+  assert.ok(noP.length > 3);
+  for (const b of noP) for (const l of EXTRA_LEADS) assert.equal(b.extra[l].P, 0);
+  for (const kase of rules.cases.values()) {
+    const r = of(kase.key);
+    let last = r.extraAt(1000);
+    for (let t = 1002; t < 3500; t += 2) {
+      const now = r.extraAt(t);
+      for (const l of EXTRA_LEADS) assert.ok(Math.abs(now[l] - last[l]) < 0.3, `${kase.key} ${l} at ${t}`);
+      last = now;
+    }
+  }
+});
+
+test('extra leads: a short ischaemia of the RCA raises ST in V4R, then lets it go', () => {
+  const r = new EcgRhythm(rules, { nodes, bpm: 75 });
+  r.ensure(3000);
+  assert.ok(r.addIschaemia(zonesOf('RCA'), 1000));
+  const st = (at) => { r.ensure(at + 2000); const b = r.beats[r.indexAt(at)]; return r.valueAt('V4R', b.atMs + (b.qrsOffMs + b.waves.T.mu - 2 * b.waves.T.sigma) / 2); };
+  const { riseMs, holdMs, fallMs } = rules.ischaemia;
+  assert.ok(st(1000 + riseMs + holdMs / 2) > 0.05);
+  near(st(1000 + riseMs + holdMs + fallMs + 2500), 0, 0.02);
+});
+
 // ----------------------------------------------------------------------------- the reference for the C# mirror
 
 /** The cases of ecg.reference.json: beat events in, samples out (plan §6, "one answer on every platform"). */
@@ -588,13 +693,42 @@ const REFERENCE_CASES = [
   { name: 'the muscle changes in a beat', bpm: 75,
     ops: [{ op: 'changes', at: 1500, changes: [{ add: { ST: { V2: 0.2, V3: 0.25 }, T: [0, 0.1, -0.1] }, scale: { R: { V1: 0.5, II: 0.8 } } }] }],
     fromMs: 1203, stepMs: 8, count: 250 },
+  { name: 'an infarct of the LAD grows, then the flow comes back to TIMI 2', bpm: 75,
+    ops: [{ op: 'infarct', artery: 'LAD', progress: 0.6, timi: 0, at: 1500 }, { op: 'infarct', artery: 'LAD', progress: 0.9, timi: 1, at: 2300 },
+      { op: 'infarct', artery: 'LAD', progress: 0.9, timi: 2, at: 3100 }], fromMs: 1203, stepMs: 16, count: 200 },
+  { name: 'an infarct of the RCA', bpm: 75, ops: [{ op: 'infarct', artery: 'RCA', progress: 1, timi: 0, at: 900 }], fromMs: 1203, stepMs: 8, count: 110 },
+  { name: 'a tap on the LCX: a short ischaemia', bpm: 90, ops: [{ op: 'ischaemia', artery: 'LCX', at: 1500 }], fromMs: 1203, stepMs: 40, count: 300 },
+  ...['sinus_arrhythmia', 'sa_block', 'atrial_flutter', 'atrial_fibrillation', 'av_block_1', 'av_block_2_mobitz1', 'av_block_3', 'wpw', 'lbbb',
+    'ventricular_extrasystole_left', 'ventricular_bigeminy', 'ventricular_tachycardia', 'torsades', 'ventricular_fibrillation', 'hypertrophy_left',
+    'hypertrophy_both'].map((key) => (
+    { name: `the case ${key}, from the start`, bpm: 75, ops: [{ op: 'case', case: key, fresh: true, at: 1000 }], fromMs: 1003, stepMs: 20, count: 200 })),
+  { name: 'cases, a rate and taps, one after another', bpm: 75,
+    ops: [{ op: 'case', case: 'atrial_flutter', at: 1700 }, { op: 'tap', origin: 'ventricle_left', at: 3300 }, { op: 'rate', bpm: 110, at: 4400 },
+      { op: 'case', case: 'av_block_1', at: 6100 }, { op: 'tap', origin: 'atrial', at: 7900 }, { op: 'case', focus: 'junctional', at: 9500 },
+      { op: 'tap', origin: 'bundle_right', at: 11000 }, { op: 'case', case: null, at: 12700 }, { op: 'tap', origin: 'ventricle_right', at: 13900 }],
+    fromMs: 1203, stepMs: 25, count: 560 },
 ];
 
 const round = (v) => Math.round(v * 1e5) / 1e5 || 0;
+/** The reference has the extra leads at one sample of so many. */
+const EXTRA_EVERY = 4;
 
 function referenceOf(c) {
   const { rhythm, samples } = liveTrace(c);
   const last = c.fromMs + (c.count - 1) * c.stepMs;
+  // What the heart shows, from the beats as they are at the end: the C# mirror is checked on that too
+  const hearts = [];
+  for (let n = Math.floor(c.count / 2); n < c.count; n += Math.max(Math.floor(c.count / 24), 1)) {
+    const t = c.fromMs + n * c.stepMs, at = rhythm.heartAt(t), imp = rhythm.impulseAt(t);
+    const { marker, ring } = pointOf(nodes, imp, (origin) => (PLACE_ANCHORS[origin] ? anchors.get(PLACE_ANCHORS[origin]).position : null));
+    const wave = (e, chamber) => { const s = waveSource(rules, e, chamber); return [s.key, round(s.ms)]; };
+    hearts.push({
+      t, atria: at.atria.map((e) => round(e.ms)), ventricles: at.ventricles.map((e) => round(e.ms)), quiver: [at.atriaQuiver, at.ventriclesQuiver].map((q) => (q === null ? null : round(q))),
+      waves: [at.atria.map((e) => wave(e, 'atria')), at.ventricles.map((e) => wave(e, 'ventricles'))],
+      stage: imp.stage, wave: imp.wave, cycleMs: round(imp.cycleMs), heartMs: imp.heartMs === null ? null : round(imp.heartMs),
+      marker: marker ? [...marker.position.map(round), round(marker.strength)] : null, ring: ring ? round(ring.grow) : null,
+    });
+  }
   return {
     name: c.name,
     bpm: c.bpm,
@@ -605,7 +739,10 @@ function referenceOf(c) {
     beats: rhythm.beats
       .filter((b) => b.atMs + b.toMs >= c.fromMs && b.atMs + b.fromMs <= last)
       .map((b) => ({ atMs: round(b.atMs), origin: b.origin, rrMs: round(b.rrMs), ventricles: b.ventricles })),
+    hearts,
     leads: Object.fromEntries(STANDARD_LEADS.map((l) => [l, samples.map((s) => round(s.values[l]))])),
+    // The extra leads at every fourth sample, from the beats as they are at the end
+    extra: Object.fromEntries(EXTRA_LEADS.map((l) => [l, samples.filter((_, n) => n % EXTRA_EVERY === 0).map((s, n) => round(rhythm.valueAt(l, c.fromMs + n * EXTRA_EVERY * c.stepMs)))])),
   };
 }
 
@@ -616,6 +753,7 @@ test('ecg.reference.json is what the engine gives now: the C# mirror is checked 
     rules: 'heart.ecg.json',
     conduction: 'heart.conduction.json',
     leads: STANDARD_LEADS,
+    extraEvery: EXTRA_EVERY,
     cases: REFERENCE_CASES.map(referenceOf),
   };
   const text = `${JSON.stringify(fresh, null, 1)
@@ -628,8 +766,13 @@ test('ecg.reference.json is what the engine gives now: the C# mirror is checked 
     const s = saved.cases[k];
     assert.equal(s.name, c.name);
     assert.deepEqual(s.beats, c.beats, `${c.name}: the beats differ`);
+    assert.deepEqual(s.hearts, c.hearts, `${c.name}: the heart differs`);
     for (const lead of STANDARD_LEADS) {
       for (let n = 0; n < c.count; n++) near(s.leads[lead][n], c.leads[lead][n], 1e-5, `${c.name}, ${lead}, sample ${n}`);
+    }
+    for (const lead of EXTRA_LEADS) {
+      assert.equal(s.extra?.[lead].length, c.extra[lead].length, 'other leads: write the file again');
+      for (const [n, v] of c.extra[lead].entries()) near(s.extra[lead][n], v, 1e-5, `${c.name}, ${lead}, extra sample ${n}`);
     }
   }
 });

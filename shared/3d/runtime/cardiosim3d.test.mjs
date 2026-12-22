@@ -144,7 +144,7 @@ test('parseManifest reads heart.manifest.json: model, titles, default view and e
     assert.ok(MANIFEST_FILE_KEYS[key].includes(name), `${key}: ${name} is not a conventional name`);
   }
   assert.deepEqual(Object.keys(m.files).sort(),
-    ['anatomy', 'conduction', 'coronaries', 'ecg', 'healthy', 'hotspots', 'infarct', 'mask', 'territories', 'territoryAtlas']);
+    ['anatomy', 'conduction', 'coronaries', 'ecg', 'healthy', 'hotspots', 'hypertrophy', 'infarct', 'mask', 'territories', 'territoryAtlas']);
 });
 
 test('parseManifest rejects what is not a version-1 manifest and drops bad file entries', () => {

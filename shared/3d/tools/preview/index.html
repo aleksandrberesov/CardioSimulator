@@ -8,9 +8,14 @@
   Three.js preview of shared/3d/heart.glb and its sidecars, driven the way the app drives it,
   through shared/3d/runtime/cardiosim3d.js, with the ECG written by shared/3d/runtime/cardiosim-ecg.js.
 
+  It is also the page of the 3D heart in the Android app (Heart3DViewer.kt): Gradle copies it into the assets with the
+  runtime, and the app's WebView gives it an object `Android` (onLoaded, onError, onClose, loadConduction,
+  saveConduction). Everything then lies beside the page, Three.js included (`vendor/`), the preview's own things are
+  hidden, and "Edit pathway" appears. ?app=1 shows that in a browser, for a folder laid out as the assets are.
+
   The frame is the one proposed for the 3D window (plan Docs/plans/2026-12-3d-window-ecg-and-orchestra.md §5,
   step A1): the modes as tabs on top, two panes in the middle (the heart and the ECG, with a divider that can be
-  dragged; below 1100 px of width the ECG goes under the heart), and the settings in a bar at the bottom: on the
+  dragged; in a window taller than wide the ECG goes under the heart), and the settings in a bar at the bottom: on the
   left what runs the cycle, in the middle the controls of the mode, on the right what changes the view. A point
   runs along the conduction system on the heart while a second one writes the ECG at the same instant; both are
   read from one list of beat events. Pause holds both; a drag on the ECG moves both.
@@ -26,9 +31,9 @@
 
   Serve shared/ over HTTP (.claude/launch.json "3d-preview", launch.bat, or
   python -m http.server 8767 --directory shared) and open /3d/tools/preview/.
-  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|conduction|leads|acs|orchestra&view=anterior|...&cutaway=1&infarct=0.7
+  Query params: ?manifest=<url> or ?model=<url>, &mode=anatomy|conduction|leads|acs|orchestra&case=wpw&murmur=aortic_stenosis&view=anterior|...&cutaway=1&infarct=0.7
   &dark=1&lang=ru&coronary=LAD&occluded=RCA&dominance=left&timi=2&territories=1&bpm=75&play=1&beat=0&t=560 (ms into the cycle)
-  &ecg=1|12 (one lead or twelve) &lead=II &paper=25|50 &gain=5|10|20 &split=0.5
+  &ecg=1|12|x (one lead, twelve, or V7-V9 and V3R-V6R) &lead=II &paper=25|50 &gain=5|10|20 &split=0.5
   Console handle: window.cardiosim.set({...}) / .mode(...) / .view(...) / .anatomy(...) / .coronary(...) / .info().
 -->
 <style>
@@ -48,7 +53,7 @@
     margin: 0; height: 100%; background: var(--bg); color: var(--text); overflow: hidden;
     font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
   }
-  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
   button, select {
     font: inherit; color: var(--text); background: transparent; border: 1px solid var(--line);
     border-radius: 6px; padding: 3px 8px; cursor: pointer;
@@ -68,14 +73,13 @@
     border-bottom: 1px solid var(--line); min-height: 42px;
   }
   #title { align-self: center; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 240px; }
-  #modes { display: flex; gap: 2px; flex: 1; justify-content: center; flex-wrap: wrap; }
+  #modes { display: flex; gap: 2px; flex: 1; min-width: 0; justify-content: center; flex-wrap: wrap; }
   .tab {
     border: 0; border-bottom: 3px solid transparent; border-radius: 0; padding: 10px 14px 7px;
     font-weight: 600; color: var(--muted); white-space: nowrap;
   }
   .tab:hover:not(:disabled) { color: var(--text); border-bottom-color: var(--line); }
   .tab.on, .tab.on:hover { background: transparent; color: var(--accent); border-bottom-color: var(--accent); }
-  .tab .soon { font-size: 10px; font-weight: 600; margin-left: 5px; padding: 0 5px; border-radius: 8px; background: var(--track); color: var(--muted); }
   .topRight { display: flex; align-items: center; gap: 6px; }
 
   /* ---------------------------------------------------------------- middle: two panes */
@@ -124,16 +128,64 @@
   #bpm { width: 110px; }
   #infarct { width: 120px; }
   output { color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
-  .soonNote { color: var(--muted); font-style: italic; }
   /* a narrow window: the ECG goes under the heart, the mode's controls get a row of their own */
-  @media (max-width: 1100px) {
+  @media (max-width: 1100px), (pointer: coarse) and (max-width: 1500px) {
     #title { display: none; }
+    #modes { flex-wrap: nowrap; overflow-x: auto; justify-content: safe center; scrollbar-width: none; }
     .tab { padding: 9px 9px 6px; }
     #bottom { gap: 6px 10px; }
     .grp.view { margin-left: auto; }
     .grp.mode { order: 3; flex-basis: 100%; border: 0; border-top: 1px solid var(--line); padding: 6px 0 0; }
-    .grp.mode .lbl, .soonNote { display: none; }
+    .grp.mode .lbl { display: none; }
   }
+
+  /* a phone: the panes keep most of a low screen, the bar scrolls; only the word "draft" is left under the paper */
+  #bottom { max-height: 40vh; overflow-y: auto; box-sizing: border-box; }
+  @media (max-height: 560px) {
+    .ecgFoot { padding: 1px 10px; }
+    .ecgFoot > :not(.draft) { display: none; }
+    .tab { padding: 6px 9px 4px; }
+    #top { min-height: 34px; }
+    #phaseText, .ecgHead > .lbl { display: none; }
+    .ecgHead { padding: 2px 8px; }
+    #ecgNote { max-height: 2.9em; overflow-y: auto; }
+    #bottom { max-height: 34vh; padding: 3px 10px; }
+  }
+  @media (max-width: 560px) {
+    #top { padding: 0 4px; gap: 4px; }
+    .tab { padding: 9px 4px 6px; font-size: 12px; }
+    .topRight { gap: 2px; }
+    .grp.mode { order: 1; }
+    .grp.view { order: 2; margin-left: 0; border-top: 1px solid var(--line); padding-top: 6px; flex-basis: 100%; }
+    #anatomyCard { width: auto; left: 10px; max-height: 55%; }
+    .grp select { max-width: calc(100vw - 40px) !important; }
+    #phaseText, .ecgHead > .lbl { display: none; } /* the caption is over the heart as well */
+    .ecgHead, .ecgFoot { padding: 3px 8px; }
+    .ecgFoot > :not(.draft) { display: none; }
+    #bottom { max-height: 27vh; }
+  }
+  /* fingers: what is pressed is at least 34 px high */
+  @media (pointer: coarse) {
+    #bottom button, #bottom select, #bottom .chip, .flyout button, .flyout select, .ecgBar button, .ecgBar select, .topRight button, .topRight .chip {
+      min-height: 34px; min-width: 34px; padding: 5px 11px; box-sizing: border-box;
+    }
+    .chip { justify-content: center; }
+    input[type=range] { height: 34px; }
+    .flyout label.check { min-height: 34px; }
+    #divider { position: relative; }
+    #divider::after { content: ''; position: absolute; inset: -9px; z-index: 10; }
+    .pin { width: 28px; height: 28px; }
+    #anatomyCard .cardClose { min-width: 34px; min-height: 34px; margin: -6px -8px 0 0; }
+  }
+  .app #title, .app #langBtn, .app #infoBtn, .app #status.done { display: none; }
+  html:not(.app) .appOnly { display: none !important; }
+  #closeBtn { font-size: 18px; line-height: 1; border: 0; padding: 4px 10px; }
+  #hint {
+    position: absolute; top: 44px; left: 50%; transform: translateX(-50%); z-index: 9; max-width: 90%; text-align: center;
+    background: var(--accent); color: #fff; padding: 4px 14px; border-radius: 999px; font-size: 13px; pointer-events: none;
+  }
+  #hint:empty { display: none; }
+  #heartPane.editing #pins { display: none; } /* they would take the taps that place the path */
 
   .flyout {
     position: fixed; z-index: 40; background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
@@ -196,10 +248,27 @@
     font-size: 12px; font-weight: 600; white-space: nowrap;
   }
   .pinLabel.occluded { opacity: .7; }
+  /* the Orchestra: the ring at the place where a beat is born, and the places that can be tapped */
+  #ring { position: absolute; margin: -40px 0 0 -40px; width: 80px; height: 80px; border-radius: 50%; border: 4px solid #ffb028; box-sizing: border-box; pointer-events: none; z-index: 7; }
+  .pin.place { width: auto; min-width: 24px; padding: 0 5px; border-radius: 12px; background: #b9475a; }
+  #ecgNote .no { color: #a86a00; font-weight: 600; }
+  :root[data-theme="dark"] #ecgNote .no { color: #e3b341; }
 </style>
-<script type="importmap">
-{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-               "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/" } }
+<script>
+  // The app works offline and has every file beside the page; the preview takes the runtime from the repository
+  window.APP = 'Android' in window || new URLSearchParams(location.search).get('app') === '1';
+  document.documentElement.classList.toggle('app', APP);
+  {
+    const map = document.createElement('script');
+    map.type = 'importmap';
+    map.textContent = JSON.stringify({ imports: APP
+      ? { three: './vendor/build/three.module.js', 'three/addons/': './vendor/addons/', 'cardiosim/': './' }
+      : { three: 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js',
+        'three/addons/': 'https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/', 'cardiosim/': '../../runtime/' } });
+    document.currentScript.after(map);
+  }
+  // A module that is missing or does not parse stops the page before it can report anything itself
+  addEventListener('error', (e) => { if (e.target === window || e.target.tagName === 'SCRIPT') window.Android?.onError(); }, true);
 </script>
 </head>
 <body>
@@ -210,20 +279,23 @@
     <button class="tab" data-mode="conduction" data-t="tabConduction" data-tt="tabConductionFull">Conduction</button>
     <button class="tab" data-mode="leads" data-t="tabLeads" data-tt="tabLeadsFull">Leads</button>
     <button class="tab" data-mode="acs" data-t="tabAcs" data-tt="tabAcsFull">ACS</button>
-    <button class="tab" data-mode="orchestra" data-tt="tabOrchestraFull"><span data-t="tabOrchestra">Heart orchestra</span><span class="soon" data-t="soon">soon</span></button>
+    <button class="tab" data-mode="orchestra" data-t="tabOrchestra" data-tt="tabOrchestraFull">Murmur</button>
   </nav>
   <div class="topRight">
     <button id="langBtn" title="EN / RU">EN</button>
     <label class="chip" data-tt="darkTitle"><input id="dark" type="checkbox"><span>☾</span></label>
     <button id="infoBtn" data-flyout="infoFly" data-tt="infoTitle">ⓘ</button>
+    <button id="closeBtn" class="appOnly" data-tt="closeWindow">✕</button>
   </div>
 </header>
 
 <main id="main">
   <section id="heartPane">
     <div id="pins"></div>
+    <div id="ring" class="hidden"></div>
     <div id="markerDot" class="hidden"></div>
     <div id="phaseBanner" class="hidden"></div>
+    <div id="hint"></div>
     <div id="legend" class="hidden"></div>
     <div id="anatomyCard" class="hidden">
       <div class="cardHead">
@@ -245,6 +317,7 @@
       <span class="seg" id="ecgLayout">
         <button data-layout="1" data-t="oneLead">1 lead</button>
         <button data-layout="12" data-t="twelveLeads">12 leads</button>
+        <button data-layout="x" data-t="moreLeads" data-tt="moreLeadsTitle">Extra leads</button>
       </span>
       <span id="waveNow"></span>
       <span id="phaseText"></span>
@@ -296,6 +369,7 @@
       <button data-flyout="waveFly"><span data-t="waveSettings">Wave</span> ▾</button>
       <span class="lbl" id="cutPresetLabel">Section</span>
       <span class="grp" id="cutPresets"></span>
+      <button id="editPath" class="appOnly" data-t="editPath">Edit pathway</button>
     </div>
     <div class="grp" data-for="leads">
       <label class="chip"><input id="leadsScheme" type="checkbox"><span data-t="leadScheme">Lead scheme</span></label>
@@ -316,12 +390,13 @@
       <span id="occlusionText" class="hidden"></span>
     </div>
     <div class="grp" data-for="orchestra">
-      <span class="seg"><button disabled data-t="single">Single</button><button disabled data-t="continuous">Continuous</button></span>
-      <button disabled data-t="caseFlutter">Flutter</button>
-      <button disabled data-t="caseFibrillation">Fibrillation</button>
-      <button disabled data-t="caseExtrasystole">Extrasystole</button>
-      <button disabled data-t="caseHypertrophy">Hypertrophy</button>
-      <span class="soonNote" data-t="orchestraSoon">second release, after the clinician's sheet</span>
+      <span class="seg" id="tapHow" data-tt="tapHowTitle"><button data-v="single" data-t="single">Single</button><button data-v="continuous" data-t="continuous">Continuous</button></span>
+      <button data-flyout="placeFly" data-tt="placesTitle"><span data-t="places">Places</span> ▾</button>
+      <span class="lbl" data-t="caseLabel">Case</span>
+      <select id="case" style="width:auto;max-width:300px" data-tt="caseTitle"></select>
+      <label class="chip" data-tt="waveTitle"><input id="orchestraWave" type="checkbox" checked><span data-t="waveSettings">Wave</span></label>
+      <label class="chip" data-tt="soundTitle"><input id="sound" type="checkbox" checked><span>♪ <span data-t="sound">Sound</span></span></label>
+      <select id="murmur" style="width:auto;max-width:230px" data-tt="murmurTitle"></select>
     </div>
   </div>
 
@@ -342,6 +417,12 @@
     <option value="propagation" data-t="byWave">By wave</option>
     <option value="fiber" data-t="byFibres">By fibres</option>
   </select>
+</div>
+<div id="placeFly" class="flyout hidden">
+  <h3 data-t="placesImpulse">An impulse is born here</h3>
+  <div class="btns" id="placeBtns"></div>
+  <h3 data-t="placesArtery">A short ischaemia of its zone</h3>
+  <div class="btns" id="arteryBtns"></div>
 </div>
 <div id="cutFly" class="flyout hidden">
   <label class="check"><input id="cutaway" type="checkbox"> <span data-t="cutInHalf">Cut in half</span></label>
@@ -380,19 +461,30 @@ import {
   timiSeverity,
   occlusionEffect,
   isAnatomyPinShown,
+  normalizeConductionNodes,
   parseManifest,
   resolveViewState,
   upForViewDirection,
   zonesOfVessel,
-} from '../../runtime/cardiosim3d.js';
-import { EcgRhythm, STANDARD_LEADS, markerAt, parseEcgRules } from '../../runtime/cardiosim-ecg.js';
+} from 'cardiosim/cardiosim3d.js';
+import {
+  EXTRA_LEADS, EcgRhythm, ISCHAEMIA_SHOWN, STANDARD_LEADS, focusCase, heartWeights, infarctChanges, infarctStage, markerAt, parseEcgRules, pointOf, quiverWave,
+  regionOfTap, waveSource,
+} from 'cardiosim/cardiosim-ecg.js';
+import { HeartSoundSynth, heartSoundTrack, parseSounds } from 'cardiosim/cardiosim-sound.js';
 
 const $ = (id) => document.getElementById(id);
 const params = new URLSearchParams(location.search);
+const app = window.Android ?? {}; // absent in a browser
 
 // ---------------------------------------------------------------- labels (EN / RU)
 const L = {
   tabAnatomy: ['Anatomy', 'Анатомия'],
+  closeWindow: ['Close', 'Закрыть'],
+  editPath: ['Edit pathway', 'Изменить путь'],
+  editPathDone: ['Done', 'Готово'],
+  pathComplete: ['Pathway complete', 'Путь готов'],
+  tapPlace: ['Tap to place', 'Коснитесь места'],
   tabAnatomyFull: ['Anatomy of the heart', 'Анатомия сердца'],
   tabConduction: ['Conduction', 'Проводимость'],
   tabConductionFull: ['Conduction system', 'Проводящая система'],
@@ -400,15 +492,16 @@ const L = {
   tabLeadsFull: ['Lead diagram', 'Схема отведений'],
   tabAcs: ['ACS', 'ОКС'],
   tabAcsFull: ['Acute coronary syndrome', 'Острый коронарный синдром'],
-  tabOrchestra: ['Heart orchestra', 'Электрический оркестр сердца'],
-  tabOrchestraFull: ['Electrical orchestra of the heart: comes in the second release', 'Электрический оркестр сердца: во втором выпуске'],
-  soon: ['soon', 'скоро'],
+  tabOrchestra: ['Murmur', 'МурМур'],
+  tabOrchestraFull: ['Murmur: the electrical orchestra of the heart', 'МурМур: электрический оркестр сердца'],
   darkTitle: ['Dark background', 'Тёмный фон'],
   infoTitle: ['What the page has loaded', 'Что загружено'],
   dividerTitle: ['Drag to share the window between the heart and the ECG; double-click for half each', 'Потяните, чтобы поделить окно между сердцем и ЭКГ; двойной щелчок — поровну'],
   lead: ['Lead', 'Отведение'],
   oneLead: ['1 lead', '1 отведение'],
   twelveLeads: ['12 leads', '12 отведений'],
+  moreLeads: ['Extra leads', 'Доп. отведения'],
+  moreLeadsTitle: ['V7–V9 on the back and V3R–V6R on the right of the chest: the posterior wall and the right ventricle', 'V7–V9 на спине и V3R–V6R справа на груди: задняя стенка и правый желудочек'],
   paper: ['Paper', 'Лента'],
   mmPerS: ['mm/s', 'мм/с'],
   mmPerMv: ['mm/mV', 'мм/мВ'],
@@ -442,11 +535,27 @@ const L = {
   timiTitle: ['Flow in the artery (TIMI)', 'Кровоток в артерии (TIMI)'],
   single: ['Single', 'Одиночный'],
   continuous: ['Continuous', 'Непрерывный'],
-  caseFlutter: ['Flutter', 'Трепетание'],
-  caseFibrillation: ['Fibrillation', 'Фибрилляция'],
-  caseExtrasystole: ['Extrasystole', 'Экстрасистола'],
-  caseHypertrophy: ['Hypertrophy', 'Гипертрофия'],
-  orchestraSoon: ['second release, after the clinician\'s sheet', 'во втором выпуске, после листа врача'],
+  tapHowTitle: ['A tap on the heart: one beat, or the place keeps firing', 'Нажатие на сердце: один комплекс или место возбуждается снова и снова'],
+  places: ['Places', 'Места'],
+  placesTitle: ['The same as a tap on the heart', 'То же, что нажатие на сердце'],
+  placesImpulse: ['An impulse is born here', 'Здесь рождается импульс'],
+  placesArtery: ['A short ischaemia of its zone', 'Кратковременная ишемия её зоны'],
+  caseLabel: ['Case', 'Случай'],
+  caseTitle: ['Ready-made cases, from normal to WPW', 'Готовые случаи, от нормы до WPW'],
+  waveTitle: ['The wave of excitation over the heart', 'Волна возбуждения по сердцу'],
+  sound: ['Sound', 'Звук'],
+  soundTitle: ['The heart tones and the murmur', 'Тоны сердца и шум'],
+  murmurTitle: ['The murmur that is heard', 'Какой шум слышен'],
+  tapHint: ['Tap the heart: a node, a wall or a coronary artery.', 'Нажмите на сердце: узел, стенку или коронарную артерию.'],
+  noAtria: ['The atria flutter or fibrillate: an impulse of their own has no turn.', 'Предсердия трепещут или фибриллируют: их собственный импульс не проходит.'],
+  noVentricles: ['The ventricles do not answer single impulses in this case.', 'В этом случае желудочки не отвечают на отдельные импульсы.'],
+  noCase: ['This case has its own order of beats. Choose another case to add a beat.', 'В этом случае свой порядок комплексов. Чтобы добавить комплекс, выберите другой случай.'],
+  noVessel: ['A great vessel does not start an impulse.', 'Крупный сосуд не рождает импульс.'],
+  ischaemiaOf: ['Short ischaemia', 'Кратковременная ишемия'],
+  every: ['keeps firing', 'возбуждается снова и снова'],
+  normalFlow: ['Normal flow: no infarct on the ECG.', 'Кровоток нормальный: инфаркта на ЭКГ нет.'],
+  partialFlow: ['Partial flow (TIMI 2): ST depression without Q waves.', 'Частичный кровоток (TIMI 2): депрессия ST без зубца Q.'],
+  healthy: ['No infarct yet: move the slider.', 'Инфаркта пока нет: сдвиньте ползунок.'],
   beatTitle: ['The heart contracts while the cycle plays', 'Сердце сокращается при воспроизведении'],
   contraction: ['Contraction', 'Сокращения'],
   xray: ['X-ray', 'Просвечивание'],
@@ -457,8 +566,7 @@ const L = {
   anterior: ['Front', 'Спереди'], posterior: ['Back', 'Сзади'], left: ['Left', 'Слева'], right: ['Right', 'Справа'],
   superior: ['Top', 'Сверху'], inferior: ['Bottom', 'Снизу'], leadsView: ['Lead scheme', 'Схема отведений'],
   zoneLeads: ['Marked: the leads of the zone.', 'Отмечены отведения зоны.'],
-  notOnTwelve: ['not among the twelve (step C3)', 'не входят в двенадцать (шаг C3)'],
-  ecgNoInfarct: ['The ECG does not follow the infarct yet (step C2).', 'ЭКГ пока не меняется с инфарктом (шаг C2).'],
+  notOnTwelve: ['the button «Extra leads»', 'кнопка «Доп. отведения»'],
   dragHint: ['Drag the trace to move through the beat.', 'Тяните ленту, чтобы пройти по циклу.'],
   repolarisation: ['Repolarisation (T)', 'Реполяризация (T)'],
   diastole: ['Diastole', 'Диастола'],
@@ -502,22 +610,25 @@ const GUIDE = {
       'Choose the occluded artery, the supply type and the TIMI flow in the bar below, then press «▶ Develop infarct» or move the slider: the zone darkens and contracts less and less.',
       'Выберите в панели внизу закупоренную артерию, тип кровоснабжения и кровоток по TIMI, затем нажмите «▶ Развитие инфаркта» или сдвиньте ползунок: зона потемнеет и будет сокращаться всё слабее.'],
     ['On the ECG', 'На ЭКГ',
-      'The leads that look at the zone are marked. In the next step the trace will follow the artery and the stage of the infarct; for now it is sinus rhythm.',
-      'Отведения, которые смотрят на зону, отмечены. На следующем шаге лента будет следовать артерии и стадии инфаркта; пока это синусовый ритм.'],
+      'The leads that look at the zone are marked, and the trace follows the artery, the supply type, the flow and the stage: a tall T in the first minutes, then ST elevation, a Q wave and an inverted T. The leads on the other side show the mirror image. «Extra leads» shows the posterior wall (V7–V9) and the right ventricle (V3R–V6R).',
+      'Отведения, которые смотрят на зону, отмечены, и лента меняется вместе с артерией, типом кровоснабжения, кровотоком и стадией: высокий T в первые минуты, затем подъём ST, зубец Q и отрицательный T. Отведения с противоположной стороны показывают зеркальную картину. Заднюю стенку (V7–V9) и правый желудочек (V3R–V6R) показывает кнопка «Доп. отведения».'],
   ],
   orchestra: [
-    ['Coming in the second release', 'Во втором выпуске',
-      'Tap or «pluck» a region of the heart — a node, a bundle branch, the muscle or a coronary artery — and see where the impulse is born and how that beat looks on the ECG, as a single beat or a continuous one. Ready-made cases: flutter, fibrillation, extrasystole, hypertrophy.',
-      'Нажмите или «щипните» участок сердца — узел, ножку пучка Гиса, миокард или коронарную артерию — и увидите, где рождается импульс и как этот комплекс выглядит на ЭКГ, одиночно или непрерывно. Готовые случаи: трепетание, фибрилляция, экстрасистола, гипертрофия.'],
-    ['What it waits for', 'Чего ждёт',
-      'The list of regions and their answers signed by a clinician (plan §8, steps O1 and O2). The ECG engine can already write beats born in these places.',
-      'Списка участков и их ответов, подписанного врачом (план §8, шаги O1 и O2). Движок ЭКГ уже умеет писать комплексы, рождённые в этих местах.'],
+    ['What you can do', 'Что можно сделать',
+      'Tap the heart: the SA node, an atrium, the AV node, a bundle branch or the wall of a ventricle. An impulse is born there, a wave runs from it, and the ECG writes that beat. «Continuous» makes the place keep firing. A tap on a coronary artery gives a short ischaemia of its zone.',
+      'Нажмите на сердце: СА-узел, предсердие, АВ-узел, ножку пучка Гиса или стенку желудочка. Там родится импульс, от него пойдёт волна, а ЭКГ запишет этот комплекс. «Непрерывный» — место возбуждается снова и снова. Нажатие на коронарную артерию даёт кратковременную ишемию её зоны.'],
+    ['Ready-made cases', 'Готовые случаи',
+      'Choose a case below, from normal to WPW. In hypertrophy the heart opens and the wall is thicker.',
+      'Выберите случай внизу, от нормы до WPW. При гипертрофии сердце раскрывается, и видно, что стенка толще.'],
+    ['Sound', 'Звук',
+      'The first tone comes when the ventricles contract, the second at the end of the T wave. Choose a murmur to hear where between them it lies.',
+      'Первый тон — когда сокращаются желудочки, второй — в конце зубца T. Выберите шум, чтобы услышать, где между ними он находится.'],
   ],
 };
 
 // The set's entry point (asset-spec §10). ?model= opens a bare model the old way: sidecars beside it
 // by the conventional names, no manifest.
-const MANIFEST_URL = params.get('manifest') || (params.get('model') ? null : '../../heart.manifest.json');
+const MANIFEST_URL = params.get('manifest') || (params.get('model') ? null : APP ? 'heart.manifest.json' : '../../heart.manifest.json');
 let manifest = null;
 if (MANIFEST_URL) {
   try {
@@ -531,7 +642,7 @@ const BG = { light: '#f5f5f5', dark: '#0a0d11' };
 
 // ---------------------------------------------------------------- renderer, camera, lights (Heart3DDialog rig)
 const heartPane = $('heartPane');
-const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: !APP });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.localClippingEnabled = true;
 renderer.domElement.className = 'webgl';
@@ -585,9 +696,9 @@ resize();
 
 // ---------------------------------------------------------------- the frame: divider, narrow windows, flyouts
 const main = $('main');
-const narrow = matchMedia('(max-width: 1100px)');
-const syncNarrow = () => main.classList.toggle('stacked', narrow.matches);
-narrow.addEventListener('change', syncNarrow);
+// As in the Windows app: under the heart when two panes side by side would be too narrow, or taller than wide
+const syncNarrow = () => main.classList.toggle('stacked', main.clientWidth < 640 || main.clientWidth < 1.25 * main.clientHeight);
+new ResizeObserver(syncNarrow).observe(main);
 syncNarrow();
 
 let split = clamp(+(params.get('split') ?? 0.5) || 0.5, 0.25, 0.75);
@@ -709,10 +820,11 @@ try {
   gltf = await new GLTFLoader().loadAsync(MODEL);
 } catch (e) {
   $('status').textContent = `Could not load ${MODEL}: ${e.message}`;
+  app.onError?.();
   throw e;
 }
 
-const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg, territoriesJson, atlasImg, ecgJson] = await Promise.all([
+const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, maskImg, territoriesJson, atlasImg, ecgJson, hypertrophyJson] = await Promise.all([
   fetchOptionalJson('anatomy'),
   fetchOptionalJson('coronaries'),
   fetchOptionalJson('conduction'),
@@ -722,6 +834,7 @@ const [anatomyJson, coronariesJson, conductionJson, hotspotsJson, infarctImg, ma
   fetchOptionalJson('territories'),
   loadOptionalImage('territoryAtlas'),
   fetchOptionalJson('ecg'),
+  fetchOptionalJson('hypertrophy'),
 ]);
 
 const sidecars = {
@@ -735,6 +848,7 @@ const sidecars = {
   territories: territoriesJson,
   territoryTex: atlasImg ? imageToTexture(atlasImg.img, THREE.SRGBColorSpace) : null,
   territoryPixels: atlasImg ? imageToRgbaPixels(atlasImg.img) : null,
+  hypertrophy: hypertrophyJson,
   loadedSidecars,
 };
 
@@ -745,6 +859,8 @@ const caps = driver.capabilities;
 // ---------------------------------------------------------------- the ECG and the timeline of beats
 const ecgRules = parseEcgRules(ecgJson);
 const rhythm = new EcgRhythm(ecgRules, { nodes: driver.conductionNodes, bpm: 75, historyMs: 30000 });
+
+const sounds = parseSounds(ecgRules.sounds);
 
 // The point on the heart: a glow drawn over the view, so it shows through the muscle and above the pins
 let marker = null; // { position: [x, y, z], strength } while it is up
@@ -759,18 +875,31 @@ function placeMarker() {
   el.style.opacity = String(marker.strength);
 }
 
+/** The ring that spreads from the place where a beat is born. */
+let ring = null; // { position, grow }
+function placeRing() {
+  const el = $('ring');
+  const v = ring ? new THREE.Vector3(...ring.position).project(camera) : null;
+  el.classList.toggle('hidden', !v || v.z >= 1);
+  if (!v) return;
+  el.style.left = `${(v.x * 0.5 + 0.5) * paneW}px`;
+  el.style.top = `${(-v.y * 0.5 + 0.5) * paneH}px`;
+  el.style.transform = `scale(${0.25 + 1.1 * ring.grow})`;
+  el.style.opacity = String(1 - ring.grow);
+}
+
 // ---------------------------------------------------------------- camera presets & smooth orbit
 let orbitAnim = null;
 controls.addEventListener('start', () => { orbitAnim = null; });
 
-function frameView(nameOrDir, instant = false) {
+function frameView(nameOrDir, instant = false, share = 1) {
   const isLeads = nameOrDir === 'leads';
   const dirArr = Array.isArray(nameOrDir) ? nameOrDir
     : isLeads && state.nehbLeads ? NEHB_VIEW_DIRECTION
       : (VIEW_DIRECTIONS[nameOrDir] ?? VIEW_DIRECTIONS.anterior);
   const target = isLeads ? driver.leadsCentroid : driver.heartCentroid;
   const maxDim = isLeads ? driver.leadsMaxDim : driver.heartMaxDim;
-  const dist = maxDim * 1.6;
+  const dist = maxDim * 1.6 * share;
   const dir = new THREE.Vector3(...dirArr).normalize();
   const up = new THREE.Vector3(...upForViewDirection(dirArr));
 
@@ -876,15 +1005,34 @@ const state = {
   dominance: '',
   timi: DEFAULT_TIMI,
   territories: false,
-  showCard: true,
+  showCard: !APP, // the app opens with the heart alone, as in Windows
   ecgLayout: '1',
   ecgLead: ecgRules.available.includes('II') ? 'II' : ecgRules.available[0],
   paperSpeed: 25,
   gain: 10,
+  case: 'normal',         // the Orchestra: the case that plays,
+  tapHow: 'single',       // what a tap does,
+  focus: null,            // the place that keeps firing: { origin, place },
+  wave: true, sound: true, murmur: 'none',
+  said: '',               // the answer to the last tap, when it was refused
+  ischaemia: null,        // the artery that was tapped: { code, atMs }
+  walls: { left: 0, right: 0 }, // how thick the walls are now, on the way to what the case asks for
+  before: null,           // the rate and the cut to go back to after the mode
 };
+const orchestra = () => state.mode === 'orchestra';
+const caseNow = () => ecgRules.cases.get(state.case) ?? null;
+/** How far the short ischaemia has come, 0..1. */
+const ischaemiaLevel = () => (state.ischaemia ? rhythm.ischaemiaLevel(state.ischaemia, state.timeMs) : 0);
+const waveShown = () => state.wave;
 
 /** The state as the driver takes it: `beat` is the choice made for the mode that is up; the Orchestra shows the heart as Anatomy does. */
-const viewState = () => ({ ...state, mode: state.mode === 'orchestra' ? 'anatomy' : state.mode, beat: state.beat[beatKind()] ?? undefined });
+const viewState = () => ({
+  ...state, mode: orchestra() ? 'anatomy' : state.mode, beat: state.beat[beatKind()] ?? undefined,
+  ...(orchestra() ? {
+    wavefront: false, streamlines: false, territories: false, timi: DEFAULT_TIMI, // the waves of the mode are its own (driver.setWaves)
+    infarct: ISCHAEMIA_SHOWN * ischaemiaLevel(), occluded: state.ischaemia?.code ?? state.occluded, coronary: state.ischaemia?.code ?? '',
+  } : {}),
+});
 const beatKind = () => (state.mode === 'conduction' ? 'conduction' : 'other');
 
 function setDark(dark) {
@@ -899,6 +1047,8 @@ function setDark(dark) {
 
 function setMode(mode, { frame = true } = {}) {
   if (!MODES.includes(mode)) return;
+  if (mode !== 'conduction') setEditing(false);
+  $('modes').querySelector(`[data-mode="${mode}"]`)?.scrollIntoView({ inline: 'nearest', block: 'nearest' }); // a phone scrolls the tabs
   // The pins of the conduction system come up with its mode, and what was shown before comes back after it
   if (mode === 'conduction' && state.mode !== 'conduction') {
     state.groupBefore = state.anatomyGroup;
@@ -906,7 +1056,10 @@ function setMode(mode, { frame = true } = {}) {
   } else if (mode !== 'conduction' && state.mode === 'conduction' && state.anatomyGroup === 'conduction' && !state.anatomyKey) {
     showAnatomyGroup(state.groupBefore);
   }
+  const was = state.mode;
   state.mode = mode;
+  if (mode === 'orchestra' && was !== 'orchestra') enterOrchestra();
+  else if (was === 'orchestra' && mode !== 'orchestra') leaveOrchestra();
   closeCoronary();
   state.hotspot = null;
   state.leadsScheme = mode === 'leads' && caps.hasScaffold;
@@ -920,7 +1073,7 @@ function setMode(mode, { frame = true } = {}) {
     state.pathwayGlyph = false;
   } else {
     state.cutPreset = 'center';
-    state.cutaway = false;
+    state.cutaway = mode === 'orchestra' && !!caseNow()?.cut;
     state.pathwayGlyph = false;
   }
   if (!['anatomy', 'conduction'].includes(mode)) state.anatomyKey = ''; // the other modes open with their own guide
@@ -930,6 +1083,7 @@ function setMode(mode, { frame = true } = {}) {
   if (frame) {
     if (state.leadsScheme) frameView('leads');
     else if (mode === 'conduction') frameView(driver.cutViewDirection(state.cutPreset));
+    else if (mode === 'orchestra') frameCaseCut();
     else frameView('anterior');
   }
 }
@@ -1000,6 +1154,13 @@ function refreshCard() {
     $('cardSub').classList.add('hidden');
     const note = $('cardNote');
     note.textContent = '';
+    const kase = orchestra() ? caseNow() : null;
+    if (kase) {
+      $('cardTitle').textContent = ru ? kase.nameRu : kase.nameEn;
+      const p = document.createElement('p');
+      p.textContent = ru ? kase.aboutRu : kase.aboutEn;
+      note.append(p);
+    }
     for (const [hEn, hRu, pEn, pRu] of GUIDE[state.mode] ?? []) {
       const h = document.createElement('h4');
       h.textContent = ru ? hRu : hEn;
@@ -1085,28 +1246,255 @@ function syncOcclusion() {
 }
 
 /** The leads the ECG marks: those of the zone of the occluded artery, in the ACS mode. */
-const markedLeads = () => (state.mode === 'acs' && timiSeverity(state.timi) > 0 ? effectOf(state.occluded)?.affectedLeads ?? [] : []);
+const markedLeads = () => (orchestra() ? (state.ischaemia ? effectOf(state.ischaemia.code)?.affectedLeads ?? [] : []) : state.mode === 'acs' && timiSeverity(state.timi) > 0 ? effectOf(state.occluded)?.affectedLeads ?? [] : []);
+
+/** The changes of the waves by the infarct that is shown; none in the Orchestra, which has a healthy heart. */
+function infarctOnEcg() {
+  if (orchestra() || !(state.infarct > 0)) return [];
+  return infarctChanges(ecgRules, effectOf(state.occluded)?.zones ?? [], state.infarct, timiGrade(state.timi));
+}
+let infarctKey = '';
+/** The ECG follows the infarct: the beats to come while it runs, the whole trace while it is held. */
+function syncInfarctEcg() {
+  const key = orchestra() ? '' : [state.infarct.toFixed(3), state.occluded, state.dominance, state.timi].join();
+  if (key === infarctKey) return;
+  infarctKey = key;
+  rhythm.setChanges(infarctOnEcg(), state.timeMs);
+  if (!state.playing) rhythm.remake();
+  rhythmVersion++;
+  ecgDirty = true;
+}
+
+/** The areas of the side branches are inside the main zones: named only when there is no such zone. */
+const zonesToName = (zones) => (zones.some((z) => !z.parent) ? zones.filter((z) => !z.parent) : zones);
 
 function syncEcgNote() {
   const note = $('ecgNote');
+  const ru = state.lang === 'ru';
   note.textContent = '';
-  if (state.mode !== 'acs') {
-    note.classList.add('hidden');
+  const bold = (text, cls = '') => { const b = document.createElement('b'); b.textContent = text; b.className = cls; note.append(b, ' '); };
+  note.classList.toggle('hidden', state.mode !== 'acs' && !orchestra());
+  if (orchestra()) {
+    const kase = caseNow();
+    const place = state.focus ? ecgRules.origins.get(state.focus.origin) : null;
+    bold(place ? `${ru ? place.nameRu : place.nameEn}: ${tr('every')}` : (ru ? kase?.nameRu : kase?.nameEn) ?? '');
+    const played = place ? null : state.played;
+    if (state.ischaemia) note.append(`${tr('ischaemiaOf')}: ${coronaryName(state.ischaemia.code)} — ${markedLeads().join(', ')}. `);
+    if (played) note.append(`${ru ? played.beatRu : played.beatEn}. `);
+    if (state.said) bold(tr(state.said), 'no');
+    else if (!played && !state.ischaemia) note.append(tr('tapHint'));
     return;
   }
+  if (state.mode !== 'acs') return;
   const effect = effectOf(state.occluded);
   const leads = markedLeads();
   const shown = leads.filter((l) => STANDARD_LEADS.includes(l));
   const other = leads.filter((l) => !STANDARD_LEADS.includes(l));
-  if (effect) {
-    const zone = document.createElement('b');
-    zone.textContent = `${zoneNames(effect.zones)}: ${shown.join(', ') || '—'}`;
-    note.append(zone, ' ');
-  }
+  if (effect) bold(`${zoneNames(zonesToName(effect.zones))}: ${shown.join(', ') || '—'}`);
+  const grade = timiGrade(state.timi);
+  const stage = infarctStage(ecgRules, state.infarct);
+  if (grade === 3) note.append(`${tr('normalFlow')} `);
+  else if (!(state.infarct > 0)) note.append(`${tr('healthy')} `);
+  else if (grade === 2) note.append(`${tr('partialFlow')} `);
+  else if (stage) note.append(`${ru ? stage.nameRu : stage.nameEn}. `);
   if (shown.length) note.append(`${tr('zoneLeads')} `);
-  if (other.length) note.append(`${other.join(', ')} ${tr('notOnTwelve')}. `);
-  note.append(tr('ecgNoInfarct'));
-  note.classList.remove('hidden');
+  if (other.length) note.append(`${other.join(', ')}: ${tr('notOnTwelve')}. `);
+}
+
+// ---------------------------------------------------------------- the Orchestra («МурМур»): taps, cases, sound
+const PLACES = [
+  ['sinus', 'СА', 'SA', 'sa_node'], ['junctional', 'АВ', 'AV', 'av_node'], ['bundle_left', 'ЛН', 'LBB', 'left_bundle_branch'], ['bundle_right', 'ПН', 'RBB', 'right_bundle_branch'],
+];
+
+function enterOrchestra() {
+  state.before = { bpm: state.bpm, speed: state.speed };
+  state.said = '';
+  state.played = null;
+  state.ischaemia = null;
+  state.focus = null;
+  playCase(caseNow());
+}
+
+function leaveOrchestra() {
+  state.ischaemia = null;
+  state.focus = null;
+  driver.setWaves(null);
+  driver.muteConduction(null);
+  driver.setWalls(0, 0);
+  state.walls = { left: 0, right: 0 };
+  state.bpm = state.before?.bpm ?? 75;
+  playCase(null);
+}
+
+/** Plays a case (or a place that keeps firing) from now on: the beat in progress ends as it began. */
+function playCase(kase) {
+  state.ischaemia = null;
+  if (kase?.bpm) {
+    rhythm.bpm = kase.bpm;
+    if (kase.rate) state.bpm = clamp(kase.bpm, 40, 180);
+  } else {
+    rhythm.bpm = state.bpm;
+  }
+  rhythm.ensure(state.timeMs);
+  if (state.playing) {
+    rhythm.setCase(kase, state.timeMs);
+  } else {
+    // A held trace is written again, with a beat of the case under the point
+    rhythm.case = kase;
+    rhythm.reset(state.timeMs);
+  }
+  rhythmVersion++;
+  ecgDirty = true;
+}
+
+/** A hypertrophy is seen into the cut, where the apex lies further from the middle than from the front. */
+const frameCaseCut = () => (state.cutaway ? frameView(driver.cutViewDirection('center'), false, 1.15) : frameView('anterior'));
+
+function selectCase(key) {
+  if (!ecgRules.cases.has(key)) return;
+  const wasCut = !!caseNow()?.cut;
+  state.case = key;
+  state.focus = null;
+  state.said = '';
+  state.played = null;
+  state.ischaemia = null;
+  const kase = caseNow();
+  playCase(kase);
+  const cut = !!kase.cut;
+  if (cut !== state.cutaway || cut !== wasCut) {
+    state.cutPreset = 'center';
+    state.cutaway = cut;
+    frameCaseCut();
+  }
+  syncUI();
+  apply();
+  refreshCard();
+  syncEcgNote();
+}
+
+/** What a tap on the heart does, or a press on a place in the list: `region` is regionOfTap(), `place` where it was. */
+function tapRegion(region, place = null) {
+  if (!region) return;
+  state.said = '';
+  if (region.kind === 'vessel') { state.said = 'noVessel'; syncEcgNote(); return; }
+  if (region.kind === 'artery') {
+    const effect = effectOf(region.code);
+    rhythm.ensure(state.timeMs + 1000);
+    if (!effect || !rhythm.addIschaemia(effect.zones, state.timeMs)) return;
+    state.ischaemia = { code: region.code, atMs: state.timeMs };
+    state.played = null;
+    state.cutaway = false;
+  } else {
+    const why = rhythm.case && state.focus ? null : rhythm.tapRefusal(region.origin);
+    if (why) { state.said = { atria: 'noAtria', ventricles: 'noVentricles', case: 'noCase' }[why]; syncEcgNote(); return; }
+    state.played = ecgRules.origins.get(region.origin);
+    if (state.tapHow === 'continuous') {
+      state.focus = { origin: region.origin, place };
+      playCase(focusCase(region.origin, place));
+    } else {
+      rhythm.play(region.origin, state.timeMs, place);
+    }
+  }
+  rhythmVersion++;
+  startSound();
+  setPlaying(true);
+  syncUI();
+  apply();
+  syncEcgNote();
+}
+
+function setTapHow(how) {
+  state.tapHow = how;
+  if (how === 'single' && state.focus) { state.focus = null; state.played = null; playCase(caseNow()); }
+  syncUI();
+  syncEcgNote();
+}
+
+let wallsReady = false;
+/** The walls grow to what the case asks for, in half a second. -> whether they are still on the way. */
+function growWalls(dt) {
+  const want = (orchestra() && caseNow()?.wall) || { left: 0, right: 0 };
+  if (want.left === state.walls.left && want.right === state.walls.right) return false;
+  for (const side of ['left', 'right']) {
+    const d = want[side] - state.walls[side];
+    state.walls[side] = Math.abs(d) < dt * 2 ? want[side] : state.walls[side] + Math.sign(d) * dt * 2;
+  }
+  driver.setWalls(state.walls.left, state.walls.right);
+  pinsMovedAt = '';
+  return true;
+}
+
+function populateOrchestra() {
+  const ru = state.lang === 'ru';
+  const sel = $('case');
+  sel.innerHTML = '';
+  for (const g of ecgRules.caseGroups) {
+    const og = document.createElement('optgroup');
+    og.label = ru ? g.nameRu : g.nameEn;
+    for (const c of ecgRules.cases.values()) {
+      if (c.group !== g.key) continue;
+      const o = document.createElement('option');
+      o.value = c.key;
+      o.textContent = ru ? c.nameRu : c.nameEn;
+      og.append(o);
+    }
+    sel.append(og);
+  }
+  $('murmur').innerHTML = '';
+  for (const m of sounds?.murmurs ?? []) {
+    const o = document.createElement('option');
+    o.value = m.key;
+    o.textContent = ru ? m.nameRu : m.nameEn;
+    $('murmur').append(o);
+  }
+  $('placeBtns').innerHTML = '';
+  for (const o of ecgRules.origins.values()) {
+    if (!o.place) continue;
+    const b = document.createElement('button');
+    b.textContent = ru ? o.nameRu : o.nameEn;
+    b.addEventListener('click', () => tapRegion({ kind: 'place', origin: o.key }));
+    $('placeBtns').append(b);
+  }
+  $('arteryBtns').innerHTML = '';
+  for (const code of driver.coronaryCodes()) {
+    if (!zonesOfVessel(driver.territoryZones, driver.coronaries, code).length) continue;
+    const b = document.createElement('button');
+    b.textContent = code;
+    b.title = coronaryName(code);
+    b.addEventListener('click', () => tapRegion({ kind: 'artery', code }));
+    $('arteryBtns').append(b);
+  }
+}
+
+// The sound runs a little ahead of the picture, in short blocks, and is put right when the two drift apart
+const audio = { ctx: null, synth: null, at: 0, timeMs: 0, speed: 0, murmur: '' };
+const SOUND_AHEAD_S = 0.15, SOUND_BLOCK_S = 0.05;
+function startSound() {
+  if (!sounds || !state.sound || !orchestra()) return;
+  audio.ctx ??= new AudioContext();
+  audio.synth ??= new HeartSoundSynth(sounds, audio.ctx.sampleRate);
+  if (audio.ctx.state === 'suspended') audio.ctx.resume();
+}
+function pumpSound() {
+  const { ctx, synth } = audio;
+  if (!ctx || !state.playing || !state.sound || !orchestra()) return;
+  if (audio.murmur !== state.murmur) { audio.murmur = state.murmur; synth.setMurmur(state.murmur); }
+  if (audio.at < ctx.currentTime + 0.01) audio.at = ctx.currentTime + 0.03;
+  const due = state.timeMs + (audio.at - ctx.currentTime) * 1000 * state.speed;
+  if (Math.abs(audio.timeMs - due) > 60 * state.speed || audio.speed !== state.speed) { audio.timeMs = due; audio.speed = state.speed; }
+  while (audio.at < ctx.currentTime + SOUND_AHEAD_S) {
+    const blockMs = SOUND_BLOCK_S * 1000 * state.speed;
+    rhythm.ensure(audio.timeMs + blockMs);
+    const track = heartSoundTrack(rhythm, sounds, audio.timeMs - 300, audio.timeMs + blockMs);
+    const buffer = ctx.createBuffer(1, Math.round(SOUND_BLOCK_S * ctx.sampleRate), ctx.sampleRate);
+    synth.render(buffer.getChannelData(0), track, audio.timeMs, state.speed);
+    const node = ctx.createBufferSource();
+    node.buffer = buffer;
+    node.connect(ctx.destination);
+    node.start(audio.at);
+    audio.at += buffer.duration;
+    audio.timeMs += buffer.duration * 1000 * state.speed;
+  }
 }
 
 // ---------------------------------------------------------------- coronary branches
@@ -1187,31 +1575,119 @@ function populateCoronaries() {
 
 /** The branch under the pointer (pane coordinates): the exact pixel first, then a few around it (the tubes are thin). */
 function pickCoronaryAt(x, y) {
+  const reach = !finger ? 1 : orchestra() ? 1.5 : 2.5; // a finger is wide, the branches are thin; beside them lies the wall
   for (const [dx, dy] of [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4], [3, 3], [-3, -3], [3, -3], [-3, 3]]) {
-    raycaster.setFromCamera({ x: ((x + dx) / paneW) * 2 - 1, y: -((y + dy) / paneH) * 2 + 1 }, camera);
+    raycaster.setFromCamera({ x: ((x + dx * reach) / paneW) * 2 - 1, y: -((y + dy * reach) / paneH) * 2 + 1 }, camera);
     const code = driver.pickCoronary(raycaster, state.xray);
     if (code) return code;
   }
   return null;
 }
 
+/** A tap on the heart in the Orchestra: a coronary artery close to the pointer first, else what lies under it. */
+function tapPane(x, y) {
+  const code = pickCoronaryAt(x, y);
+  raycaster.setFromCamera({ x: (x / paneW) * 2 - 1, y: -(y / paneH) * 2 + 1 }, camera);
+  const hit = driver.tapAt(raycaster, state.xray);
+  tapRegion(regionOfTap(code ? { artery: code } : hit), hit?.point ?? null);
+}
+
 let pressedAt = null;
+let finger = false; // the last press was not of a mouse
 renderer.domElement.addEventListener('pointerdown', (e) => {
-  pressedAt = e.button === 0 ? [e.clientX, e.clientY] : null;
+  finger = e.pointerType !== 'mouse';
+  pressedAt = e.button === 0 && e.isPrimary ? [e.clientX, e.clientY] : null; // two fingers are no tap
 });
 renderer.domElement.addEventListener('pointerup', (e) => {
   const from = pressedAt;
   pressedAt = null;
-  if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 4) return; // a drag turns the model
+  if (!from || Math.hypot(e.clientX - from[0], e.clientY - from[1]) > (finger ? 9 : 4)) return; // a drag turns the model
   const r = renderer.domElement.getBoundingClientRect();
+  if (editing) { placeNode(e.clientX - r.left, e.clientY - r.top); return; }
+  if (orchestra()) { tapPane(e.clientX - r.left, e.clientY - r.top); return; }
   const code = pickCoronaryAt(e.clientX - r.left, e.clientY - r.top);
   if (code || state.coronary) selectCoronary(code ?? '', { orbit: false });
 });
 
+// ---------------------------------------------------------------- "Edit pathway" (the app): a path placed by hand
+// The model has a conduction system of its own. A path with all its stages placed is shown instead of it in the
+// conduction mode, and the point runs along it; leaving the editor earlier goes back to the one of the model.
+let editing = false;
+let placed = APP ? normalizeConductionNodes(app.loadConduction?.() ?? '') : [];
+let pathParts = null;
+const isPathPlaced = () => placed.length > 0 && placed.length === driver.conductionNodes.length;
+/** The nodes the point runs along. */
+const pathNodes = () => (!editing && isPathPlaced() ? placed : driver.conductionNodes);
+
+function makePathParts() {
+  const size = driver.heartMaxDim;
+  const gold = new THREE.MeshStandardMaterial({ color: 0xf2bf26, emissive: 0x73540d, roughness: 0.35, metalness: 0.25,
+    transparent: true, depthTest: false }); // between its points the path runs inside the wall
+  const ball = new THREE.SphereGeometry(size * 0.02, 14, 14);
+  const dots = driver.conductionNodes.map(() => new THREE.Mesh(ball, gold));
+  const tube = new THREE.Mesh(new THREE.BufferGeometry(), gold);
+  for (const part of [...dots, tube]) part.renderOrder = 3;
+  scene.add(...dots, tube);
+  return { dots, tube, radius: size * 0.0075 };
+}
+
+/** Puts the placed path where the beating heart has taken it. */
+function posePath() {
+  const shown = state.mode === 'conduction' && (editing || isPathPlaced());
+  if (!shown && !pathParts) return;
+  pathParts ??= makePathParts();
+  const { dots, tube, radius } = pathParts;
+  const places = shown ? placed.map((n) => new THREE.Vector3(...driver.movedPoint(n.anchor))) : [];
+  dots.forEach((dot, i) => { dot.visible = i < places.length; if (dot.visible) dot.position.copy(places[i]); });
+  tube.visible = places.length > 1;
+  if (tube.visible) {
+    tube.geometry.dispose();
+    tube.geometry = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(places), 48, radius, 6);
+  }
+  if (shown) for (const mesh of driver.meshesByRole.conduction) mesh.visible = false;
+}
+
+function setEditing(on) {
+  if (on === editing) return;
+  editing = on;
+  if (editing) {
+    placed = [];
+    setPlaying(false);
+  } else if (!isPathPlaced()) {
+    placed = [];
+    app.saveConduction?.('[]');
+  }
+  $('editPath').textContent = tr(editing ? 'editPathDone' : 'editPath');
+  $('editPath').classList.toggle('on', editing);
+  heartPane.classList.toggle('editing', editing);
+  sayHint();
+  apply();
+}
+
+function sayHint() {
+  const stages = driver.conductionNodes, next = stages[placed.length];
+  $('hint').textContent = !editing ? '' : !next ? tr('pathComplete')
+    : `${tr('tapPlace')}: ${state.lang === 'ru' ? next.labelRu : next.labelEn} (${placed.length + 1}/${stages.length})`;
+}
+
+function placeNode(x, y) {
+  const next = driver.conductionNodes[placed.length];
+  if (!next) return;
+  raycaster.setFromCamera({ x: (x / paneW) * 2 - 1, y: -(y / paneH) * 2 + 1 }, camera);
+  const [hit] = raycaster.intersectObjects(driver.visibleHeartMeshes(), false);
+  if (!hit) return;
+  placed.push({ ...next, anchor: hit.point.toArray() });
+  if (isPathPlaced()) app.saveConduction?.(JSON.stringify(placed));
+  sayHint();
+  posePath();
+}
+$('editPath').addEventListener('click', () => setEditing(!editing));
+$('closeBtn').addEventListener('click', () => app.onClose?.());
+
 // ---------------------------------------------------------------- the cycle: one clock for the heart and the ECG
 function setPlaying(on) {
   state.playing = !!on;
-  if (state.playing) state.live = true;
+  if (state.playing) { state.live = true; startSound(); }
   $('playBtn').textContent = tr(state.playing ? 'pause' : 'play');
   $('playBtn').classList.toggle('on', state.playing);
   syncHeart();
@@ -1222,23 +1698,33 @@ function setPlaying(on) {
 function resetCycle() {
   state.timeMs = 0;
   state.live = false;
-  rhythm.bpm = state.bpm;
+  state.ischaemia = null;
+  if (!orchestra() || rateRange()) rhythm.bpm = state.bpm;
   rhythm.reset(0);
   rhythmVersion++;
   setPlaying(false);
   apply();
 }
 
+/** The rates that can be set: those of the case in the Orchestra (null: it has none of its own), else all. */
+function rateRange() {
+  if (!orchestra() || state.focus) return [40, 180];
+  const kase = caseNow();
+  return kase ? kase.rate && [Math.max(kase.rate[0], 40), Math.min(kase.rate[1], 180)] : [40, 180];
+}
+
 /** The rate: a running trace takes it from the next beat on; a held one is written again at it. */
 function setRate(bpm) {
-  state.bpm = clamp(Math.round(bpm), 40, 180);
+  const range = rateRange();
+  if (!range) return;
+  state.bpm = clamp(Math.round(bpm), ...range);
   $('bpm').value = state.bpm;
   $('bpm_out').textContent = `${state.bpm} ${tr('perMin')}`;
   if (state.playing) {
     rhythm.setRate(state.bpm, state.timeMs);
   } else {
     const imp = rhythm.impulseAt(state.timeMs);
-    const local = imp ? Math.min(imp.localMs, 60000 / state.bpm - 1) : 0;
+    const local = imp?.beat ? Math.min(imp.localMs, 60000 / state.bpm - 1) : 0;
     rhythm.bpm = state.bpm;
     rhythm.reset(state.timeMs - local);
   }
@@ -1254,21 +1740,61 @@ function syncHeart() {
   const imp = rhythm.impulseAt(state.timeMs);
   lastImpulse = imp;
   if (!imp) return '';
-  // a beat born in the muscle has no point on the path; its own wave comes with the Orchestra (step O2)
   const heartMs = imp.heartMs ?? imp.localMs;
   state.cycleTimeMs = heartMs;
   const live = state.live && caps.hasConduction;
+  if (orchestra()) return syncOrchestraHeart(imp, heartMs, live);
   const { phaseText } = driver.updateConduction(heartMs, imp.cycleMs, live, state.lang);
   if (driver.pulseMesh) driver.pulseMesh.visible = false; // the point below stands in for the driver's own
-  const places = driver.conductionNodes.map((n) => ({ ...n, anchor: driver.movedPoint(n.anchor) }));
+  const places = pathNodes().map((n) => ({ ...n, anchor: driver.movedPoint(n.anchor) }));
   const m = live ? markerAt(places, imp.heartMs, imp.beat.timing) : null;
   marker = m && m.strength > 0.02 ? m : null;
+  ring = null;
   placeMarker();
-  $('phaseText').textContent = live ? phaseText : '';
-  $('waveNow').textContent = live ? imp.wave.replace('TP', '') : '';
-  $('phaseBanner').textContent = phaseText;
-  $('phaseBanner').classList.toggle('hidden', !live || !phaseText);
+  placeRing();
+  posePath();
+  sayPhase(live ? phaseText : '', live ? imp.wave.replace('TP', '') : '');
   return phaseText;
+}
+
+function sayPhase(phase, wave) {
+  $('phaseText').textContent = phase;
+  $('waveNow').textContent = wave;
+  $('phaseBanner').textContent = phase;
+  $('phaseBanner').classList.toggle('hidden', !phase);
+}
+
+/** The heart of the Orchestra: the atria and the ventricles each by their own beats, the waves from where those are born. */
+function syncOrchestraHeart(imp, heartMs, live) {
+  const at = rhythm.heartAt(state.timeMs);
+  const sources = (chamber) => (live && waveShown() ? at[chamber].map((e) => waveSource(ecgRules, e, chamber)) : []);
+  const kase = rhythm.case;
+  driver.setWaves({
+    atria: sources('atria'), ventricles: sources('ventricles'), tMs: state.timeMs, light: quiverWave,
+    quiver: live && waveShown() ? { atria: at.atriaQuiver === null ? null : kase?.atria, ventricles: at.ventriclesQuiver === null ? null : kase?.ventricles } : null,
+  });
+  // The conduction system glows for a beat that runs through it, as far as that beat comes
+  driver.muteConduction({ left: /_right/i, right: /_left/i }[imp.origin?.ventricles] ?? null);
+  const av = driver.conductionNodes.find((n) => n.key === 'av')?.arrivalMs ?? 100;
+  const lit = live && !!imp.beat && imp.heartMs !== null && (imp.beat.ventricles || imp.heartMs <= av + 60);
+  driver.updateConduction(heartMs, imp.cycleMs, lit, state.lang);
+  if (driver.pulseMesh) driver.pulseMesh.visible = false;
+  if (live) driver.poseHeart(heartWeights(at, (u) => driver.beatWeightsAt(u)));
+  const places = driver.conductionNodes.map((n) => ({ ...n, anchor: driver.movedPoint(n.anchor) }));
+  const placed = live ? pointOf(places, imp, (origin) => driver.placeOf(origin)) : { marker: null, ring: null };
+  marker = placed.marker?.strength > 0.02 ? placed.marker : null;
+  ring = placed.ring;
+  placeMarker();
+  placeRing();
+  const ru = state.lang === 'ru';
+  const phase = !live ? '' : imp.beat ? (ru ? imp.origin.beatRu : imp.origin.beatEn) : (ru ? caseNow()?.nameRu : caseNow()?.nameEn) ?? '';
+  sayPhase(phase, live ? imp.wave.replace('TP', '') : '');
+  if (state.ischaemia) {
+    if (state.timeMs > state.ischaemia.atMs && ischaemiaLevel() <= 0) { state.ischaemia = null; syncEcgNote(); queueMicrotask(apply); }
+    else driver.setInfarctProgress(ISCHAEMIA_SHOWN * ischaemiaLevel(), 1);
+  }
+  posePath();
+  return phase;
 }
 
 function setInfarctPlaying(on) {
@@ -1291,6 +1817,7 @@ function syncInfarctButton() {
 
 let infoDirty = true;
 function apply() {
+  syncInfarctEcg();
   driver.apply(viewState(), camera);
   if (state.coronary && !driver.last.coronary) { // the view that is up has no branches
     closeCoronary();
@@ -1314,9 +1841,12 @@ let ecgView = null; // the geometry of the last drawing: for dragging
 const ecgColumns = { key: '', tx: [], v: [] };
 let rhythmVersion = 0;
 
+/** The leads of the rows at an instant, mV. */
+const ecgValuesAt = (tMs) => (state.ecgLayout === 'x' ? rhythm.extraAt(tMs) : rhythm.valuesAt(tMs));
+
 /** Rows, scale and sweep of the ECG pane for its size. One millimetre of paper is `mm` pixels. */
 function ecgGeometry(w, h) {
-  const rows = state.ecgLayout === '12' ? ecgRules.available : [state.ecgLead];
+  const rows = state.ecgLayout === '12' ? ecgRules.available : state.ecgLayout === 'x' ? EXTRA_LEADS : [state.ecgLead];
   const labelW = rows.length > 1 ? 38 : 44;
   const rowMm = Math.max(8, 1.3 * state.gain);
   const mm = rows.length > 1
@@ -1398,7 +1928,7 @@ function drawEcg() {
   const cursorX = g.labelW + pos / g.msPerPx;
   const gapPx = 14;
   const oldest = rhythm.beats[0]?.atMs ?? 0;
-  const cacheKey = `${W}|${g.plotW}|${rhythmVersion}`;
+  const cacheKey = `${W}|${g.plotW}|${rhythmVersion}:${state.ecgLayout === 'x'}`;
   if (ecgColumns.key !== cacheKey) Object.assign(ecgColumns, { key: cacheKey, tx: [], v: [] });
   const columns = [];
   for (let x = 0, k = 0; x <= g.plotW; x += 1, k++) {
@@ -1407,7 +1937,7 @@ function drawEcg() {
     const ahead = x * g.msPerPx - pos; // > 0: ahead of the point, the last sweep
     const erased = ahead > 0 && ahead < gapPx * g.msPerPx;
     if (erased || tx < oldest) { columns.push(null); continue; }
-    if (ecgColumns.tx[k] !== tx) { ecgColumns.tx[k] = tx; ecgColumns.v[k] = rhythm.valuesAt(tx); }
+    if (ecgColumns.tx[k] !== tx) { ecgColumns.tx[k] = tx; ecgColumns.v[k] = ecgValuesAt(tx); }
     columns.push({ x: g.labelW + x, v: ecgColumns.v[k] });
   }
   ctx.strokeStyle = col.ink;
@@ -1430,7 +1960,7 @@ function drawEcg() {
 
   // the writing point, at the instant the heart shows
   if (t >= oldest) {
-    const now = rhythm.valuesAt(t);
+    const now = ecgValuesAt(t);
     g.rows.forEach((lead, k) => {
       const y = baseOf(k) - now[lead] * mvPx;
       const r = g.rows.length > 1 ? 3 : 5;
@@ -1514,8 +2044,6 @@ function updatePins(forceOcclusion = false) {
   pinsHost.innerHTML = '';
   shownPins = [];
   if (!state.showPins || (!caps.hasAnatomyPins && !caps.hasHotspots)) return;
-  if (state.mode === 'orchestra') return;
-
   const grp = ANATOMY_GROUPS.find((g) => g.key === state.anatomyGroup) ?? ANATOMY_GROUPS[0];
   const camPos = camera.position;
   const camDir = new THREE.Vector3();
@@ -1565,6 +2093,18 @@ function updatePins(forceOcclusion = false) {
       els.push(lbl);
     }
   };
+
+  if (orchestra()) {
+    for (const [origin, ru, en, key] of PLACES) {
+      const anchor = driver.anatomyAnchors.get(key);
+      const o = ecgRules.origins.get(origin);
+      if (!anchor || !o) continue;
+      renderPin(anchor.position, state.lang === 'ru' ? ru : en, state.lang === 'ru' ? o.nameRu : o.nameEn, `o:${origin}`, false,
+        () => tapRegion({ kind: 'place', origin }), true);
+      shownPins[shownPins.length - 1]?.els[0].classList.add('place');
+    }
+    return;
+  }
 
   if (caps.hasAnatomyPins) {
     grp.structures.forEach((st, i) => {
@@ -1706,6 +2246,7 @@ function setLang(lang) {
   populateCutPresets();
   populateCoronaries();
   populateOccluded();
+  populateOrchestra();
   refreshCard();
   syncUI();
   syncHeart();
@@ -1735,6 +2276,11 @@ $('pathwayGlyph').addEventListener('change', (e) => { state.pathwayGlyph = e.tar
 $('wavefront').addEventListener('change', (e) => { state.wavefront = e.target.checked; apply(); });
 $('streamlines').addEventListener('change', (e) => { state.streamlines = e.target.checked; apply(); });
 $('beat').addEventListener('change', (e) => { state.beat[beatKind()] = e.target.checked; apply(); });
+$('case').addEventListener('change', (e) => selectCase(e.target.value));
+$('orchestraWave').addEventListener('change', (e) => { state.wave = e.target.checked; apply(); });
+$('sound').addEventListener('change', (e) => { state.sound = e.target.checked; startSound(); syncUI(); });
+$('murmur').addEventListener('change', (e) => { state.murmur = e.target.value; startSound(); });
+for (const b of $('tapHow').querySelectorAll('button')) b.addEventListener('click', () => setTapHow(b.dataset.v));
 $('wavefrontScheme').addEventListener('change', (e) => { state.wavefrontScheme = e.target.value; apply(); });
 $('streamlineOrientation').addEventListener('change', (e) => { state.streamlineOrientation = e.target.value; apply(); });
 
@@ -1835,6 +2381,7 @@ if (!caps.hasScaffold) $('leadsScheme').disabled = true;
 for (const [id, has] of [['extraLeads', caps.hasExtraLeads], ['nehbLeads', caps.hasNehbLeads]]) {
   if (!has) $(id).parentElement.classList.add('hidden');
 }
+if (!ecgRules.extra) $('ecgLayout').querySelector('[data-layout="x"]').disabled = true;
 if (ecgRules.available.length < STANDARD_LEADS.length) $('ecgLayout').querySelector('[data-layout="12"]').disabled = true;
 $('ecgDraft').classList.toggle('hidden', ecgRules.status !== 'draft');
 
@@ -1847,8 +2394,17 @@ function syncUI() {
   $('showCard').checked = state.showCard;
   $('coronary').value = state.coronary;
   syncOcclusion();
+  const range = rateRange();
+  $('bpm').disabled = !range;
+  [$('bpm').min, $('bpm').max] = range ?? [40, 180];
   $('bpm').value = state.bpm;
-  $('bpm_out').textContent = `${state.bpm} ${tr('perMin')}`;
+  $('bpm_out').textContent = range ? `${state.bpm} ${tr('perMin')}` : '—';
+  $('case').value = state.case;
+  $('murmur').value = state.murmur;
+  $('murmur').disabled = !state.sound || !sounds;
+  $('sound').checked = state.sound;
+  $('orchestraWave').checked = state.wave;
+  for (const b of $('tapHow').querySelectorAll('button')) b.classList.toggle('on', b.dataset.v === state.tapHow);
   $('speed').value = String(state.speed);
   $('pathwayGlyph').checked = state.pathwayGlyph;
   $('wavefront').checked = state.wavefront;
@@ -1879,7 +2435,7 @@ function syncUI() {
   $('nehbLeads').checked = state.nehbLeads;
   $('dark').checked = state.dark;
   $('ecgLead').value = state.ecgLead;
-  $('ecgLead').disabled = state.ecgLayout === '12';
+  $('ecgLead').disabled = state.ecgLayout !== '1';
   for (const b of $('ecgLayout').querySelectorAll('button')) b.classList.toggle('on', b.dataset.layout === state.ecgLayout);
   for (const b of $('paperSpeed').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === state.paperSpeed);
   for (const b of $('gain').querySelectorAll('button')) b.classList.toggle('on', +b.dataset.v === state.gain);
@@ -1909,8 +2465,12 @@ function info() {
     beat: !!r.beat,
     timeMs: Math.round(state.timeMs * 10) / 10,
     cycleTimeMs: Math.round(state.cycleTimeMs),
-    impulse: imp ? { origin: imp.beat.origin, localMs: Math.round(imp.localMs), cycleMs: Math.round(imp.cycleMs), stage: imp.stage, wave: imp.wave } : null,
+    impulse: imp ? { origin: imp.beat?.origin ?? null, localMs: Math.round(imp.localMs), cycleMs: Math.round(imp.cycleMs), stage: imp.stage, wave: imp.wave } : null,
     marker: marker ? { position: marker.position.map((v) => +v.toFixed(4)), strength: +marker.strength.toFixed(2) } : null,
+    orchestra: orchestra() ? { case: rhythm.case?.key ?? null, tapHow: state.tapHow, played: state.played?.key ?? null, said: state.said, ischaemia: state.ischaemia?.code ?? null,
+      walls: { ...state.walls }, wave: waveShown(), weights: driver._beatingMeshes?.[0]?.morphTargetInfluences.map((v) => +v.toFixed(3)), ring: ring ? +ring.grow.toFixed(2) : null,
+      sound: state.sound, murmur: state.murmur, note: $('ecgNote').textContent } : null,
+    note: $('ecgNote').textContent,
     ecg: { status: ecgRules.status, layout: state.ecgLayout, lead: state.ecgLead, paperSpeed: state.paperSpeed, gain: state.gain,
       available: ecgRules.available, marked: markedLeads(), windowMs: ecgView ? Math.round(ecgView.windowMs) : null },
     wavefront: !!r.wavefront,
@@ -1961,14 +2521,18 @@ renderer.setAnimationLoop((now) => {
     state.timeMs += dt * 1000 * state.speed;
     rhythm.prune(state.timeMs - 60000);
     syncHeart();
+    pumpSound();
     ecgDirty = true;
   }
+  if (orchestra() && !wallsReady) wallsReady = driver.prepareWalls(); // a mesh a frame, before a case asks for thick walls
+  if (growWalls(dt)) syncHeart();
 
   if (state.infarctPlaying && caps.hasInfarct) {
     const elapsed = (now - state.infarctStart) / 1000;
     const p = clamp(state.infarctFrom + elapsed / 6, 0, 1);
     state.infarct = p;
     driver.setInfarctProgress(p);
+    syncInfarctEcg();
     syncUI();
     if (state.wavefront || state.streamlines) driver.ensureWavefront(driver.last);
     if (p >= 1) {
@@ -1987,6 +2551,7 @@ renderer.setAnimationLoop((now) => {
     movePins();
   }
   placeMarker(); // the camera may have turned
+  placeRing();
 
   renderer.render(scene, camera);
   if (ecgDirty) {
@@ -2009,8 +2574,11 @@ populateSchemes();
 populateCutPresets();
 populateCoronaries();
 populateOccluded();
+populateOrchestra();
 setDark(params.get('dark') === '1' || params.get('dark') === 'true');
 
+if (ecgRules.cases.has(params.get('case'))) state.case = params.get('case');
+if (params.get('murmur')) state.murmur = params.get('murmur');
 if (params.get('mode')) setMode(params.get('mode'), { frame: false });
 if (params.get('cut') && CUT_PRESETS[params.get('cut')]) {
   state.cutPreset = params.get('cut');
@@ -2032,6 +2600,7 @@ if (params.get('wavefront') === '1') state.wavefront = true;
 if (params.get('streamlines') === '1') state.streamlines = true;
 if (params.get('beat')) state.beat.conduction = state.beat.other = params.get('beat') !== '0';
 if (params.get('ecg') === '12' && ecgRules.available.length === STANDARD_LEADS.length) state.ecgLayout = '12';
+if (params.get('ecg') === 'x' && ecgRules.extra) state.ecgLayout = 'x';
 if (ecgRules.available.includes(params.get('lead'))) state.ecgLead = params.get('lead');
 if (['25', '50'].includes(params.get('paper'))) state.paperSpeed = +params.get('paper');
 if (['5', '10', '20'].includes(params.get('gain'))) state.gain = +params.get('gain');
@@ -2052,12 +2621,14 @@ apply();
 refreshCard();
 const initialView = params.get('view')
   || (state.leadsScheme ? 'leads' : (state.cutaway ? driver.cutViewDirection(state.cutPreset) : (manifestView ?? 'anterior')));
-frameView(initialView, true);
+frameView(initialView, true, orchestra() && state.cutaway && !params.get('view') ? 1.15 : 1);
 if (params.get('anatomy')) selectAnatomy(params.get('anatomy'), { orbit: true });
 if (params.get('coronary')) selectCoronary(params.get('coronary').toUpperCase(), { orbit: !params.get('view') });
 if (params.get('play') === '1') setPlaying(true);
 setTimeout(() => { updatePins(true); }, 150);
 
+$('status').classList.add('done');
+app.onLoaded?.();
 $('status').textContent =
   `${driver.allMeshes.length} meshes · ${driver.anatomyAnchors.size} anatomy pins · ` +
   `${driver.coronaryCodes().length} coronary branches · ` +
@@ -2103,6 +2674,10 @@ window.cardiosim = {
   view: (v, instant = false) => { frameView(v, instant); return info(); },
   anatomy: (k) => { selectAnatomy(k); return info(); },
   coronary: (code) => { selectCoronary(code); return info(); },
+  case: (key) => { selectCase(key); return info(); },
+  tap: (what, place = null) => { tapRegion(ecgRules.origins.has(what) ? { kind: 'place', origin: what } : { kind: 'artery', code: what }, place); return info(); },
+  tapPane: (x, y) => { tapPane(x, y); return info(); },
+  tapHow: (how) => { setTapHow(how); return info(); },
   play: (on = true) => { setPlaying(on); return info(); },
   infarctPlay: (on = true) => { setInfarctPlaying(on); return info(); },
   info,

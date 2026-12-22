@@ -14,6 +14,7 @@
     "territoryAtlas": "heart.territories.png",
     "territories": "heart.territories.json",
     "coronaries": "heart.coronaries.json",
-    "ecg": "heart.ecg.json"
+    "ecg": "heart.ecg.json",
+    "hypertrophy": "heart.hypertrophy.json"
   }
 }

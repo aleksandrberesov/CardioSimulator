@@ -25,6 +25,7 @@ FILE_KEYS = {
     "territories": ("heart.territories.json",),
     "coronaries": ("heart.coronaries.json",),
     "ecg": ("heart.ecg.json",),
+    "hypertrophy": ("heart.hypertrophy.json",),
     "layers": ("heart.layers.json",),
     "strings": ("heart.strings.json",),
 }

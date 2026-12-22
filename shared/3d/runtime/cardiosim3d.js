@@ -378,6 +378,7 @@ export const MANIFEST_FILE_KEYS = {
   territories: ['heart.territories.json'],
   coronaries: ['heart.coronaries.json'],
   ecg: ['heart.ecg.json'],
+  hypertrophy: ['heart.hypertrophy.json'],
   layers: ['heart.layers.json'],
   strings: ['heart.strings.json'],
 };
@@ -1121,6 +1122,65 @@ export function infarctReach(muscle, infarcted, border = STILL_BORDER_M) {
  */
 export const beatAmplitude = (held, infarctShown) => 1 - clamp(held, 0, 1) * clamp(infarctShown, 0, 1);
 
+// --------------------------------------------------------------------------- a thicker wall (hypertrophy)
+
+/**
+ * Pure: heart.hypertrophy.json (object or JSON text) -> { radius, positions, left, right }: places of the resting
+ * heart (flat xyz, metres) and how far a full hypertrophy of the left and of the right ventricle moves the muscle
+ * there. Null for a missing or broken file.
+ */
+export function parseHypertrophy(raw) {
+  let data = raw;
+  if (typeof raw === 'string') {
+    try { data = JSON.parse(raw); } catch { return null; }
+  }
+  if (!data || data.version !== 1 || !Array.isArray(data.places)) return null;
+  const places = data.places.filter((p) => Array.isArray(p) && p.length === 9 && p.every(Number.isFinite));
+  if (!places.length) return null;
+  const pick = (from) => Float32Array.from(places.flatMap((p) => p.slice(from, from + 3)), (v) => v * 1e-5);
+  const radius = (Number.isFinite(data.radiusMm) && data.radiusMm > 0 ? data.radiusMm : 7) / 1000;
+  return { radius, positions: pick(0), left: pick(3), right: pick(6) };
+}
+
+/**
+ * Pure: how far the muscle at each of `points` (flat xyz of the heart at rest) moves for a full hypertrophy ->
+ * { left, right } (flat xyz). A point takes the shifts of the places within the radius, the nearest far more than
+ * the others, and none where there is no place: a function of where the point is and of nothing else, so the layers of
+ * the heart and the edges of the cut stay together.
+ */
+export function wallShift(hypertrophy, points) {
+  const { radius, positions, left, right } = hypertrophy;
+  const cells = new Map();
+  const cell = (v) => Math.floor(v / radius);
+  const key = (x, y, z) => (x + 512) * 1048576 + (y + 512) * 1024 + (z + 512);
+  for (let i = 0; i < positions.length; i += 3) {
+    const k = key(cell(positions[i]), cell(positions[i + 1]), cell(positions[i + 2]));
+    if (!cells.has(k)) cells.set(k, []);
+    cells.get(k).push(i);
+  }
+  const out = { left: new Float32Array(points.length), right: new Float32Array(points.length) };
+  for (let p = 0; p < points.length; p += 3) {
+    const x = points[p], y = points[p + 1], z = points[p + 2];
+    const cx = cell(x), cy = cell(y), cz = cell(z);
+    let sum = 0;
+    const l = [0, 0, 0], r = [0, 0, 0];
+    for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (let k = cz - 1; k <= cz + 1; k++) {
+      for (const at of cells.get(key(i, j, k)) ?? []) {
+        const d = Math.hypot(positions[at] - x, positions[at + 1] - y, positions[at + 2] - z);
+        if (d >= radius) continue;
+        const w = ((radius - d) / (d + WALL_NEAR_M)) ** 4;
+        sum += w;
+        for (let c = 0; c < 3; c++) { l[c] += w * left[at + c]; r[c] += w * right[at + c]; }
+      }
+    }
+    if (sum <= 0) continue;
+    for (let c = 0; c < 3; c++) { out.left[p + c] = l[c] / sum; out.right[p + c] = r[c] / sum; }
+  }
+  return out;
+}
+/** Below this distance (m) one place is as near as another: smooths the wall between the places. */
+const WALL_NEAR_M = 0.0008;
+
 // --------------------------------------------------------------------------- wavefront schemes & intensity
 
 const AP_UPSTROKE_MS = 10;
@@ -1190,6 +1250,67 @@ export function sampleWavefrontScheme(schemeId, t, out = [0, 0, 0]) {
  * Welded indexed triangle surface (flat Float32Array positions + Int32Array triangles + CSR adjacency),
  * ported from CardioSimulator.Core/Domain/SurfaceMesh.cs.
  */
+/** The colour a wave of the Orchestra gives the muscle it runs over (linear RGB). */
+export const WAVE_GLOW = ['1.0', '0.55', '0.04'];
+/** How fast a wave runs through the muscle itself, against one the Purkinje fibres spread (the Orchestra). */
+const MUSCLE_SPEED = 0.7;
+/** How much sooner than the Purkinje fibres an accessory pathway lights the ventricles (WPW), ms. */
+const PATHWAY_LEAD_MS = 40;
+/** An atrium reaches this much further from its pin than a great vessel does, metres (wallAt). */
+const ATRIUM_REACH_M = 0.008;
+
+/** The same number for vertices at one place, for a surface whose seams double them (flat xyz) -> Int32Array. */
+export function joinedPoints(points, eps = 1e-6) {
+  const first = new Map();
+  return Int32Array.from({ length: points.length / 3 }, (_, i) => {
+    const key = `${Math.round(points[i * 3] / eps)},${Math.round(points[i * 3 + 1] / eps)},${Math.round(points[i * 3 + 2] / eps)}`;
+    if (!first.has(key)) first.set(key, i);
+    return first.get(key);
+  });
+}
+
+/** How often the way of a strand is evened out along it when the wall under it grows. */
+const STRAND_ROUNDS = 60;
+
+/** Evens out vectors given per vertex (flat xyz, changed in place) over the edges of a surface, `rounds` times. */
+export function smoothOver(values, corners, joined, rounds) {
+  const edges = new Set();
+  const n = values.length / 3;
+  for (let t = 0; t + 2 < corners.length; t += 3) {
+    const [a, b, c] = [joined[corners[t]], joined[corners[t + 1]], joined[corners[t + 2]]];
+    for (const [i, j] of [[a, b], [b, c], [c, a]]) if (i !== j) edges.add(i < j ? i * n + j : j * n + i);
+  }
+  const from = Int32Array.from(edges, (e) => Math.floor(e / n)), to = Int32Array.from(edges, (e) => e % n);
+  const count = new Float32Array(n).fill(1);
+  for (let e = 0; e < from.length; e++) { count[from[e]]++; count[to[e]]++; }
+  for (let round = 0; round < rounds; round++) {
+    const sum = Float32Array.from(values);
+    for (let e = 0; e < from.length; e++) {
+      const i = from[e] * 3, j = to[e] * 3;
+      for (let c = 0; c < 3; c++) { sum[i + c] += values[j + c]; sum[j + c] += values[i + c]; }
+    }
+    for (let i = 0; i < n; i++) for (let c = 0; c < 3; c++) values[i * 3 + c] = sum[i * 3 + c] / count[i];
+  }
+  for (let i = 0; i < n; i++) if (joined[i] !== i) for (let c = 0; c < 3; c++) values[i * 3 + c] = values[joined[i] * 3 + c];
+}
+
+/** The unit normal of a surface at every joined vertex, from the faces around it (flat xyz, at the joined number). */
+export function facingOf(points, corners, joined) {
+  const out = new Float32Array(points.length);
+  for (let t = 0; t + 2 < corners.length; t += 3) {
+    const [a, b, c] = [corners[t] * 3, corners[t + 1] * 3, corners[t + 2] * 3];
+    const ux = points[b] - points[a], uy = points[b + 1] - points[a + 1], uz = points[b + 2] - points[a + 2];
+    const vx = points[c] - points[a], vy = points[c + 1] - points[a + 1], vz = points[c + 2] - points[a + 2];
+    const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    for (let k = 0; k < 3; k++) { const j = joined[corners[t + k]] * 3; out[j] += n[0]; out[j + 1] += n[1]; out[j + 2] += n[2]; }
+  }
+  for (let i = 0; i < out.length; i += 3) {
+    const l = Math.hypot(out[i], out[i + 1], out[i + 2]);
+    if (l > 0) { out[i] /= l; out[i + 1] /= l; out[i + 2] /= l; }
+  }
+  return out;
+}
+
 export class SurfaceMesh {
   constructor(positions, triangles) {
     this.positions = positions;   // Float32Array length 3 * V
@@ -1839,6 +1960,13 @@ export class HeartModelDriver {
     }
     this._beatPoints = null;       // finds the vertex of the heart nearest to a point (_bindToBeat)
     this._beatBindings = new Map(); // place at rest -> the vertex it moves with (movedPoint)
+    this._clipWeights = null;       // reads the weights of the clip at a moment (beatWeightsAt)
+    this.walls = { left: 0, right: 0 }; // how far the walls of the ventricles are thickened (setWalls)
+    this.hypertrophy = parseHypertrophy(sidecars.hypertrophy ?? null);
+    this._wallShifts = new Map();   // mesh -> where each vertex goes in full hypertrophy
+    this.waves = null;              // the waves of the Orchestra, in place of the sinus wave (setWaves)
+    this._waveSkins = new Map();    // the welded skins those waves run over
+    this._muted = '';               // the parts of the conduction system that carry no impulse (muteConduction)
     this._heldMuscle = null;        // the places whose supply zone is known (_updateHeld)
     this._heldKey = null;           // the occlusion the `held` attributes are worked out for
 
@@ -1923,6 +2051,7 @@ export class HeartModelDriver {
       hasHotspots: this.hotspots.length > 0,
       hasCoronaries: this.meshesByRole.coronary.length > 0,
       hasBeatClip: !!this.beatClip,
+      hasHypertrophy: !!this.hypertrophy,
     };
   }
 
@@ -1996,6 +2125,8 @@ export class HeartModelDriver {
     if (!bound) return out;
     const { mesh, index } = bound;
     const v = this._beatShift(mesh, index, new this.THREE.Vector3());
+    const wall = this._wallShifts.get(mesh);
+    if (wall) v.set(...[0, 1, 2].map((c) => v.getComponent(c) + this.walls.left * wall.left[index * 3 + c] + this.walls.right * wall.right[index * 3 + c]));
     const e = mesh.matrixWorld.elements;
     for (let r = 0; r < 3; r++) out[r] += e[r] * v.x + e[4 + r] * v.y + e[8 + r] * v.z;
     return out;
@@ -2051,6 +2182,14 @@ export class HeartModelDriver {
         ${shader.vertexShader
     .replace('#include <morphnormal_vertex>', chunk('morphnormal_vertex'))
     .replace('#include <morphtarget_vertex>', chunk('morphtarget_vertex'))}`;
+      // The waves of the Orchestra light the muscle (setWaves); without them `lit` is 0 everywhere
+      shader.vertexShader = `attribute float lit;\nvarying float vLit;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvLit = lit;')}`;
+      shader.fragmentShader = `varying float vLit;\n${shader.fragmentShader.replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(${WAVE_GLOW.join(', ')}), 0.6 * vLit);
+        totalEmissiveRadiance += 0.12 * vLit * vec3(${WAVE_GLOW.join(', ')});`,
+      )}`;
       if (!darkens) return;
       shader.vertexShader = `attribute float dead;\nvarying float vDead;\n${shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvDead = dead;')}`;
       shader.fragmentShader = `varying float vDead;\nuniform float uHeld;\n${shader.fragmentShader.replace(
@@ -2505,16 +2644,17 @@ export class HeartModelDriver {
    * Where the impulse enters the ventricular muscle: the points of the Purkinje fibres with their arrival
    * times, as [{ position, ms }]. Empty for a model without them.
    */
-  _purkinjeEntries() {
+  _purkinjeEntries(side = null) {
     const out = [];
     const v = new this.THREE.Vector3();
     for (const mesh of this.meshesByRole?.conduction ?? []) {
       const arrival = mesh.geometry.attributes.arrival;
-      if (!arrival || !/purkinje/i.test(mesh.name)) continue;
+      if (!arrival || !/purkinje/i.test(mesh.name) || (side && !side.test(mesh.name))) continue;
+      const times = mesh.userData?.arrival; // as they are when the part is not muted
       const pos = mesh.geometry.attributes.position;
       for (let i = 0; i < pos.count; i++) {
         v.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
-        out.push({ position: [v.x, v.y, v.z], ms: arrival.getX(i) });
+        out.push({ position: [v.x, v.y, v.z], ms: times ? times[i] : arrival.getX(i) });
       }
     }
     return out;
@@ -2608,7 +2748,7 @@ export class HeartModelDriver {
 
     const infarctBucket = this.maskPixels ? Math.round(resolved.infarctShown * 10) : 0;
     const scar = infarctBucket ? this.occlusion?.key ?? 'mask' : '';
-    const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}${scar}|${resolved.streamlineOrientation}`;
+    const key = `${resolved.showCutawaySkin ? 'cut' : 'whole'}|inf${infarctBucket}${scar}|${resolved.streamlineOrientation}|${this.walls.left},${this.walls.right}`;
     if (this._solvedKey === key && this.activeSolution) return this.activeSolution;
 
     const targetMeshes = resolved.showCutawaySkin ? this.meshesByRole.cutaway : this.wholeSkinMeshes();
@@ -2635,7 +2775,8 @@ export class HeartModelDriver {
    * wave must neither miss nor run along: it is solved on the other meshes alone, and every vessel vertex
    * then takes the time of the muscle under it, so one over scar stays dark with it.
    */
-  _solveWavefrontFor(meshes, infarctProgress, orientation) {
+  /** The skin of `meshes` as one surface: { surf, rawToWelded, snapshots, vessels }; the vessels lie on it, apart. */
+  _weldSkins(meshes) {
     const { THREE } = this;
     const snapshots = [];
     const vessels = [];
@@ -2681,9 +2822,14 @@ export class HeartModelDriver {
       for (let i = 0; i < snap.indices.length; i++) allIdx[idxCursor++] = snap.indices[i] + snap.base;
     }
 
-    const defaultSpeed = Math.max(this.heartMaxDim / 100, 1e-4);
     const weldEps = Math.max(this.heartMaxDim * 1e-4, 1e-6);
     const { mesh: surf, rawToWelded } = SurfaceMesh.weld(allPos, allIdx, weldEps);
+    return { surf, rawToWelded, snapshots, vessels };
+  }
+
+  _solveWavefrontFor(meshes, infarctProgress, orientation) {
+    const { surf, rawToWelded, snapshots, vessels } = this._weldSkins(meshes);
+    const defaultSpeed = Math.max(this.heartMaxDim / 100, 1e-4);
 
     let blocked = null;
     if (infarctProgress > 0 && this.maskPixels) {
@@ -2976,6 +3122,297 @@ export class HeartModelDriver {
     return r;
   }
 
+  // ---- the Orchestra (plan 2026-12-3d-window-ecg-and-orchestra §8)
+
+  /** The weights of the shapes (BEAT_SHAPES) of the `beat` clip at `u`, 0..1 of it. */
+  beatWeightsAt(u) {
+    if (!this.beatClip) return [0, 0, 0, 0];
+    if (!this._clipWeights) {
+      const track = this.beatClip.tracks.filter((t) => /morphTargetInfluences$/.test(t.name)).sort((a, b) => b.getValueSize() - a.getValueSize())[0];
+      if (!track) return [0, 0, 0, 0];
+      this._clipWeights = track.createInterpolant(new Float32Array(track.getValueSize()));
+    }
+    return Array.from(this._clipWeights.evaluate(u * this.beatClip.duration));
+  }
+
+  /**
+   * Gives the heart these weights of the shapes (heartWeights() of the ECG engine) until the next updateConduction(),
+   * so the atria and the ventricles can each keep a time of their own. The beat that is switched off stays off.
+   */
+  poseHeart(weights) {
+    if (!this.beatClip || !this.last?.beat) return;
+    for (const mesh of this._beatingMeshes ?? []) {
+      for (let k = 0; k < mesh.morphTargetInfluences.length; k++) mesh.morphTargetInfluences[k] = weights[k] ?? 0;
+    }
+  }
+
+  /**
+   * How much thicker than normal the walls of the ventricles are, each 0..1 (heart.hypertrophy.json). The muscle grows
+   * inwards; every layer goes with it. -> whether anything changed.
+   */
+  setWalls(left = 0, right = 0) {
+    if (!this.hypertrophy || (left === this.walls.left && right === this.walls.right)) return false;
+    while (!this.prepareWalls());
+    this.walls = { left, right };
+    const v = new this.THREE.Vector3();
+    for (const [mesh, wall] of this._wallShifts) {
+      if (!wall) continue;
+      const { position, normal } = mesh.geometry.attributes;
+      const at = Float32Array.from(wall.rest, (x, i) => x + left * wall.left[i] + right * wall.right[i]);
+      for (let i = 0; i < position.count; i++) position.setXYZ(i, at[i * 3], at[i * 3 + 1], at[i * 3 + 2]);
+      position.needsUpdate = true;
+      if (!wall.restNormals) continue;
+      // The normals turn as the surface does; its sharp edges stay sharp
+      const faces = facingOf(at, wall.corners, wall.joined);
+      for (let i = 0; i < normal.count; i++) {
+        const j = wall.joined[i] * 3, k = i * 3;
+        v.set(wall.restNormals[k] + faces[j] - wall.faces[j], wall.restNormals[k + 1] + faces[j + 1] - wall.faces[j + 1], wall.restNormals[k + 2] + faces[j + 2] - wall.faces[j + 2]);
+        if (v.lengthSq() > 1e-8) v.normalize(); else v.fromArray(wall.restNormals, k);
+        normal.setXYZ(i, v.x, v.y, v.z);
+      }
+      normal.needsUpdate = true;
+    }
+    return true;
+  }
+
+  /**
+   * Works out where the walls of one more mesh go (setWalls), so that a page can do it bit by bit before a case asks for
+   * them: about a second for the whole heart. -> whether all are done.
+   */
+  prepareWalls() {
+    if (!this.hypertrophy) return true;
+    const mesh = (this._beatingMeshes ?? []).find((m) => !this._wallShifts.has(m));
+    if (!mesh) return true;
+    const { position, normal } = mesh.geometry.attributes;
+    const shift = this._worldWallShift(mesh);
+    if (![shift.left, shift.right].some((list) => list.some((x) => Math.abs(x) > 1e-6))) {
+      this._wallShifts.set(mesh, null); // an atrial strand, a vein far from the ventricles
+      return false;
+    }
+    const v = new this.THREE.Vector3();
+    // World metres into the frame of the mesh
+    const back = new this.THREE.Matrix3().setFromMatrix4(mesh.matrixWorld).invert();
+    for (const side of [shift.left, shift.right]) for (let i = 0; i < position.count; i++) v.fromArray(side, i * 3).applyMatrix3(back).toArray(side, i * 3);
+    const flat = (attribute) => {
+      const out = new Float32Array(attribute.count * 3);
+      for (let i = 0; i < attribute.count; i++) v.fromBufferAttribute(attribute, i).toArray(out, i * 3);
+      return out;
+    };
+    const rest = flat(position);
+    const corners = mesh.geometry.index?.array ?? Uint32Array.from({ length: position.count }, (_, i) => i);
+    const joined = joinedPoints(rest);
+    this._wallShifts.set(mesh, { ...shift, rest, corners, joined, restNormals: normal ? flat(normal) : null, faces: normal ? facingOf(rest, corners, joined) : null });
+    return false;
+  }
+
+  /**
+   * wallShift() of a mesh, world metres. A strand of the conduction system goes as a whole with the wall it lies on: with
+   * the vertex of the cut heart nearest to it. Its far side would lag behind in the depth of the muscle.
+   */
+  _worldWallShift(mesh) {
+    const world = (m) => {
+      const { position } = m.geometry.attributes;
+      const out = new Float32Array(position.count * 3);
+      const v = new this.THREE.Vector3();
+      for (let i = 0; i < position.count; i++) v.fromBufferAttribute(position, i).applyMatrix4(m.matrixWorld).toArray(out, i * 3);
+      return out;
+    };
+    const inside = this.meshesByRole.cutaway;
+    if (inside.length === 1 && mesh === inside[0] && this._insideShift) return { left: this._insideShift.left.slice(), right: this._insideShift.right.slice() };
+    if (!inside.length || !(this.meshesByRole.conduction.includes(mesh) || mesh === inside[0])) return wallShift(this.hypertrophy, world(mesh));
+    if (!this._insideShift) { // nothing has moved yet: setWalls() waits until all meshes are prepared
+      const points = Float32Array.from(inside.flatMap((m) => [...world(m)]));
+      this._insideShift = { nearest: nearestPointFinder(points), ...wallShift(this.hypertrophy, points) };
+      if (mesh === inside[0]) return this._worldWallShift(mesh);
+    }
+    const points = world(mesh), { nearest, left, right } = this._insideShift;
+    const out = { left: new Float32Array(points.length), right: new Float32Array(points.length) };
+    for (let i = 0; i < points.length; i += 3) {
+      const k = nearest(points[i], points[i + 1], points[i + 2]) * 3;
+      for (let c = 0; c < 3; c++) { out.left[i + c] = left[k + c]; out.right[i + c] = right[k + c]; }
+    }
+    // Between the two sides of the septum the nearest wall changes at once; along a strand it must not
+    const corners = mesh.geometry.index?.array ?? Uint32Array.from({ length: points.length / 3 }, (_, i) => i);
+    const joined = joinedPoints(points);
+    smoothOver(out.left, corners, joined, STRAND_ROUNDS);
+    smoothOver(out.right, corners, joined, STRAND_ROUNDS);
+    return out;
+  }
+
+  /** The parts of the conduction system that carry no impulse now stay dark: a RegExp for their names, or null. */
+  muteConduction(names = null) {
+    const key = names ? String(names) : '';
+    if (key === this._muted) return;
+    this._muted = key;
+    for (const mesh of this.meshesByRole.conduction) {
+      const arrival = mesh.geometry.attributes.arrival;
+      if (!arrival) continue;
+      mesh.userData.arrival ??= Float32Array.from(arrival.array);
+      if (names?.test(mesh.name)) arrival.array.fill(-1); else arrival.array.set(mesh.userData.arrival);
+      arrival.needsUpdate = true;
+    }
+  }
+
+  /**
+   * The waves that run over the heart in place of that of the sinus beat, or null for that one again:
+   *   { atria, ventricles: lists of waveSource() of the ECG engine, quiver: { atria, ventricles }, tMs, light(kind, tMs,
+   *     arrivalMs, x, y, z): how lit walls that quiver are }
+   * They are painted by updateConduction() as a glow on the muscle, which keeps its own colours where no wave is.
+   */
+  setWaves(waves) {
+    if (!waves && this.waves) {
+      for (const { lightOf } of this._waveSkins.values()) for (const mesh of lightOf.keys()) mesh.geometry.deleteAttribute('lit');
+    }
+    this.waves = waves;
+  }
+
+  /** The skin that is up, welded, with the chamber of every vertex and the vertex each one drawn takes its light from. */
+  _waveSkin(cut) {
+    const name = cut ? 'cut' : 'whole';
+    if (!this._waveSkins.has(name)) {
+      const { surf, snapshots, vessels, rawToWelded } = this._weldSkins(cut ? this.meshesByRole.cutaway : this.wholeSkinMeshes());
+      const lightOf = new Map();
+      for (const snap of snapshots) lightOf.set(snap.mesh, Int32Array.from({ length: snap.world.length / 3 }, (_, i) => rawToWelded[snap.base + i]));
+      const nearest = nearestPointFinder(surf.positions);
+      for (const { mesh, world } of vessels) {
+        lightOf.set(mesh, Int32Array.from({ length: world.length / 3 }, (_, i) => nearest(world[i * 3], world[i * 3 + 1], world[i * 3 + 2])));
+      }
+      // 1: a ventricle, 0: an atrium, 2: a great vessel, which no wave runs over
+      const ventricular = this._ventricularMask(surf.positions) ?? new Uint8Array(surf.vertexCount);
+      const p = surf.positions;
+      for (let i = 0; i < ventricular.length; i++) if (!ventricular[i] && this.wallAt([p[i * 3], p[i * 3 + 1], p[i * 3 + 2]]).atrium === false) ventricular[i] = 2;
+      this._waveSkins.set(name, { surf, nearest, lightOf, ventricular, times: new Map() });
+    }
+    return this._waveSkins.get(name);
+  }
+
+  /** When a wave from `source` (waveSource()) reaches each vertex of one chamber of a skin, ms; Infinity elsewhere. */
+  _waveTimes(skin, source, chamber) {
+    const place = source.place ?? this.placeOf(source.key === 'av' ? 'av' : source.origin);
+    const key = `${chamber}|${source.key}|${['here', 'av'].includes(source.key) ? place?.map((v) => v.toFixed(3)) : ''}`;
+    if (skin.times.has(key)) return skin.times.get(key);
+    const own = chamber === 'ventricles' ? 1 : 0;
+    const speed = Math.max(this.heartMaxDim / 100, 1e-4);
+    const { surf, ventricular } = skin;
+    // A wave from one place starts on muscle the normal wave runs over, not on a scrap of the skin nothing is joined to
+    const reached = source.key === 'here' || source.key === 'av'
+      ? this._waveTimes(skin, { key: own ? 'purkinje' : 'sa', place: null, origin: 'sinus' }, chamber) : null;
+    const inChamber = [];
+    for (let i = 0; i < surf.vertexCount; i++) if (ventricular[i] === own && (!reached || Number.isFinite(reached[i]))) inChamber.push(i);
+    const find = nearestPointFinder(inChamber.flatMap((i) => [surf.positions[i * 3], surf.positions[i * 3 + 1], surf.positions[i * 3 + 2]]));
+    const seeds = (list) => list.filter((e) => e.position).map((e) => ({ vertexIndex: inChamber[find(...e.position)], timeOffsetMs: e.ms }));
+    const sa = this.conductionNodes.find((n) => n.key === 'sa');
+    let from = [], slow = 1;
+    if (!inChamber.length) from = [];
+    else if (source.key === 'sa') from = seeds([{ position: sa?.anchor, ms: sa?.arrivalMs ?? 0 }]);
+    else if (source.key === 'here' || source.key === 'av') { from = seeds([{ position: place, ms: 0 }]); slow = own ? MUSCLE_SPEED : 1; }
+    else {
+      const side = { left: /left/i, right: /right/i }[source.key];
+      const onset = this.conductionNodes.find((n) => n.key === 'purkinje')?.arrivalMs ?? 210;
+      from = seeds(this._purkinjeEntries(side));
+      if (side) slow = MUSCLE_SPEED;
+      if (source.key === 'accessory') {
+        from = from.map((s) => ({ ...s, timeOffsetMs: s.timeOffsetMs + PATHWAY_LEAD_MS }));
+        from.push(...seeds([{ position: this.placeOf('accessory'), ms: onset }]));
+      }
+    }
+    const blocked = Uint8Array.from(ventricular, (v) => (v === own ? 0 : 1));
+    const times = from.length ? solveEikonal(surf, from, { defaultSpeed: speed * slow, blocked }) : new Float32Array(surf.vertexCount).fill(Infinity);
+    if (skin.times.size >= 24) skin.times.delete(skin.times.keys().next().value);
+    skin.times.set(key, times);
+    return times;
+  }
+
+  /** Where a beat born at `origin` starts when no tap says where ([x, y, z]), or null. */
+  placeOf(origin) {
+    const node = { sinus: 'sa', junctional: 'av', av: 'av' }[origin];
+    if (node) return this.conductionNodes.find((n) => n.key === node)?.anchor ?? null;
+    const pin = { atrial: 'right_atrium', ventricle_left: 'left_ventricle', ventricle_right: 'right_ventricle', accessory: 'lcx',
+      bundle_left: 'left_bundle_branch', bundle_right: 'right_bundle_branch' }[origin];
+    return this.anatomyAnchors.get(pin)?.position ?? null;
+  }
+
+  /** Paints the waves of setWaves() on the skin that is up. */
+  _paintWaves(r) {
+    const skin = this._waveSkin(r.showCutawaySkin);
+    const { surf, ventricular, lightOf } = skin;
+    const { waves } = this;
+    const light = skin.light ??= new Float32Array(surf.vertexCount);
+    light.fill(0);
+    for (const chamber of ['atria', 'ventricles']) {
+      const own = chamber === 'ventricles' ? 1 : 0;
+      const kind = waves.quiver?.[chamber];
+      if (kind) {
+        const times = this._waveTimes(skin, { key: own ? 'purkinje' : 'sa', place: null, origin: 'sinus' }, chamber);
+        const p = surf.positions;
+        for (let i = 0; i < light.length; i++) if (ventricular[i] === own) light[i] = waves.light(kind, waves.tMs, times[i], p[i * 3], p[i * 3 + 1], p[i * 3 + 2]);
+        continue;
+      }
+      for (const source of waves[chamber] ?? []) {
+        const times = this._waveTimes(skin, source, chamber);
+        for (let i = 0; i < light.length; i++) if (ventricular[i] === own) light[i] = Math.max(light[i], wavefrontIntensity(source.ms - times[i]));
+      }
+    }
+    for (const [mesh, of] of lightOf) {
+      if (!mesh.geometry.attributes.lit) mesh.geometry.setAttribute('lit', new this.THREE.BufferAttribute(new Float32Array(of.length), 1));
+      const { lit } = mesh.geometry.attributes;
+      for (let i = 0; i < of.length; i++) lit.array[i] = of[i] < 0 ? 0 : light[of[i]];
+      lit.needsUpdate = true;
+    }
+  }
+
+  /**
+   * What is under the pointer, for regionOfTap() of the ECG engine, with `point`, its place on the heart at rest:
+   * { artery } | { mesh } | { zone } | { atrium }, or null beside the heart.
+   */
+  tapAt(raycaster, throughSkin = false) {
+    const targets = [...this.visibleHeartMeshes()];
+    const hits = raycaster.intersectObjects(targets, false).filter((h) => !(this.last?.useRuntimeClip && this.clipPlane.distanceToPoint(h.point) < 0));
+    if (!hits.length) return null;
+    const hit = (throughSkin && hits.find((h) => this.meshesByRole.conduction.includes(h.object))) || hits[0];
+    const position = hit.object.geometry.attributes.position;
+    const point = new this.THREE.Vector3().fromBufferAttribute(position, hit.face?.a ?? 0).applyMatrix4(hit.object.matrixWorld).toArray();
+    if (this.meshesByRole.coronary.includes(hit.object)) return { artery: coronaryCodeOfMesh(hit.object.name), point };
+    if (this.meshesByRole.conduction.includes(hit.object)) return { mesh: hit.object.name, point };
+    return { ...this.wallAt(point), point };
+  }
+
+  /** The wall at a place of the heart at rest: { zone: code } on a ventricle, { atrium: true | false (a great vessel) }. */
+  wallAt(point) {
+    this._walls ??= this._zonePlaces();
+    const at = this._walls.nearest(...point);
+    const zone = at < 0 ? null : this._walls.codes[at];
+    if (zone) return { zone };
+    const gap = (key) => {
+      const p = this.anatomyAnchors.get(key)?.position;
+      return p ? Math.hypot(p[0] - point[0], p[1] - point[1], p[2] - point[2]) : Infinity;
+    };
+    const atria = Math.min(gap('right_atrium'), gap('left_atrium')) - ATRIUM_REACH_M;
+    return { atrium: atria <= Math.min(...['aorta', 'pulmonary_trunk', 'svc', 'ivc', 'pulmonary_veins'].map(gap)) };
+  }
+
+  /** The supply zone (code, or null on an atrium or a vessel) of the places whose zone is known: the outer skin and the inside. */
+  _zonePlaces() {
+    const points = [], codes = [];
+    const { data, width, height, channels = 4 } = this.territoryPixels ?? {};
+    const byColour = new Map(this.territoryZones.map((z) => [z.colour.join(), z.code]));
+    const v = new this.THREE.Vector3();
+    for (const mesh of data ? this.meshesByRole.outer : []) {
+      const { position, uv } = mesh.geometry.attributes;
+      if (!uv || /vein/i.test(mesh.name)) continue;
+      for (let i = 0; i < position.count; i++) {
+        const x = Math.min(width - 1, Math.floor((uv.getX(i) - Math.floor(uv.getX(i))) * width));
+        const y = Math.min(height - 1, Math.floor((uv.getY(i) - Math.floor(uv.getY(i))) * height));
+        const k = (y * width + x) * channels;
+        const lit = data[k] | data[k + 1] | data[k + 2];
+        points.push(...v.fromBufferAttribute(position, i).applyMatrix4(mesh.matrixWorld).toArray());
+        codes.push(lit ? byColour.get([data[k], data[k + 1], data[k + 2]].join()) ?? 'ANTERIOR' : null);
+      }
+    }
+    for (const { code, position } of this.interior) { points.push(...position); codes.push(/^none$/i.test(code) ? null : code); }
+    return { nearest: points.length ? nearestPointFinder(points) : () => -1, codes };
+  }
+
   /**
    * Advances dynamic conduction visuals (pulse sphere, wavefront vertex colors, streamline colors,
    * and optional glTF 'beat' clip) for cycle time tMs (0..cycleMs). Paused, the heart keeps the shape it
@@ -3020,6 +3457,7 @@ export class HeartModelDriver {
     // Recolor wavefront & streamlines (either live at tMs, or at resting/current snapshot when paused)
     const sol = this.activeSolution;
     const rgb = [0, 0, 0];
+    if (this.waves) this._paintWaves(r);
     if (r.wavefront && sol) {
       for (const [mesh, times] of sol.meshTimes.entries()) {
         const colAttr = mesh.geometry.attributes.color;

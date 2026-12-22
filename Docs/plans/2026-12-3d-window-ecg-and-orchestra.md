@@ -17,7 +17,18 @@
 - **C1 sheet ready** 2026-12-21: [3D_Heart_Review_Infarct_ECG_RU.pdf](../3D_Heart_Review_Infarct_ECG_RU.pdf), from draft
   rules in `heart.ecg.json` `infarct` and `infarctChanges()` in the runtime, with tests; the recordings of the 28
   infarcts counted (section 15). Not yet sent; C1 is done when the clinician signs.
-- **Q** (sending the questions, finding the clinician) is the owner's. **O1** waits for the clinician too.
+- **Q answered** 2026-12-22: the customer returned the first sheet with every row ticked and answered Q1–Q10 (section 11).
+  No clinician has signed: everything clinical stays a draft, and the app says "Draft ECG".
+- **C2 built** 2026-12-22 in the preview and in Windows: the trace follows the artery, the supply type, the flow and the
+  slider. On the draft numbers of C1, at the owner's word ("complete the feature"); the signature still has to come.
+- **O2 built** 2026-12-22 in the preview and in Windows: the tab «МурМур» / "Murmur" with taps, 27 ready-made cases, the
+  waves, a short ischaemia, thicker walls, tones and murmurs (section 15).
+- **C3 built** 2026-12-22: V7–V9 and V3R–V6R as a third view of the ECG pane.
+- **P built** 2026-12-22: the Android app shows the preview's page itself. Compiled, and its page checked in a desktop
+  browser at phone and tablet sizes; not on a device.
+- **O1 sheet ready** 2026-12-22: [3D_Heart_Review_Orchestra_RU.pdf](../3D_Heart_Review_Orchestra_RU.pdf), with C3 in it. Not
+  yet sent. **Still open: the clinician's signature on both sheets (C1, O1/C3), and a customer build.**
+- **M done** 2026-12-22: the 3D chapter of both manuals with new pictures. Their version and build lines wait for the build.
 
 **Sources:** the customer's four messages and hand sketch, passed on 2026-12-21
 ([sketch](../Concept/3D%20window%20layout%20sketch%202026-12-21.jpg)); the code as it was on 2026-12-21.
@@ -50,26 +61,27 @@ Orchestra on it.
 
 ## 2. Where the app stands
 
-Read from the code on 2026-12-21; corrected after E1, A1, A2 and C1 the same day.
+Read from the code on 2026-12-21; corrected after E1, A1, A2 and C1 the same day, and after C2, C3, O2 and P on
+2026-12-22.
 
 | Topic | Today | Where |
 |---|---|---|
-| Modes | Four: Anatomy, Leads, Conduction, ACS, as tabs on top since A2; a fifth tab, Orchestra, marked "soon" | `Win/src/CardioSimulator.App/Controls/Heart3DDialog.cs` (`Heart3DMode`, `SetMode`), `Heart3DDialog.Layout.cs` (`BuildHeader`) |
+| Modes | Five tabs: Anatomy, Conduction, Leads, ACS and, since O2, «МурМур» / "Murmur" (`Heart3DMode.Orchestra` in the code) | `Win/src/CardioSimulator.App/Controls/Heart3DDialog.cs` (`Heart3DMode`, `SetMode`), `Heart3DDialog.Layout.cs` (`BuildHeader`) |
 | Layout | Since A2 (Windows) and A1 (preview): tabs on top, the heart and the ECG as two panes with a divider, a bar at the bottom (run · controls of the mode · view). Long lists and the cut controls open from bar buttons as flyouts; the description is a floating card, as before | `Heart3DDialog.Layout.cs` (`BuildCard`, `BuildPanes`, `BuildBar`) |
-| ECG band | Since A2 an ECG pane in both: one large lead or all twelve, from the engine of E1 (C# mirror of E2 in Windows), written by a point. The old one-lead formula stays in `cardiosim3d.js` for the Android page until step P | `Heart3DDialog.EcgPane.cs`, `EcgRhythm.cs`; `cardiosim-ecg.js`; the old `buildEcgTiming`, `ecgSampleAt` |
+| ECG band | Since A2 an ECG pane in both: one large lead or all twelve, from the engine of E1 (C# mirror of E2 in Windows), written by a point. Since C3 a third view has V7–V9 and V3R–V6R. The old one-lead formula stays in `cardiosim3d.js` only as the timing of a normal beat | `Heart3DDialog.EcgPane.cs`, `EcgRhythm.cs`; `cardiosim-ecg.js`; the old `buildEcgTiming`, `ecgSampleAt` |
 | Heart and ECG in step | Yes: one timeline drives the impulse in the conduction system, the contraction clip and the trace; since A2 in Windows it is the rhythm of E2, with a rate slider (40–180 per minute) and a reset | `_timeMs`, `ShowInstant` in `Heart3DDialog.EcgPane.cs`, `Heart3DDialog.Beat.cs`, `HeartConduction.cs` |
 | A point on the heart | Both, since A1 and A2: a point in every mode, along the nodes, fading at the ventricles during T and waiting at the SA node in diastole (the proposal of Q4), drawn above the numbered pins | `markerAt()` in `cardiosim-ecg.js`; `HeartEcg.MarkerAt`, `PlaceMarker` in `Heart3DDialog.EcgPane.cs` |
 | Wave over the muscle | Yes: arrival times solved over the surface from the conduction nodes, off the UI thread and cached; an infarct blocks the wave | `EikonalSolver.cs`, `SolveWavefront` |
 | Infarct | Artery, supply type, TIMI flow, development 0–100 %. Colour, zones, a wall that stops moving. Each zone lists its ECG leads; two zones list only leads outside the standard 12 (section 7.1) | `Heart3DDialog.Territories.cs`, `HeartInfarct.cs`, `shared/3d/heart.territories.json` |
-| Infarct on the ECG | **None** in either app yet. The app says so itself: "The strip below is a sample of sinus rhythm: it does not change with the infarct". Since C1 the runtime turns the occluded zones, the slider and the TIMI grade into changes of the waves (`infarctChanges()`), on draft numbers that wait for the clinician's sheet | `Win/src/CardioSimulator.Core/Domain/HeartModeGuide.cs`; `cardiosim-ecg.js`, `heart.ecg.json` `infarct` |
-| Starting an impulse by hand | No control yet. The engine (E1) writes beats born in seven places, with draft numbers: SA node, atrial wall, AV junction, either bundle branch, either ventricle | `EcgRhythm.addBeat()`, `origins` of `heart.ecg.json` |
-| Other rhythms in the 3D window | None. The app's rhythm database is not connected to the 3D window | — |
+| Infarct on the ECG | Since C2 in every app: the occluded zones, the slider and the TIMI grade change the waves of the coming beats; the note over the trace names the zone, the stage and the leads. Draft numbers that wait for the clinician | `infarctChanges()` in `cardiosim-ecg.js`; `EcgInfarct.cs`, `SyncInfarctOnEcg` in `Heart3DDialog.EcgPane.cs`; `heart.ecg.json` `infarct` |
+| Starting an impulse by hand | Since O2: a tap on the heart or a button of the list «Места» / "Places", once or again and again | `EcgRhythm.play()`, `regionOfTap()`; `Heart3DDialog.Orchestra.cs` |
+| Other rhythms in the 3D window | Since O2: 27 ready-made cases, made by the engine. The app's rhythm database is not connected to the 3D window | `heart.ecg.json` `cases`, `beats`; `EcgCases.cs` |
 | Infarct recordings in the database | The customer's list names 28: anterior, septal, anteroseptal, lateral, anterolateral, inferior, inferoposterior, each plain, with ST elevation, recent and old. Counted in C1: only "acute anterior" (3 in the shipped pack, 40 in the 30,000 pack) and "side wall" (6 / 86) have recordings, and "side wall" is doubtful (section 15); no stage is labelled | `Docs/Concept/Акронимы инфарктов (детальная привязка).txt`; `Data/CurrentPackages/*.pak` manifests |
-| Android | The shared runtime in a WebView, with its own page | `Android/app/src/main/assets/heart3d/index.html` |
+| Android | Since P: the preview's page itself in a WebView, with the whole window in it; the dialog is only its frame | `shared/3d/tools/preview/index.html`; `Heart3DViewer.kt`, `Heart3DDialog.kt` |
 | Earlier decision | "ECG changes that follow the occluded artery" were left out of the platform plan as needing "its own plan with a clinician" | [platform apps plan](2026-12-3d-heart-platform-apps.md) §11 |
 
-So idea 2 is half there (the clock is shared, the marker and the half-window ECG are not), idea 1 is a rebuild of
-the window's frame, and ideas 3 and 4 are new.
+All four ideas are built (2026-12-22). What is left is outside the code: the clinician's signature, and a build for the
+customer.
 
 ---
 
@@ -299,7 +311,7 @@ mean; the customer may mean something else.
 | Atrial fibrillation | many small waves in the atria, which no longer contract; ventricles irregular | no P, a restless baseline, irregular QRS |
 | Ventricular fibrillation (if wanted: Q9) | the ventricles quiver, no ejection | chaotic waves, no QRS |
 | Extrasystole | an early beat from the chosen place, then a pause | as in the table above, then the compensatory pause |
-| Hypertrophy of the left ventricle | the normal path; the model does not get thicker (decision D7) | tall R in V5–V6, deep S in V1–V2, ST and T against the QRS |
+| Hypertrophy of the left, the right or both ventricles | the normal path in the opened heart; the wall is thicker (the answer to Q10) | tall R in V5–V6, deep S in V1–V2, ST and T against the QRS |
 
 ### 8.3 Steps
 
@@ -339,7 +351,7 @@ the table says or is refused with a reason.
 | D4 | Rules in a table, or a physical model of the leads? | The table now: a clinician can read and correct it. The physical model as a short trial after E1 |
 | D5 | Orchestra: a fifth tab or its own window? | A fifth tab: it uses the same heart, wave and ECG pane |
 | D6 | ECG pane: paper sliding under a cursor (today) or a point that writes? | A point that writes: it is what the sketch shows and what "draws the ECG" says |
-| D7 | Does a hypertrophied heart look thicker? | Not in the first release: the ECG and the description change. A thicker wall is work on the model in Blender and its own step |
+| D7 | Does a hypertrophied heart look thicker? | ~~Not in the first release~~ **Overruled by the customer on 2026-12-22 (Q10): the wall gets thicker**, of the ventricle the case is about. Done without Blender: a file of shifts, `heart.hypertrophy.json` (section 15) |
 | D8 | Order of releases | New window with the infarct ECG first, Orchestra second |
 | D9 | Are V7–V9 and V3R–V6R part of the first release? | Right after it (step C3). The first release shows a posterior infarct by its mirror in V1–V3 and says in the description that a right ventricle infarct needs the right-sided leads |
 
@@ -361,6 +373,27 @@ the table says or is refused with a reason.
 | Q10 | Hypertrophy: is a changed ECG with a description enough for now, or must the wall look thicker? Left ventricle only? | Гипертрофия: достаточно изменённой ЭКГ с описанием или стенка должна выглядеть толще? Только левый желудочек? |
 
 Q1–Q6 hold back the first release, Q7–Q10 the second.
+
+### Answers, 2026-12-22
+
+The customer returned the sheet with every row of both parts ticked and no remark in any row
+([the sheet with the ticks](../Concept/3D_Heart_Review_Window_ECG_RU%20answers%202026-12-22.pdf)), and answered in the message.
+The lines for the name, the date and the signature are empty in both parts, so **a clinician has not signed yet**: the
+customer writes that a cardiologist will check the stages. The numbers therefore stay a draft in the app.
+
+| # | Answer (по-русски, as written) | What it means here |
+|---|---|---|
+| Q1 | «Да, 5 вкладок» | as built |
+| Q2 | «Выбираем ваш вариант» | as built |
+| Q3 | «Переключатель. Первым показываем 2 отведение» | as built: one lead or twelve, lead II first |
+| Q4 | «Да, так» | as built: the point fades during T, waits dimly at the SA node |
+| Q5 | «Стадии — хорошо. Проверит врач кардиолог» | the stages of 7.2; the sheet of C1 goes to the cardiologist |
+| Q6 | «Да, меняется» | the ECG follows the TIMI flow and the supply type |
+| Q7 | «Нужен и шум тоже. Показываем название на русском МурМур, на англ Murmur» | the tab is «МурМур» / "Murmur"; the mode also plays the heart: tones and murmurs |
+| Q8 | «Принимается кратковременная ишемия» | a tap on a coronary artery: a short ischaemia of its zone |
+| Q9 | «Обе. Случаи от нормы до WPW, не менее 20 вариантов» | atrial and ventricular fibrillation and extrasystole; at least 20 ready-made cases |
+| Q10 | «Стенка толще должна выглядеть. Оба желудочка, в зависимости от случая» | D7 is overruled: the wall gets thicker, of the left, the right or both ventricles |
+| Part 2 | «все вопросы принимаются на ок» | the normal ECG, the intervals, the six other beats, the pauses and the simplifications are accepted by the customer |
 
 ---
 
@@ -507,3 +540,38 @@ Q1–Q6 hold back the first release, Q7–Q10 the second.
   subtotal left main needs a rule of its own if the clinician wants it (question 9 of the sheet).
 - **For C2:** the C# mirror needs `infarct` in `EcgRules`, the `Qi` wave and `infarctChanges()`, and new cases in
   `ecg.reference.json` with an infarct; the Windows app's copy of `heart.ecg.json` already has the block.
+
+**C2, O2, C3 and P** (2026-12-22):
+
+- **What the Orchestra added to the engine.** `heart.ecg.json` has `beats` (the beats of the cases, made after a place with
+  `like`), `cases` (patterns of beats that repeat, waves that never stop, the walls, what a tap may do) and `ischaemia`.
+  A case is a generator of the same beat events, so the heart, the waves, the trace and the sound still read one list.
+- **Taps.** A place answers with one beat as soon as the muscle is ready. In a fibrillation a tap is refused with the reason
+  in the note, as §8.3 asks. The atria and the ventricles are moved apart by the beats each of them has (`heartAt`).
+- **The waves** start where the beat is born and run over the welded skin that is up (`OrchestraWaves.cs`, `setWaves()`). What is
+  slow is made once, off the UI thread, when the mode opens; a new wave then takes some milliseconds, and the last ones
+  are kept.
+- **Windows draws the wave** with a second, see-through copy of the skin that shares its vertices. On a section plane the
+  copy must not be marked transparent: `CrossSectionMeshNode` has no pass for that and is then not drawn at all.
+- **Thicker walls.** `tools/make-heart-hypertrophy.mjs` writes how far each place of the muscle moves, up to 5.0 mm inward and
+  2.2 mm outward on the left, 3.3 and 1.6 mm on the right. Where the skin would fold over itself between the trabeculae
+  (black specks on the first try) the places around it are evened out: 330 folded triangles became 53 on the cut heart.
+- **A short ischaemia is not an infarct:** the zone darkens to 0.4 of an infarct (`ISCHAEMIA_SHOWN`), no more, for at 0.8 it
+  looked dead. ST rises as in a full occlusion; whether it should fall instead is a question of the sheet.
+- **The sound** is made, not recorded: two tones and five murmurs in `sounds` of `heart.ecg.json`, the same samples in
+  `cardiosim-sound.js` and `HeartSound.cs` (`sound.reference.json`). In Windows `WasapiStream.cs` plays it, and
+  `MonitorBeeper.cs` now uses the same stream.
+- **The extra leads** (C3) are not in the enum `Lead`, which is the twelve of the recordings. Each has a normal beat of its own;
+  what differs from it comes from the eight independent leads through the inverse Dower matrix, seen from the lead's place
+  around the chest. Pure projection was tried first and gave wrong normal shapes (no r in V3R–V6R, T inverted in V9).
+  Only the right ventricle has ST shifts of its own there. An acute RCA occlusion gives +1.0 to +1.2 mm in V8–V9 and
+  +1.4 mm in V4R; the PDA alone gives neither.
+- **Android shows the preview's page.** The Compose controls of the old dialog and its page are gone; "Edit pathway" moved
+  into the page and appears only in the app. `Heart3DPageTest` checks that page, bridge and Gradle's list of modules fit.
+- **Two cases were wrong until the sheet was printed.** WPW had its pathway on the left of the heart but a delta wave that
+  pointed down in V1, as for one on the right; now the ECG is that of a left lateral pathway. Hypertrophy of both
+  ventricles met none of the voltage criteria; now it meets those of each side and Katz-Wachtel. Both have tests.
+- **Checked in Windows** in a Debug build of a scratch copy through the startup hook and `PrintWindow`, not with App Clicker:
+  every kind of case, taps on walls, vessels and the cut heart, refusals, the section planes, ACS with all three views, the
+  card, both languages, both themes, a narrow window, 25–47 frames a second on the PC with Intel UHD graphics (34 in the
+  Conduction mode). The sound was only measured, nobody has listened to it.
