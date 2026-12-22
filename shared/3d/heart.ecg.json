@@ -60,5 +60,33 @@
       "from": "QRS", "qrsMs": 150,
       "P": null, "Q": null, "R": [0.4, 0.9, -0.6], "S": [0.2, 0.4, -0.3], "T": [-0.15, -0.35, 0.25], "ST": null
     }
+  },
+  "infarct": {
+    "about_en": "DRAFT (step C1). What an occluded artery does to the ECG. Each zone of heart.territories.json is given by its ST shift at the acute stage in every independent lead, mV (`st`): plus where the lead faces the zone, minus where it looks from the other side. Every wave moves in proportion to it by the factors of the stage (`stages`, at points of the development slider 0..1, linear in between): ST by `ST`, T by `T`, and the dead muscle takes from the start of the QRS, Q by -`Q` and R by -`R`, so the opposite leads show the mirror image. That Q is one of dead muscle, which no lead has in a normal beat: it starts with the QRS and is `qSigmaMs` wide (sigma), so the normal q of the other leads stays as it is. Zones occluded together add up. With TIMI 2 the factors of `partial` apply instead; TIMI 3 changes nothing. A branch area adds nothing when its parent zone is occluded too; alone it gives its parent's shift times `branchShare`, unless it has its own.",
+    "about_ru": "ЧЕРНОВИК (шаг C1). Что закупорка артерии делает с ЭКГ. Каждая зона heart.territories.json задана смещением ST в острой стадии в каждом независимом отведении, мВ (`st`): плюс, где отведение смотрит на зону, минус, где смотрит с противоположной стороны. Каждый зубец меняется пропорционально ему с коэффициентами стадии (`stages`, в точках ползунка развития 0..1, между ними линейно): ST на `ST`, T на `T`, а погибший миокард отнимает начало QRS: Q на -`Q`, R на -`R`, — поэтому противоположные отведения дают зеркальную картину. Этот Q — зубец погибшего миокарда, которого в нормальном комплексе нет ни в одном отведении: он начинается вместе с QRS, его ширина (сигма) — `qSigmaMs`, поэтому нормальный q других отведений не меняется. Зоны, закупоренные вместе, складываются. При TIMI 2 вместо этого действуют коэффициенты `partial`; TIMI 3 ничего не меняет. Область ветви ничего не добавляет, если закупорена и её родительская зона; одна она даёт смещение родительской зоны, умноженное на `branchShare`, если у неё нет своего.",
+    "stages": [
+      { "at": 0,    "key": "healthy",    "name_en": "Healthy",        "name_ru": "Норма",                   "ST": 0,    "T": 0,    "Q": 0,   "R": 0 },
+      { "at": 0.25, "key": "hyperacute", "name_en": "First minutes",  "name_ru": "Первые минуты",           "ST": 0.3,  "T": 1.5,  "Q": 0,   "R": 0 },
+      { "at": 0.6,  "key": "acute",      "name_en": "Acute",          "name_ru": "Острая стадия",           "ST": 1,    "T": 0.6,  "Q": 0.6, "R": 0.4 },
+      { "at": 0.85, "key": "subacute",   "name_en": "Subacute",       "name_ru": "Подострая стадия",        "ST": 0.35, "T": -2,   "Q": 1.5, "R": 1 },
+      { "at": 1,    "key": "old",        "name_en": "Old (scar)",     "name_ru": "Рубцовая стадия",         "ST": 0,    "T": -1.5, "Q": 1.5, "R": 1 }
+    ],
+    "partial": [
+      { "at": 0,    "ST": 0,     "T": 0 },
+      { "at": 0.25, "ST": -0.25, "T": -0.75 },
+      { "at": 0.6,  "ST": -0.5,  "T": -1.5 },
+      { "at": 0.85, "ST": -0.5,  "T": -1.5 },
+      { "at": 1,    "ST": -0.25, "T": -0.75 }
+    ],
+    "branchShare": 0.5,
+    "qSigmaMs": 14,
+    "zones": {
+      "ANTEROSEPTAL":    { "st": { "V1": 0.15, "V2": 0.2, "V3": 0.15, "V4": 0.05 } },
+      "ANTERIOR":        { "st": { "I": 0.06, "II": -0.02, "V2": 0.1, "V3": 0.2, "V4": 0.25, "V5": 0.15, "V6": 0.05 } },
+      "LATERAL":         { "st": { "I": 0.16, "II": 0.03, "V4": 0.05, "V5": 0.16, "V6": 0.16 } },
+      "INFERIOR":        { "st": { "I": -0.08, "II": 0.16 } },
+      "POSTERIOR":       { "st": { "V1": -0.15, "V2": -0.2, "V3": -0.15, "V4": -0.05 } },
+      "RIGHT_VENTRICLE": { "st": { "I": -0.02, "II": 0.02, "V1": 0.08 } }
+    }
   }
 }

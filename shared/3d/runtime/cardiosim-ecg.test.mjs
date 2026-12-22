@@ -9,16 +9,28 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildEcgTiming, ecgSampleAt, normalizeConductionNodes } from './cardiosim3d.js';
+import {
+  buildEcgTiming,
+  ecgSampleAt,
+  normalizeConductionNodes,
+  occlusionEffect,
+  parseCoronaries,
+  parseTerritories,
+  parseTerritoryRules,
+} from './cardiosim3d.js';
 import {
   ECG_WAVES,
   EcgRhythm,
   FALLBACK_LEAD_II,
   INDEPENDENT_LEADS,
+  NECROSIS_Q,
   STANDARD_LEADS,
   beatTiming,
   beatValue,
   derivedLimbLeads,
+  infarctChanges,
+  infarctInjury,
+  infarctStage,
   leadsFrom,
   makeBeat,
   markerAt,
@@ -306,6 +318,187 @@ test('the state of the muscle: a change in the chest leads leaves the limb leads
   const mid = (shifted.qrsOffMs + shifted.waves.T.mu) / 2;
   near(beatAt(shifted, mid).II - beatAt(plain, mid).II, p.II, 0.02);
   near(beatAt(shifted, shifted.tEndMs + 10).II, beatAt(plain, plain.tEndMs + 10).II, 1e-9);
+});
+
+// ----------------------------------------------------------------------------- the infarct (step C1, draft)
+
+const territoriesRaw = readFileSync(here('../heart.territories.json'), 'utf8');
+const zoneList = parseTerritories(territoriesRaw);
+const vesselMap = parseCoronaries(readFileSync(here('../heart.coronaries.json'), 'utf8'));
+const territoryRules = parseTerritoryRules(territoriesRaw);
+/** The zones an occlusion of `code` shows, as the 3D window takes them. */
+const zonesOf = (code, dominance = null) => occlusionEffect(zoneList, vesselMap, code, territoryRules, dominance).zones;
+/** One wave of a beat with the infarct, in all twelve leads (mV), and the same of the normal beat. */
+function waveOf(zones, progress, timi, wave) {
+  const beat = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes, infarctChanges(rules, zones, progress, timi));
+  return leadsFrom(Object.fromEntries(INDEPENDENT_LEADS.map((l) => [l, beat.amp[l][wave]])));
+}
+const normalWave = (wave) => waveOf([], 0, 0, wave);
+const ACUTE = 0.6, SUBACUTE = 0.85;
+
+test('the infarct of heart.ecg.json: a draft with its stages in order and a shift for every main zone of the territories', () => {
+  const inf = rules.infarct;
+  assert.ok(inf, 'heart.ecg.json has an infarct');
+  assert.deepEqual(inf.stages.map((s) => s.key), ['healthy', 'hyperacute', 'acute', 'subacute', 'old']);
+  assert.deepEqual(inf.stages.map((s) => s.at), [0, 0.25, 0.6, 0.85, 1]);
+  const main = zoneList.filter((z) => !z.parent).map((z) => z.code).sort();
+  assert.deepEqual([...inf.zones.keys()].sort(), main);
+  for (const [code, z] of inf.zones) for (const lead of Object.keys(z.st)) assert.ok(INDEPENDENT_LEADS.includes(lead), `${code} ${lead}`);
+  assert.equal(parseEcgRules({ version: 1, leads: rules.leads }).infarct, null);
+});
+
+test('infarctStage names the stage of the slider as the plan reads it (§7.2)', () => {
+  const key = (p) => infarctStage(rules, p).key;
+  assert.equal(key(0), 'healthy');
+  assert.equal(key(0.1), 'hyperacute');
+  assert.equal(key(0.25), 'hyperacute');
+  assert.equal(key(0.4), 'acute');
+  assert.equal(key(0.7), 'subacute');
+  assert.equal(key(0.9), 'old');
+  assert.equal(key(1), 'old');
+  assert.equal(infarctStage(rules, 0.5).nameRu, 'Острая стадия');
+});
+
+test('no infarct on the ECG with the slider at 0, with TIMI 3, or with no zone: every lead is the normal one', () => {
+  for (const [zones, p, timi] of [[zonesOf('LAD'), 0, 0], [zonesOf('RCA'), 1, 3], [[], 0.7, 0]]) {
+    assert.deepEqual(infarctChanges(rules, zones, p, timi), []);
+  }
+  const plain = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes);
+  assert.deepEqual(makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes, infarctChanges(rules, zonesOf('LCX'), 0, 0)).amp, plain.amp);
+});
+
+test('LAD, acute: ST up in V1-V4, down in III and aVF; the areas of D1 and D2 add nothing to their parent', () => {
+  const st = waveOf(zonesOf('LAD'), ACUTE, 0, 'ST');
+  const base = normalWave('ST');
+  for (const lead of ['V1', 'V2', 'V3', 'V4']) assert.ok(st[lead] - base[lead] >= 0.1, `${lead} ${st[lead]}`);
+  for (const lead of ['III', 'aVF']) assert.ok(st[lead] - base[lead] < -0.03, `${lead} ${st[lead]}`);
+  const withoutBranches = zonesOf('LAD').filter((z) => !z.parent);
+  assert.deepEqual(infarctInjury(rules, zonesOf('LAD')), infarctInjury(rules, withoutBranches));
+});
+
+test('RCA, acute: ST up in II, III and aVF, III the most; down in I and aVL; the posterior wall lowers ST in V1-V3', () => {
+  const st = waveOf(zonesOf('RCA'), ACUTE, 0, 'ST');
+  const base = normalWave('ST');
+  const d = Object.fromEntries(STANDARD_LEADS.map((l) => [l, st[l] - base[l]]));
+  for (const lead of ['II', 'III', 'aVF']) assert.ok(d[lead] >= 0.1, `${lead} ${d[lead]}`);
+  assert.ok(d.III > d.II, 'III above II');
+  for (const lead of ['I', 'aVL']) assert.ok(d[lead] < -0.05, `${lead} ${d[lead]}`);
+  for (const lead of ['V2', 'V3']) assert.ok(d[lead] <= -0.1, `${lead} ${d[lead]}`);
+});
+
+test('LCX, acute: ST up in I, aVL, V5 and V6, down in III', () => {
+  const st = waveOf(zonesOf('LCX'), ACUTE, 0, 'ST');
+  const base = normalWave('ST');
+  for (const lead of ['I', 'aVL', 'V5', 'V6']) assert.ok(st[lead] - base[lead] >= 0.1, `${lead} ${st[lead]}`);
+  assert.ok(st.III - base.III < -0.05);
+});
+
+test('subacute: a Q wave and a smaller R where the lead faces the zone, the T wave turned over; the mirror in V1-V3', () => {
+  const lad = { Q: waveOf(zonesOf('LAD'), SUBACUTE, 0, NECROSIS_Q), R: waveOf(zonesOf('LAD'), SUBACUTE, 0, 'R'), T: waveOf(zonesOf('LAD'), SUBACUTE, 0, 'T') };
+  const n = { Q: normalWave(NECROSIS_Q), R: normalWave('R'), T: normalWave('T') };
+  for (const lead of ['V2', 'V3', 'V4']) {
+    assert.ok(lad.Q[lead] <= n.Q[lead] - 0.2, `Q ${lead} ${lad.Q[lead]}`);
+    assert.ok(lad.R[lead] < n.R[lead], `R ${lead}`);
+    assert.ok(lad.T[lead] < 0, `T ${lead} ${lad.T[lead]}`);
+  }
+  // the posterior wall faces none of the twelve: V1-V3 show its mirror, a taller R and a taller T
+  const back = [zoneList.find((z) => z.code === 'POSTERIOR')];
+  const R = waveOf(back, SUBACUTE, 0, 'R'), T = waveOf(back, SUBACUTE, 0, 'T');
+  for (const lead of ['V1', 'V2', 'V3']) {
+    assert.ok(R[lead] > n.R[lead], `R ${lead}`);
+    assert.ok(T[lead] > n.T[lead] + 0.1, `T ${lead}`);
+  }
+});
+
+// The Q waves of a scar as the Fourth Universal Definition of Myocardial Infarction (2018) reads them: any Q of 20 ms or
+// more (or QS) in V2-V3, elsewhere 30 ms or more and 0.1 mV deep, in any two leads of a contiguous group (I, aVL;
+// V1-V6; II, III, aVF).
+test('a pathological Q from the subacute stage on, by the Fourth Universal Definition, in the leads facing the zone', () => {
+  // a Q is a negative wave that comes before any R; without one, width and depth are 0
+  const qrs = (zones, p, lead) => {
+    const beat = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes, infarctChanges(rules, zones, p, 0));
+    let start = null, end = null, depth = 0, rFirst = false;
+    for (let u = beat.qrsOnMs - 30; u <= beat.qrsOffMs && end === null && !rFirst; u += 0.5) {
+      const v = leadsFrom(beatAt(beat, u))[lead];
+      if (start === null && v > 0.03) rFirst = true;
+      else if (start === null && v < -0.02) start = u;
+      if (start !== null) { depth = Math.min(depth, v); if (v >= 0) end = u; }
+    }
+    return start === null ? { width: 0, depth: 0 } : { width: (end ?? beat.qrsOffMs) - start, depth: -depth };
+  };
+  const groups = { LAD: ['V1', 'V2', 'V3', 'V4', 'V5', 'V6'], RCA: ['II', 'III', 'aVF'], LCX: ['I', 'aVL'] };
+  for (const [code, leads] of Object.entries(groups)) {
+    const found = leads.filter((lead) => {
+      const q = qrs(zonesOf(code), SUBACUTE, lead);
+      return ['V2', 'V3'].includes(lead) ? q.width >= 20 : q.width >= 30 && q.depth >= 0.1;
+    });
+    assert.ok(found.length >= 2, `${code}: ${found.join(', ') || 'none'}`);
+    // and none before the acute stage
+    for (const lead of leads) near(qrs(zonesOf(code), 0.25, lead).depth, qrs([], 0, lead).depth, 0.001, `${code} ${lead} first minutes`);
+  }
+  // the Q of dead muscle starts where the normal q starts; the leads away from the zone keep their q as it was
+  const plain = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes);
+  const scar = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes, infarctChanges(rules, zonesOf('RCA'), 1, 0));
+  near(scar.waves[NECROSIS_Q].mu - 2 * scar.waves[NECROSIS_Q].sigma, plain.waves.Q.mu - 2 * plain.waves.Q.sigma, 1e-12);
+  assert.equal(scar.waves[NECROSIS_Q].sigma, rules.infarct.qSigmaMs);
+  for (const lead of ['V5', 'V6']) {
+    const before = qrs([], 0, lead), after = qrs(zonesOf('RCA'), 1, lead);
+    near(after.width, before.width, 0.5, `${lead} width`);
+    near(after.depth, before.depth, 0.01, `${lead} depth`);
+  }
+});
+
+test('the infarct moves with the slider without a jump: no wave of any lead moves more than 0.005 mV per 0.1 %', () => {
+  const all = (zones, p, timi) => {
+    const beat = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes, infarctChanges(rules, zones, p, timi));
+    return [...ECG_WAVES, NECROSIS_Q].map((w) => leadsFrom(Object.fromEntries(INDEPENDENT_LEADS.map((l) => [l, beat.amp[l][w]]))));
+  };
+  for (const code of ['LAD', 'LCX', 'RCA', 'LM']) {
+    const zones = zonesOf(code);
+    for (const timi of [0, 1, 2]) {
+      let last = null;
+      for (let k = 0; k <= 1000; k++) {
+        const now = all(zones, k / 1000, timi);
+        if (last) {
+          now.forEach((wave, i) => {
+            for (const lead of STANDARD_LEADS) {
+              assert.ok(Math.abs(wave[lead] - last[i][lead]) <= 0.005, `${code} TIMI ${timi} ${k / 10}% ${[...ECG_WAVES, NECROSIS_Q][i]} ${lead}`);
+            }
+          });
+        }
+        last = now;
+      }
+    }
+  }
+  // the trace too: no sample of LAD moves more than 0.01 mV per 0.1 %
+  let lastTrace = null;
+  for (let k = 0; k <= 1000; k++) {
+    const beat = makeBeat(rules, { atMs: 0, rrMs: 800 }, nodes, infarctChanges(rules, zonesOf('LAD'), k / 1000, 0));
+    const trace = [];
+    for (let u = beat.qrsOnMs - 40; u <= beat.tEndMs; u += 2) trace.push(beatAt(beat, u));
+    if (lastTrace) trace.forEach((v, i) => { for (const l of INDEPENDENT_LEADS) assert.ok(Math.abs(v[l] - lastTrace[i][l]) <= 0.01, `${k / 10}% ${l} ${i}`); });
+    lastTrace = trace;
+  }
+});
+
+test('TIMI 1 is TIMI 0 on the ECG; TIMI 2 lowers ST without Q waves, and in the left main raises it in aVR', () => {
+  assert.deepEqual(infarctChanges(rules, zonesOf('LAD'), 0.7, 1), infarctChanges(rules, zonesOf('LAD'), 0.7, 0));
+  const st = waveOf(zonesOf('LM'), ACUTE, 2, 'ST');
+  const base = normalWave('ST');
+  for (const lead of ['I', 'V2', 'V3', 'V4', 'V5']) assert.ok(st[lead] - base[lead] <= -0.05, `${lead} ${st[lead]}`);
+  assert.ok(st.aVR - base.aVR >= 0.05, `aVR ${st.aVR}`);
+  assert.deepEqual(waveOf(zonesOf('LM'), 1, 2, NECROSIS_Q), normalWave(NECROSIS_Q));
+  assert.deepEqual(waveOf(zonesOf('LM'), 1, 2, 'R'), normalWave('R'));
+});
+
+test('a branch area alone gives its parent zone at branchShare; the left main is LAD and LCX together', () => {
+  const d1 = infarctInjury(rules, zonesOf('D1'));
+  const anterior = rules.infarct.zones.get('ANTERIOR').st;
+  for (const lead of INDEPENDENT_LEADS) near(d1[lead], (anterior[lead] ?? 0) * rules.infarct.branchShare, 1e-12, lead);
+  const lm = infarctInjury(rules, zonesOf('LM'));
+  const sum = (a, b) => Object.fromEntries(INDEPENDENT_LEADS.map((l) => [l, a[l] + b[l]]));
+  const both = sum(infarctInjury(rules, zonesOf('LAD')), infarctInjury(rules, zonesOf('LCX')));
+  for (const lead of INDEPENDENT_LEADS) near(lm[lead], both[lead], 1e-12, lead);
 });
 
 // ----------------------------------------------------------------------------- the two markers

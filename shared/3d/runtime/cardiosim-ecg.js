@@ -12,6 +12,7 @@
 //   leadsFrom(independent)       pure: all twelve leads from I, II and V1-V6 (Einthoven, Goldberger)
 //   EcgRhythm                    the timeline: sinus beats at a rate that may change, beats born elsewhere
 //   markerAt(nodes, ms, timing)  pure: where the point on the heart is and how bright
+//   infarctChanges(rules, ...)   pure: the occluded zones, the slider and the flow -> the changes of the waves
 //
 // Pure functions only, no Three.js. Kept out of cardiosim3d.js so that the apps that copy that file alone
 // (Android) keep working until they take this one too; it imports from cardiosim3d.js, never the other way.
@@ -27,11 +28,20 @@ export const INDEPENDENT_LEADS = ['I', 'II', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6']
 export const STANDARD_LEADS = ['I', 'II', 'III', 'aVR', 'aVL', 'aVF', 'V1', 'V2', 'V3', 'V4', 'V5', 'V6'];
 /** The parts of one beat that have a size of their own in every lead. */
 export const ECG_WAVES = ['P', 'Q', 'R', 'S', 'T', 'ST'];
+/**
+ * The Q of dead muscle: no lead has it in a normal beat. It starts with the QRS, wider than the normal q, and an
+ * infarct gives it a size where the lead faces the scar (step C1), so the normal q of the other leads stays as it is.
+ */
+export const NECROSIS_Q = 'Qi';
+/** The waves a change of the muscle may move: those of the file and the Q of dead muscle. */
+const CHANGE_WAVES = [...ECG_WAVES, NECROSIS_Q];
+/** The width (sigma) of the Q of dead muscle when the rules give none, ms. */
+const NECROSIS_Q_SIGMA_MS = 14;
 const CHEST = INDEPENDENT_LEADS.slice(2);
 const REACH_AHEAD_MS = 400;
 const REACH_BACK_MS = 3000;
 const FOOT = 4; // widths (sigma) before its peak at which a wave starts to show
-const VENTRICULAR_WAVES = ['Q', 'R', 'S', 'T', 'ST'];
+const VENTRICULAR_WAVES = ['Q', 'R', 'S', 'T', 'ST', NECROSIS_Q];
 
 /**
  * III, aVR, aVL and aVF from I and II, as DerivedLeads.CombineIII_aVR_aVL_aVF in the Windows app does, so
@@ -148,7 +158,34 @@ export function parseEcgRules(raw) {
     origins.set('sinus', { key: 'sinus', nameEn: 'SA node', nameRu: 'СА-узел', beatEn: 'Sinus beat', beatRu: 'Синусовый комплекс',
       from: 'sa', qrsMs: null, pAtMs: null, pSigmaMs: null, waves: {} });
   }
-  return { status: ok ? text(data.status) ?? 'draft' : 'missing', axes, leads, available, origins };
+  return { status: ok ? text(data.status) ?? 'draft' : 'missing', axes, leads, available, origins, infarct: ok ? readInfarct(data.infarct) : null };
+}
+
+/**
+ * `infarct` of heart.ecg.json -> { stages, partial, branchShare, zones: Map<zone code, { st: { lead: mV } }> }, or
+ * null without one. Stages and the points of `partial` are sorted by `at` and need at least two to be kept.
+ */
+function readInfarct(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const points = (list, waves) => (Array.isArray(list) ? list : [])
+    .filter((s) => s && num(s.at) !== null && s.at >= 0 && s.at <= 1)
+    .map((s) => ({
+      at: s.at,
+      key: text(s.key), nameEn: text(s.name_en), nameRu: text(s.name_ru),
+      factors: Object.fromEntries(INFARCT_WAVES.map((w) => [w, waves.includes(w) ? num(s[w]) ?? 0 : 0])),
+    }))
+    .sort((a, b) => a.at - b.at);
+  const stages = points(raw.stages, INFARCT_WAVES);
+  if (stages.length < 2) return null;
+  const partial = points(raw.partial, ['ST', 'T']);
+  const zones = new Map();
+  for (const [code, z] of Object.entries(raw.zones && typeof raw.zones === 'object' ? raw.zones : {})) {
+    const st = {};
+    for (const lead of INDEPENDENT_LEADS) if (num(z?.st?.[lead]) !== null) st[lead] = z.st[lead];
+    if (Object.keys(st).length) zones.set(code, { st });
+  }
+  const qSigmaMs = num(raw.qSigmaMs) > 0 ? raw.qSigmaMs : NECROSIS_Q_SIGMA_MS;
+  return { stages, partial: partial.length >= 2 ? partial : null, branchShare: num(raw.branchShare) ?? 0.5, qSigmaMs, zones };
 }
 
 // --------------------------------------------------------------------------- one beat
@@ -199,7 +236,8 @@ const smooth = (u, a, b) => (u <= a ? 0 : u >= b ? 1 : ((u - a) / (b - a)) ** 2 
  * Pure: one beat event -> the beat as the trace and the heart read it.
  *   event: { atMs, origin = 'sinus', rrMs, ventricles = true }
  *   changes: what the state of the muscle does to the waves, applied in order (infarct, hypertrophy: steps C1,
- *     O1), each { scale: { wave: { lead: factor } }, add: { wave: vector | { lead: mV } } }.
+ *     O1), each { scale: { wave: { lead: factor } }, add: { wave: vector | { lead: mV } } }; the wave may also be
+ *     NECROSIS_Q, the Q of dead muscle.
  * The result holds the times of its waves in ms after atMs (`waves`, `st`, `qrsOnMs`, `qrsOffMs`, `tEndMs`),
  * their sizes in every independent lead (`amp`), the timing on the scale of a sinus beat (`timing`, for the
  * heart: `shiftMs` is where on that scale this beat starts) and how far it reaches (`fromMs`, `toMs`).
@@ -219,18 +257,23 @@ export function makeBeat(rules, event, nodes = [], changes = []) {
     S: { mu: at(timing.sMu), sigma: timing.sSigma },
     T: { mu: at(timing.tMu), sigma: timing.tSigma },
   };
+  // The Q of dead muscle starts where the normal q starts (two widths before its peak), and is wider
+  const qiSigma = rules.infarct?.qSigmaMs ?? NECROSIS_Q_SIGMA_MS;
+  waves[NECROSIS_Q] = { mu: waves.Q.mu - 2 * waves.Q.sigma + 2 * qiSigma, sigma: qiSigma };
   const st = { up0: waves.S.mu, up1: at(timing.qrsOffMs), down0: waves.T.mu, down1: at(timing.tEndMs) };
 
   const amp = {};
   for (const lead of Object.keys(rules.leads)) {
     amp[lead] = {};
     for (const w of ECG_WAVES) amp[lead][w] = origin.waves[w]?.[lead] ?? rules.leads[lead][w];
+    amp[lead][NECROSIS_Q] = 0;
   }
   for (const change of changes) applyChange(amp, change, rules.axes);
   const ventricles = event.ventricles !== false;
   if (!ventricles) for (const lead of Object.keys(amp)) for (const w of VENTRICULAR_WAVES) amp[lead][w] = 0;
 
-  const reach = Object.values(waves).map((g) => [g.mu - 6 * g.sigma, g.mu + 6 * g.sigma]);
+  const shown = Object.keys(waves).filter((w) => w !== NECROSIS_Q || Object.values(amp).some((a) => a[NECROSIS_Q]));
+  const reach = shown.map((w) => [waves[w].mu - 6 * waves[w].sigma, waves[w].mu + 6 * waves[w].sigma]);
   return {
     atMs: event.atMs,
     origin: origin.key,
@@ -254,16 +297,96 @@ export function makeBeat(rules, event, nodes = [], changes = []) {
 /** Changes the sizes of a beat's waves in place: first the factors, then the additions. */
 export function applyChange(amp, change, axes = DEFAULT_ECG_AXES) {
   for (const [w, perLead] of Object.entries(change?.scale ?? {})) {
-    if (!ECG_WAVES.includes(w)) continue;
+    if (!CHANGE_WAVES.includes(w)) continue;
     for (const [lead, f] of Object.entries(perLead ?? {})) if (amp[lead] && num(f) !== null) amp[lead][w] *= f;
   }
   for (const [w, value] of Object.entries(change?.add ?? {})) {
-    if (!ECG_WAVES.includes(w)) continue;
+    if (!CHANGE_WAVES.includes(w)) continue;
     const add = readWave(value, axes);
     if (!add) continue;
     for (const lead of Object.keys(amp)) amp[lead][w] += add[lead] ?? 0;
   }
   return amp;
+}
+
+// --------------------------------------------------------------------------- the infarct (step C1, draft)
+
+/** The waves an infarct moves, as heart.ecg.json `infarct` names its factors (`Q`: the Q of dead muscle). */
+const INFARCT_WAVES = ['ST', 'T', 'Q', 'R'];
+
+/** The factors of a list of slider points at `progress`, linear between two points. */
+function factorsAt(points, progress) {
+  const p = clamp(progress, 0, 1);
+  let i = points.findIndex((s) => s.at >= p);
+  if (i < 0) return points[points.length - 1].factors;
+  if (i === 0) return points[0].factors;
+  const a = points[i - 1], b = points[i];
+  const u = b.at > a.at ? (p - a.at) / (b.at - a.at) : 1;
+  return Object.fromEntries(INFARCT_WAVES.map((w) => [w, a.factors[w] + (b.factors[w] - a.factors[w]) * u]));
+}
+
+/**
+ * Pure: the stage of the infarct the development slider is at -> { key, nameEn, nameRu, at }: the first stage at or
+ * after it, so "to 25 %" is the first minutes (plan §7.2). Null without an infarct in the rules.
+ */
+export function infarctStage(rules, progress) {
+  const stages = rules.infarct?.stages;
+  if (!stages) return null;
+  const p = clamp(progress, 0, 1);
+  const s = stages.find((x) => x.at >= p) ?? stages[stages.length - 1];
+  return { key: s.key, nameEn: s.nameEn, nameRu: s.nameRu, at: s.at };
+}
+
+/**
+ * Pure: the zones an occlusion shows (occlusionEffect().zones: { code, parent }) -> the ST shift of the acute stage
+ * in every independent lead, mV: the sum of the zones. A branch area whose parent zone is in the list adds nothing;
+ * alone it gives its parent's shift times branchShare, unless the file gives it one of its own.
+ */
+export function infarctInjury(rules, zones) {
+  const out = Object.fromEntries(INDEPENDENT_LEADS.map((l) => [l, 0]));
+  const inf = rules.infarct;
+  if (!inf || !Array.isArray(zones)) return out;
+  const codes = new Set(zones.map((z) => z?.code));
+  for (const z of zones) {
+    if (!z?.code) continue;
+    let st = inf.zones.get(z.code)?.st, share = 1;
+    if (!st && z.parent) {
+      if (codes.has(z.parent)) continue;
+      st = inf.zones.get(z.parent)?.st;
+      share = inf.branchShare;
+    }
+    if (!st) continue;
+    for (const [lead, v] of Object.entries(st)) out[lead] += v * share;
+  }
+  return out;
+}
+
+/**
+ * Pure: what an occluded artery does to the waves -> the changes for makeBeat / EcgRhythm.setChanges ([] for none).
+ *   zones: occlusionEffect().zones; progress: the development slider, 0..1; timi: the flow grade 0-3.
+ * Every wave moves in proportion to the ST shift of each lead (infarctInjury) by the factors of the stage, so the
+ * leads that look at the zone from the other side show the mirror image, and III, aVR, aVL and aVF, computed from
+ * I and II, agree with them. TIMI 0 and 1 give the stages, TIMI 2 the factors of `partial` (ST and T only), TIMI 3
+ * nothing. The factors run linearly along the slider, so the trace follows it without a jump. The Q is that of dead
+ * muscle (NECROSIS_Q), wide from the start of the QRS, so the normal q of the leads away from the zone is left alone.
+ */
+export function infarctChanges(rules, zones, progress, timi = 0) {
+  const inf = rules.infarct;
+  const grade = [0, 1, 2, 3].includes(timi) ? timi : 0;
+  if (!inf || grade === 3 || !(progress > 0)) return [];
+  const points = grade === 2 ? inf.partial : inf.stages;
+  if (!points) return [];
+  const f = factorsAt(points, progress);
+  const w = infarctInjury(rules, zones);
+  const leads = INDEPENDENT_LEADS.filter((l) => w[l] !== 0);
+  if (!leads.length) return [];
+  const per = (k) => Object.fromEntries(leads.map((l) => [l, k * w[l]]));
+  const add = {};
+  if (f.ST) add.ST = per(f.ST);
+  if (f.T) add.T = per(f.T);
+  if (f.Q) add[NECROSIS_Q] = per(-f.Q);
+  if (f.R) add.R = per(-f.R);
+  return Object.keys(add).length ? [{ add }] : [];
 }
 
 /** One independent lead of one beat at tMs of the timeline, mV; 0 for a lead the rules do not give. */
@@ -272,7 +395,7 @@ export function beatValue(beat, lead, tMs) {
   const a = beat.amp[lead];
   if (!a || u < beat.fromMs || u > beat.toMs) return 0;
   let v = 0;
-  for (const w of ['P', 'Q', 'R', 'S', 'T']) {
+  for (const w of ['P', 'Q', NECROSIS_Q, 'R', 'S', 'T']) {
     if (!a[w]) continue;
     const { mu, sigma } = beat.waves[w];
     const d = u - mu;

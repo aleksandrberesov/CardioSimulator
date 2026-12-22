@@ -14,7 +14,10 @@
 - **A2 built** 2026-12-21 in the Windows window (`Heart3DDialog.Layout.cs`, `Heart3DDialog.EcgPane.cs`, `WrapRow.cs`),
   on the timeline of E2; checked on screen in both languages, both themes and five window sizes (section 15). Built
   at the owner's word before the customer's word on A1: what the customer says to Q1–Q10 goes into both.
-- **Q** (sending the questions, finding the clinician) is the owner's. **C1** and **O1** wait for the clinician.
+- **C1 sheet ready** 2026-12-21: [3D_Heart_Review_Infarct_ECG_RU.pdf](../3D_Heart_Review_Infarct_ECG_RU.pdf), from draft
+  rules in `heart.ecg.json` `infarct` and `infarctChanges()` in the runtime, with tests; the recordings of the 28
+  infarcts counted (section 15). Not yet sent; C1 is done when the clinician signs.
+- **Q** (sending the questions, finding the clinician) is the owner's. **O1** waits for the clinician too.
 
 **Sources:** the customer's four messages and hand sketch, passed on 2026-12-21
 ([sketch](../Concept/3D%20window%20layout%20sketch%202026-12-21.jpg)); the code as it was on 2026-12-21.
@@ -47,7 +50,7 @@ Orchestra on it.
 
 ## 2. Where the app stands
 
-Read from the code on 2026-12-21; corrected after E1, A1 and A2 the same day.
+Read from the code on 2026-12-21; corrected after E1, A1, A2 and C1 the same day.
 
 | Topic | Today | Where |
 |---|---|---|
@@ -58,10 +61,10 @@ Read from the code on 2026-12-21; corrected after E1, A1 and A2 the same day.
 | A point on the heart | Both, since A1 and A2: a point in every mode, along the nodes, fading at the ventricles during T and waiting at the SA node in diastole (the proposal of Q4), drawn above the numbered pins | `markerAt()` in `cardiosim-ecg.js`; `HeartEcg.MarkerAt`, `PlaceMarker` in `Heart3DDialog.EcgPane.cs` |
 | Wave over the muscle | Yes: arrival times solved over the surface from the conduction nodes, off the UI thread and cached; an infarct blocks the wave | `EikonalSolver.cs`, `SolveWavefront` |
 | Infarct | Artery, supply type, TIMI flow, development 0–100 %. Colour, zones, a wall that stops moving. Each zone lists its ECG leads; two zones list only leads outside the standard 12 (section 7.1) | `Heart3DDialog.Territories.cs`, `HeartInfarct.cs`, `shared/3d/heart.territories.json` |
-| Infarct on the ECG | **None.** The app says so itself: "The strip below is a sample of sinus rhythm: it does not change with the infarct" | `Win/src/CardioSimulator.Core/Domain/HeartModeGuide.cs` |
+| Infarct on the ECG | **None** in either app yet. The app says so itself: "The strip below is a sample of sinus rhythm: it does not change with the infarct". Since C1 the runtime turns the occluded zones, the slider and the TIMI grade into changes of the waves (`infarctChanges()`), on draft numbers that wait for the clinician's sheet | `Win/src/CardioSimulator.Core/Domain/HeartModeGuide.cs`; `cardiosim-ecg.js`, `heart.ecg.json` `infarct` |
 | Starting an impulse by hand | No control yet. The engine (E1) writes beats born in seven places, with draft numbers: SA node, atrial wall, AV junction, either bundle branch, either ventricle | `EcgRhythm.addBeat()`, `origins` of `heart.ecg.json` |
 | Other rhythms in the 3D window | None. The app's rhythm database is not connected to the 3D window | — |
-| Infarct recordings in the database | The customer's list names 28: anterior, septal, anteroseptal, lateral, anterolateral, inferior, inferoposterior, each plain, with ST elevation, recent and old | `Docs/Concept/Акронимы инфарктов (детальная привязка).txt`; which of them have a recording in the pack is step C1 |
+| Infarct recordings in the database | The customer's list names 28: anterior, septal, anteroseptal, lateral, anterolateral, inferior, inferoposterior, each plain, with ST elevation, recent and old. Counted in C1: only "acute anterior" (3 in the shipped pack, 40 in the 30,000 pack) and "side wall" (6 / 86) have recordings, and "side wall" is doubtful (section 15); no stage is labelled | `Docs/Concept/Акронимы инфарктов (детальная привязка).txt`; `Data/CurrentPackages/*.pak` manifests |
 | Android | The shared runtime in a WebView, with its own page | `Android/app/src/main/assets/heart3d/index.html` |
 | Earlier decision | "ECG changes that follow the occluded artery" were left out of the platform plan as needing "its own plan with a clinician" | [platform apps plan](2026-12-3d-heart-platform-apps.md) §11 |
 
@@ -471,3 +474,36 @@ Q1–Q6 hold back the first release, Q7–Q10 the second.
   showed the conduction system without the cut heart, though the window's state said the cut skin was on; leaving and
   re-entering the mode did not bring it back. It did not happen again in the later starts, nor in the one start of the
   build before A2 tried the same way, which proves nothing either way. To watch.
+
+**C1, 2026-12-21.**
+
+- **The recordings of the 28 infarcts**, counted in the manifests of the packs: only two of the customer's codes have
+  any. `MI_ANT` ("acute anterior myocardial infarction"): 3 in the shipped `Pathologies-500-lectures.pak`, 40 in
+  `Pathologies-30000.pak`, of which 14 also have ST elevation and 14 a pathological Q. `MI_LAT` ("myocardial infarction
+  in the side wall"): 6 / 86. Besides, 1 / 35 "acute myocardial infarction" without a wall. Septal, anteroseptal,
+  anterolateral, inferior and inferoposterior have none, and no recording is labelled STEMI, recent or old.
+- **"Side wall" is doubtful.** The source database (the large 12-lead database for arrhythmia study, 45,152 records)
+  lists infarction, back wall, lower wall and side wall under one SNOMED code, 164865005. The old full pack
+  (`Data/Old packages/Pathologies.All.regrouped`) names exactly the 123 records with that code "side wall" and none
+  "lower" or "back" wall, just as it names the 57 with 54329005 "acute anterior" and the 49 with 57054005 "acute". So
+  the wall was most likely never read from those ECGs. The pack numbers (`ecgNNNNN`) are not the source's `JSNNNNN`,
+  so this was checked by counts, not record by record. Step 3 of §7.3 (agreement with the database) can be done for
+  the acute anterior infarct only, until a clinician labels recordings or another source is taken (PTB-XL, for
+  example, separates walls and stages; its licence and quality are to be checked).
+- **The draft rule** (`heart.ecg.json` `infarct`, `infarctChanges()` in `cardiosim-ecg.js`): each main zone of
+  `heart.territories.json` has its ST shift at the acute stage in each independent lead, plus where the lead faces the
+  zone and minus where it looks from the other side. Every wave moves in proportion to it by the factors of the stage
+  (ST, T, and from the acute stage the Q of dead muscle and less R), so the opposite leads show the mirror image and the
+  posterior wall shows in V1–V3 without a lead of its own. The zones of an occlusion add up; a branch area adds nothing
+  next to its parent zone and gives half of it alone (`branchShare`). The factors run linearly between the stages of
+  §7.2 (25, 60, 85, 100 %), so the trace cannot jump along the slider (checked per 0.1 %). TIMI 1 is TIMI 0; TIMI 2 lowers
+  ST and turns T over by its own factors without Q; TIMI 3 changes nothing.
+- **The Q of dead muscle is a wave of its own** (`NECROSIS_Q`, `qSigmaMs`): widening the Q of the whole beat, tried
+  first, turned the normal q of V5 into a false pathological Q in an inferior infarct. The new wave starts with the QRS,
+  is zero in a normal beat, so `ecg.reference.json` and the C# mirror are unchanged. Where a tall R follows it the Q
+  stays near 30 ms, the edge of the Fourth Universal Definition; the tests ask what that definition asks, two leads
+  of a contiguous group (LAD: V1–V6; RCA: II, III, aVF; LCX: I, aVL).
+- **Left main with TIMI 2** gives ST depression in I and V1–V6 and only +0.6 mm in aVR; the textbook picture of a
+  subtotal left main needs a rule of its own if the clinician wants it (question 9 of the sheet).
+- **For C2:** the C# mirror needs `infarct` in `EcgRules`, the `Qi` wave and `infarctChanges()`, and new cases in
+  `ecg.reference.json` with an infarct; the Windows app's copy of `heart.ecg.json` already has the block.
