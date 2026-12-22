@@ -1,9 +1,9 @@
 ---
 title: ECG Master 12x
 subtitle: User Manual
-version: 1.0.1.949
+version: 2.0.0.957
 edition: Instructor Version
-build: 2026-12-16
+build: 2026-12-22
 date: December 2026
 ---
 
